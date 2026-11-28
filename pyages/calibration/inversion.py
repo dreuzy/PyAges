@@ -51,7 +51,37 @@ _DEFAULT_OPTIONS: dict[OptimizerName, dict[str, float | int]] = {
 
 def _immutable_mapping(values: Mapping[str, Any]) -> Mapping[str, Any]:
     """Return an immutable detached mapping for a public result record."""
-    return MappingProxyType(dict(values))
+    return MappingProxyType(deepcopy(dict(values)))
+
+
+def _json_compatible(value: Any, *, path: str = "$") -> Any:
+    """Return a detached JSON value or reject unsupported provenance data."""
+    if isinstance(value, np.ndarray):
+        return _json_compatible(value.tolist(), path=path)
+    if isinstance(value, np.generic):
+        return _json_compatible(value.item(), path=path)
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        if not np.isfinite(value):
+            raise ValueError(f"{path} must contain only finite numeric values")
+        return value
+    if isinstance(value, Mapping):
+        converted: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise TypeError(f"{path} contains a non-string mapping key: {key!r}")
+            converted[key] = _json_compatible(item, path=f"{path}.{key}")
+        return converted
+    if isinstance(value, (list, tuple)):
+        return [
+            _json_compatible(item, path=f"{path}[{index}]")
+            for index, item in enumerate(value)
+        ]
+    raise TypeError(
+        f"{path} contains a value that cannot be represented in JSON: "
+        f"{type(value).__name__}"
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,7 +221,7 @@ class InversionResult:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a detached JSON-compatible inversion result."""
-        return {
+        payload = {
             "parameters": dict(self.parameters),
             "objective": self.objective.to_dict(),
             **self.summary(),
@@ -208,6 +238,9 @@ class InversionResult:
             "attempts": [attempt.to_dict() for attempt in self.attempts],
             "target_sha256": self.target_sha256,
         }
+        converted = _json_compatible(payload)
+        assert isinstance(converted, dict)
+        return converted
 
 
 def _parameter_vector(
@@ -277,10 +310,11 @@ def _optimizer_options(
     optimizer: OptimizerName,
     options: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """Merge detached caller overrides over deterministic optimizer defaults."""
+    """Merge detached, JSON-serializable overrides over optimizer defaults."""
     effective: dict[str, Any] = dict(_DEFAULT_OPTIONS[optimizer])
     if options is not None:
-        effective.update(dict(options))
+        effective.update(deepcopy(dict(options)))
+    _json_compatible(effective, path="optimizer_options")
     return effective
 
 

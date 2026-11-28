@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 import pytest
@@ -91,10 +92,24 @@ def test_relative_floor_makes_zero_observations_finite() -> None:
         [0.5],
         [1.0],
         scale="relative",
-        relative_floor=0.25,
     )
 
-    np.testing.assert_allclose(residual, [2.0])
+    np.testing.assert_allclose(residual, [5.0e11])
+    objective = ObjectiveSpec.relative_l2().evaluate([0.0], [0.5], [1.0])
+    assert objective == pytest.approx(2.5e23)
+    assert np.isfinite(objective)
+    metrics = comparison_metrics([0.0], [0.5], [1.0])
+    assert metrics["relative_l2_squared"] == pytest.approx(2.5e23)
+    assert all(np.isfinite(value) for value in metrics.values())
+
+
+def test_relative_floor_is_normalized_and_extreme_overflow_is_rejected() -> None:
+    objective = ObjectiveSpec(relative_floor=cast(float, "0.1"))
+
+    assert type(objective.relative_floor) is float
+    assert objective.relative_floor == pytest.approx(0.1)
+    with pytest.raises(ValueError, match="non-finite"):
+        ObjectiveSpec.relative_l2(relative_floor=1.0e-300).evaluate([0.0], [1.0], [1.0])
 
 
 def test_scalar_uncertainty_is_broadcast_to_every_observation() -> None:

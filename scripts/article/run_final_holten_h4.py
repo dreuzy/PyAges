@@ -753,11 +753,7 @@ def analyze_and_extend(output: Path) -> dict[str, pd.DataFrame]:
         _figure3(comparison, output)
     summary = (
         tables["convergence"]
-        .assign(
-            minimum_ess=tables["convergence"][["bulk_ess", "tail_ess"]].min(
-                axis=1
-            )
-        )
+        .assign(minimum_ess=tables["convergence"][["bulk_ess", "tail_ess"]].min(axis=1))
         .groupby("well", as_index=False)
         .agg(
             max_split_rhat=("split_rhat", "max"),

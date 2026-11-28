@@ -387,9 +387,7 @@ def collect_diagnostics(
                 )
             pooled = np.concatenate(chains)
             mean_mcse = mcmc_diagnostics.mcse_mean(chain_matrix)
-            converged = bool(
-                rh < 1.01 and bulk_ess >= 300.0 and tail_ess >= 300.0
-            )
+            converged = bool(rh < 1.01 and bulk_ess >= 300.0 and tail_ess >= 300.0)
             local.append(
                 {
                     "parameter": parameter,
@@ -527,12 +525,8 @@ def _table4(
                 row[f"posterior_{parameter}_{statistic}"] = float(
                     subset.loc[parameter, statistic]
                 )
-            row[f"{parameter}_bulk_ess"] = float(
-                subset.loc[parameter, "bulk_ess"]
-            )
-            row[f"{parameter}_tail_ess"] = float(
-                subset.loc[parameter, "tail_ess"]
-            )
+            row[f"{parameter}_bulk_ess"] = float(subset.loc[parameter, "bulk_ess"])
+            row[f"{parameter}_tail_ess"] = float(subset.loc[parameter, "tail_ess"])
             row[f"{parameter}_ess"] = min(
                 row[f"{parameter}_bulk_ess"], row[f"{parameter}_tail_ess"]
             )
@@ -771,11 +765,7 @@ def analyze_and_extend(output: Path, workers: int) -> dict[str, pd.DataFrame]:
         )
     report_table = (
         tables["convergence"]
-        .assign(
-            minimum_ess=tables["convergence"][["bulk_ess", "tail_ess"]].min(
-                axis=1
-            )
-        )
+        .assign(minimum_ess=tables["convergence"][["bulk_ess", "tail_ess"]].min(axis=1))
         .groupby("case", as_index=False)
         .agg(
             max_split_rhat=("split_rhat", "max"),

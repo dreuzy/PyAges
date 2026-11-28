@@ -594,9 +594,7 @@ def _diagnostics(
                     "tail_ess": tail_ess,
                     "mcse_mean": mean_mcse,
                     "converged": bool(
-                        rhat < MAX_RHAT
-                        and bulk_ess >= MIN_ESS
-                        and tail_ess >= MIN_ESS
+                        rhat < MAX_RHAT and bulk_ess >= MIN_ESS and tail_ess >= MIN_ESS
                     ),
                 }
             )

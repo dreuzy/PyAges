@@ -155,16 +155,13 @@ def test_target_and_bounds_do_not_depend_on_proposal_choice():
     )
     for sampler in (componentwise, transformed):
 
-        def objective_function_for_lpm(
-            lpm, params, *_args, return_concentrations=False, **_kwargs
-        ):
+        def predict_for_lpm(lpm, params):
             lpm.set_param_from_array(params)
-            result = float(params[0] ** 2 + 0.5 * params[1] ** 2)
-            return (result, [1.0]) if return_concentrations else result
+            return [float(np.sqrt(params[0] ** 2 + 0.5 * params[1] ** 2))]
 
         problem = SimpleNamespace(
             lpm=_BoundedTarget(),
-            objective_function_for_lpm=objective_function_for_lpm,
+            predict_for_lpm=predict_for_lpm,
             ensure_prepared=lambda: None,
         )
         sampler._binding.bind(problem)  # noqa: SLF001

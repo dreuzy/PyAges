@@ -4,34 +4,56 @@
 # This file evaluates proposed parameters on a private model copy, preventing a
 # rejected proposal from changing the model state owned by the calibration run.
 
-"""Evaluate MH candidates without mutating the committed calibration LPM."""
+"""Compatibility adapter from MH to the common posterior target."""
 
 from __future__ import annotations
 
 import math
-from copy import deepcopy
 from typing import Any
 
 import numpy as np
 
+import pyages.calibration.likelihood as likelihoods
+from pyages.calibration.posterior import PosteriorTarget
+
 
 class MHTarget:
-    """Own one private working LPM used only for candidate evaluations."""
+    """Preserve the historical MH tuple API over :class:`PosteriorTarget`."""
 
-    def __init__(self, problem: Any, prior: Any, *, likelihood: bool) -> None:
-        """Create one detached candidate model for a prepared problem."""
-        problem.ensure_prepared()
-        if problem.lpm is None:
-            raise RuntimeError("A prepared calibration problem must expose an LPM")
-        self._problem = problem
-        self._prior = prior
+    def __init__(
+        self,
+        problem: Any,
+        prior: Any,
+        *,
+        likelihood: bool,
+        likelihood_spec: likelihoods.LikelihoodSpec | None = None,
+    ) -> None:
+        """Create the common target with the historical likelihood switch."""
         self._likelihood = likelihood
-        self._candidate_lpm = deepcopy(problem.lpm)
+        self._likelihood_spec = (
+            likelihoods.GaussianIndependent()
+            if likelihood_spec is None
+            else likelihood_spec
+        )
+        self._posterior_target = PosteriorTarget(
+            problem,
+            likelihood=self._likelihood_spec if likelihood else None,
+            prior=prior,
+        )
 
     @property
     def candidate_lpm(self) -> Any:
         """Return the private model for diagnostics and invariant tests."""
-        return self._candidate_lpm
+        return self._posterior_target.candidate_lpm
+
+    @property
+    def posterior_target(self) -> PosteriorTarget:
+        """Return the sampler-independent target consumed by this adapter."""
+        return self._posterior_target
+
+    def likelihood_provenance(self) -> dict[str, object]:
+        """Return serializable provenance for the configured likelihood."""
+        return self._likelihood_spec.to_dict()
 
     def evaluate(
         self,
@@ -40,32 +62,22 @@ class MHTarget:
         errors: np.ndarray,
     ) -> tuple[float, float, list[float]]:
         """Return log target, chi-square, and modeled concentrations."""
-        if self._candidate_lpm.param_within_calibration_range_array(params) is False:
-            return -math.inf, math.inf, []
-
-        log_probability = 0.0
-        if self._likelihood:
-            chi_square, concentrations = self._problem.objective_function_for_lpm(
-                self._candidate_lpm,
-                params,
-                observed,
-                errors,
-                return_concentrations=True,
-            )
-            log_probability -= 0.5 * chi_square
-        else:
-            # Keep the private candidate synchronized even when no forward
-            # calculation is required by the target.
-            self._candidate_lpm.set_param_from_array(params)
+        evaluation = self._posterior_target.evaluate(params, observed, errors)
+        if not evaluation.within_calibration_ranges:
+            return evaluation.log_posterior, math.inf, []
+        if evaluation.likelihood is None:
             chi_square = 0.0
-            concentrations = [math.nan] * len(observed)
-
-        if self._prior.option:
-            log_probability += self._prior.log_evaluate(
-                self._candidate_lpm,
-                params,
-            )
-        return log_probability, chi_square, list(concentrations)
+        else:
+            if evaluation.likelihood.deviance is None:
+                raise RuntimeError(
+                    "MH result storage requires a likelihood deviance diagnostic"
+                )
+            chi_square = evaluation.likelihood.deviance
+        return (
+            evaluation.log_posterior,
+            chi_square,
+            list(evaluation.concentrations),
+        )
 
 
 __all__ = ["MHTarget"]

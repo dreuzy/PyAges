@@ -291,7 +291,9 @@ def test_deterministic_workflow_serializes_the_configured_objective(
     assert objective.name == "relative_l1"
     assert objective.relative_floor == pytest.approx(1.0e-12)
     assert invert.call_args.kwargs["optimizer"] == "powell"
-    artifact = context.output_directory / "Deterministic_Inversion" / "inversion_result.json"
+    artifact = (
+        context.output_directory / "Deterministic_Inversion" / "inversion_result.json"
+    )
     assert json.loads(artifact.read_text(encoding="utf-8")) == result.to_dict()
 
 

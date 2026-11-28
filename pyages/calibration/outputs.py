@@ -99,9 +99,7 @@ def display_calibrated_models(
             if lpm is not None:
                 print_parameter_comparison(lpm, reference)
         return
-    if (
-        method.method in DISTRIBUTION_PLOT_METHODS and display_options.figure
-    ):
+    if method.method in DISTRIBUTION_PLOT_METHODS and display_options.figure:
         plot_parameter_diagnostics(
             results,
             self_method=method.method,

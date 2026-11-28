@@ -190,8 +190,7 @@ def test_current_article_stage_entrypoints_show_help_without_running_campaign(tm
 def test_article_manifest_sources_exist_and_use_central_diagnostics(runner):
     sources = tuple(path.resolve() for path in runner._manifest_sources())
     central = (
-        reproduce_article.ROOT
-        / "pyages/calibration/methods/mh/diagnostics.py"
+        reproduce_article.ROOT / "pyages/calibration/methods/mh/diagnostics.py"
     ).resolve()
     removed_facade = (
         reproduce_article.ROOT / "scripts/common/mcmc_diagnostics.py"
@@ -316,9 +315,7 @@ def test_reproduce_entrypoint_routes_dry_run_without_scientific_execution(
     }
 
 
-def test_resume_refuses_to_rewrite_an_older_diagnostic_contract(
-    monkeypatch, tmp_path
-):
+def test_resume_refuses_to_rewrite_an_older_diagnostic_contract(monkeypatch, tmp_path):
     manifest = tmp_path / "campaign_manifest.json"
     manifest.write_text(
         json.dumps({"schema_version": 1, "stages": {}}), encoding="utf-8"
@@ -326,9 +323,7 @@ def test_resume_refuses_to_rewrite_an_older_diagnostic_contract(
     monkeypatch.setattr(reproduce_article, "_git", lambda *unused: "test-revision")
 
     with pytest.raises(ValueError, match="different diagnostic contract"):
-        reproduce_article.run_campaign(
-            tmp_path, {}, (), resume=True, dry_run=True
-        )
+        reproduce_article.run_campaign(tmp_path, {}, (), resume=True, dry_run=True)
 
     assert json.loads(manifest.read_text(encoding="utf-8")) == {
         "schema_version": 1,

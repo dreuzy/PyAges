@@ -340,7 +340,7 @@ class DeterministicInversionCfg(BaseConfigModel):
 
     loss: Literal["l1", "l2"] = "l2"
     scale: Literal["absolute", "relative", "uncertainty"] = "uncertainty"
-    relative_floor: float = Field(default=1.0e-300, gt=0.0, allow_inf_nan=False)
+    relative_floor: float = Field(default=1.0e-12, gt=0.0, allow_inf_nan=False)
     optimizer: Literal["powell", "nelder-mead", "l-bfgs-b"] = "powell"
 
     _strict_relative_floor = field_validator("relative_floor", mode="before")(

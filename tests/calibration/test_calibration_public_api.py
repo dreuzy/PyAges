@@ -15,14 +15,22 @@ import pyages.calibration as calibration
 
 assert calibration.__all__ == [
     "CalibrationProblem",
+    "GaussianIndependent",
     "InversionAttempt",
     "InversionResult",
+    "LikelihoodEvaluation",
+    "LikelihoodSpec",
     "ObjectiveSpec",
+    "PosteriorEvaluation",
+    "PosteriorTarget",
     "ResidualRecord",
     "invert_lpm",
 ]
 assert calibration.CalibrationProblem.__name__ == "CalibrationProblem"
+assert calibration.GaussianIndependent.__name__ == "GaussianIndependent"
+assert calibration.LikelihoodSpec.__name__ == "LikelihoodSpec"
 assert calibration.ObjectiveSpec.__name__ == "ObjectiveSpec"
+assert calibration.PosteriorTarget.__name__ == "PosteriorTarget"
 assert callable(calibration.invert_lpm)
 assert "pyages.calibration.problem" in sys.modules
 assert "pyages.calibration.inversion" in sys.modules

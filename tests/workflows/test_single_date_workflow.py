@@ -175,16 +175,12 @@ def test_deterministic_result_and_manifest_share_explicit_objective_fields(
 
     assert {name: result[name] for name in scalar_fields} == summary
     assert result["objective_name"] == "relative_l1"
-    assert result["objective_value"] == pytest.approx(
-        result["metrics"]["relative_l1"]
-    )
-    assert result["obj_function"] == pytest.approx(
-        result["normalized_residual_rms"]
-    )
+    assert result["objective_value"] == pytest.approx(result["metrics"]["relative_l1"])
+    assert result["obj_function"] == pytest.approx(result["normalized_residual_rms"])
     assert manifest["details"]["calibrations"] == ["Deterministic_Inversion"]
-    assert "Deterministic_Inversion/inversion_result.json" in manifest[
-        "artifacts_sha256"
-    ]
+    assert (
+        "Deterministic_Inversion/inversion_result.json" in manifest["artifacts_sha256"]
+    )
 
 
 def test_multichain_smoke_runs_end_to_end_from_its_versioned_config(

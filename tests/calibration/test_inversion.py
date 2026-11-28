@@ -117,9 +117,7 @@ def test_result_has_detached_strict_json_representation() -> None:
     assert payload["loss"] == "l2"
     assert payload["scale"] == "uncertainty"
     assert payload["chi_square"] == pytest.approx(payload["objective_value"])
-    assert payload["obj_function"] == pytest.approx(
-        payload["normalized_residual_rms"]
-    )
+    assert payload["obj_function"] == pytest.approx(payload["normalized_residual_rms"])
     assert payload["parameters"] == {"mu": pytest.approx(25.0, rel=2e-4)}
     assert payload["attempts"][0]["initial_parameters"] == {"mu": 12.0}
     payload["parameters"]["mu"] = -1.0
@@ -200,15 +198,24 @@ def test_optimizer_options_merge_defaults_and_remain_detached(monkeypatch) -> No
         )
 
     monkeypatch.setattr("pyages.calibration.inversion.minimize", capture_options)
-    caller_options = {"maxiter": 7}
+    caller_options = {
+        "maxiter": np.int64(7),
+        "direc": np.eye(1),
+    }
 
     result = invert_lpm(problem, options=caller_options)
     caller_options["maxiter"] = 99
+    caller_options["direc"][0, 0] = 99.0
 
     assert captured["method"] == "Powell"
     assert captured["options"]["maxiter"] == 7
     assert captured["options"]["xtol"] == pytest.approx(1e-8)
     assert result.optimizer_options["maxiter"] == 7
+    payload = result.to_dict()
+    assert payload["optimizer_options"]["direc"] == [[1.0]]
+    assert json.loads(json.dumps(payload, allow_nan=False)) == payload
+    payload["optimizer_options"]["direc"][0][0] = -1.0
+    assert result.to_dict()["optimizer_options"]["direc"] == [[1.0]]
 
 
 @pytest.mark.parametrize(

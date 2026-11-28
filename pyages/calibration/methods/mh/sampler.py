@@ -18,6 +18,7 @@ measure, not the posterior log-density used in the acceptance decision.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 from collections.abc import Mapping
@@ -30,6 +31,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+import pyages.calibration.likelihood as likelihoods
 from pyages.calibration.methods._binding import CalibrationBinding
 from pyages.calibration.methods.mh._sampler_target import MHTarget
 from pyages.calibration.methods.mh.config import MHConfig
@@ -99,14 +101,27 @@ class MetropolisHastings:
 
     """
 
-    def __init__(self, config: MHConfig) -> None:
-        """Initialize the sampler from one immutable scientific configuration."""
+    def __init__(
+        self,
+        config: MHConfig,
+        *,
+        likelihood_spec: likelihoods.LikelihoodSpec | None = None,
+    ) -> None:
+        """Initialize the sampler and its explicit observation likelihood."""
         self._binding = CalibrationBinding()
         # Immutable controls and proposal-step policy are resolved once per run.
         self.method = "Metropolis_Hastings"
         if not isinstance(config, MHConfig):
             raise TypeError("config must be an MHConfig instance")
         self.config = config
+        resolved_likelihood = (
+            likelihoods.GaussianIndependent()
+            if likelihood_spec is None
+            else likelihood_spec
+        )
+        if not isinstance(resolved_likelihood, likelihoods.LikelihoodSpec):
+            raise TypeError("likelihood_spec must implement LikelihoodSpec")
+        self.likelihood_spec = resolved_likelihood
         # Prior definitions are loaded only after a concrete LPM is bound.
         self.prior = Prior(
             option=self.config.prior_option,
@@ -398,6 +413,7 @@ class MetropolisHastings:
             self.problem,
             self.prior,
             likelihood=self.config.likelihood,
+            likelihood_spec=self.likelihood_spec,
         )
         self._capture_resolved_metadata()
         array_results, array_col_names = self._prepare_storage()
@@ -587,6 +603,14 @@ class MetropolisHastings:
         data["prior_type"] = self.config.prior_type
         data["prior_file"] = self.config.prior_file
         data["likelihood_option"] = self.config.likelihood
+        likelihood_provenance = self.likelihood_spec.to_dict()
+        data["likelihood_name"] = self.likelihood_spec.name
+        data["likelihood_provenance"] = json.dumps(
+            likelihood_provenance,
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
         data["record_trajectory"] = self.config.record_trajectory
         data.update(self._resolved_proposal_metadata)
         data["seed"] = self.config.seed

@@ -17,9 +17,7 @@ if TYPE_CHECKING:
     from pyages.lpm.core.lpm_base import LpmBase
 
 
-def print_model_summary(
-    lpm: "LpmBase", display_options: "DisplayOptions"
-) -> None:
+def print_model_summary(lpm: "LpmBase", display_options: "DisplayOptions") -> None:
     """Print the model name and parameters when text output is enabled."""
     if not display_options.text:
         return

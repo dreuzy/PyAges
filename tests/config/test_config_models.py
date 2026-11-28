@@ -313,6 +313,9 @@ def test_deterministic_inversion_is_opt_in_for_old_single_date_yaml():
     )
     assert parsed.run.deterministic_inversion is False
     assert parsed.calibration.deterministic_inversion == DeterministicInversionCfg()
+    assert parsed.calibration.deterministic_inversion.relative_floor == pytest.approx(
+        1.0e-12
+    )
 
 
 @pytest.mark.parametrize(

@@ -6,8 +6,8 @@
 
 """Define residual objectives and comparison metrics for calibration.
 
-The historical PyAges objective is the sum of squared residuals divided by
-observation uncertainty.  It remains available through
+The historical PyAges objective is the sum of residuals squared after division
+by observation uncertainty.  It remains available through
 :func:`squared_normalized_residuals` and is the fixed Gaussian target used by
 the posterior sampler.
 
@@ -27,6 +27,8 @@ import numpy.typing as npt
 
 LossName = Literal["l1", "l2"]
 ResidualScale = Literal["absolute", "relative", "uncertainty"]
+
+_DEFAULT_RELATIVE_FLOOR = 1e-12
 
 
 def _validated_relative_floor(value: float) -> float:
@@ -99,7 +101,7 @@ def scaled_residuals(
     error: npt.ArrayLike,
     *,
     scale: ResidualScale,
-    relative_floor: float = 1e-300,
+    relative_floor: float = _DEFAULT_RELATIVE_FLOOR,
 ) -> np.ndarray:
     r"""Return signed residuals on the requested comparison scale.
 
@@ -138,17 +140,28 @@ def scaled_residuals(
     floor = _validated_relative_floor(relative_floor)
 
     data_arr, model_arr, error_arr = _validated_residual_arrays(data, model, error)
-    residual = model_arr - data_arr
-    if scale == "absolute":
-        return residual
-    if scale == "relative":
-        denominator = np.maximum(np.abs(data_arr), floor)
-        return residual / denominator
-    if np.any(error_arr <= 0.0):
-        raise ValueError(
-            "Observation errors must be strictly positive for uncertainty scaling"
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        residual = model_arr - data_arr
+        if scale == "absolute":
+            scaled = residual
+        elif scale == "relative":
+            denominator = np.maximum(np.abs(data_arr), floor)
+            scaled = residual / denominator
+        else:
+            if np.any(error_arr <= 0.0):
+                raise ValueError(
+                    "Observation errors must be strictly positive for "
+                    "uncertainty scaling"
+                )
+            scaled = residual / error_arr
+    if not np.all(np.isfinite(scaled)):
+        guidance = (
+            "; increase relative_floor or review zero-valued observations"
+            if scale == "relative"
+            else ""
         )
-    return residual / error_arr
+        raise ValueError(f"Residual scaling produced non-finite values{guidance}")
+    return scaled
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,7 +189,7 @@ class ObjectiveSpec:
 
     loss: LossName = "l2"
     scale: ResidualScale = "uncertainty"
-    relative_floor: float = 1e-300
+    relative_floor: float = _DEFAULT_RELATIVE_FLOOR
 
     def __post_init__(self) -> None:
         """Reject unknown loss/scale names and unsafe relative floors."""
@@ -184,7 +197,11 @@ class ObjectiveSpec:
             raise ValueError(f"Unknown objective loss: {self.loss!r}")
         if self.scale not in {"absolute", "relative", "uncertainty"}:
             raise ValueError(f"Unknown residual scale: {self.scale!r}")
-        _validated_relative_floor(self.relative_floor)
+        object.__setattr__(
+            self,
+            "relative_floor",
+            _validated_relative_floor(self.relative_floor),
+        )
 
     @property
     def name(self) -> str:
@@ -197,12 +214,16 @@ class ObjectiveSpec:
         return cls(loss="l2", scale="uncertainty")
 
     @classmethod
-    def relative_l1(cls, *, relative_floor: float = 1e-300) -> ObjectiveSpec:
+    def relative_l1(
+        cls, *, relative_floor: float = _DEFAULT_RELATIVE_FLOOR
+    ) -> ObjectiveSpec:
         """Return the relative L1 objective used by the TracerLPM comparison."""
         return cls(loss="l1", scale="relative", relative_floor=relative_floor)
 
     @classmethod
-    def relative_l2(cls, *, relative_floor: float = 1e-300) -> ObjectiveSpec:
+    def relative_l2(
+        cls, *, relative_floor: float = _DEFAULT_RELATIVE_FLOOR
+    ) -> ObjectiveSpec:
         """Return the common relative squared-L2 comparison objective."""
         return cls(loss="l2", scale="relative", relative_floor=relative_floor)
 
@@ -225,9 +246,17 @@ class ObjectiveSpec:
             scale=self.scale,
             relative_floor=self.relative_floor,
         )
-        if self.loss == "l1":
-            return float(np.sum(np.abs(residual)))
-        return float(np.sum(np.square(residual)))
+        with np.errstate(invalid="ignore", over="ignore"):
+            if self.loss == "l1":
+                value = float(np.sum(np.abs(residual)))
+            else:
+                value = float(np.sum(np.square(residual)))
+        if not np.isfinite(value):
+            raise ValueError(
+                "Objective aggregation produced a non-finite value; increase "
+                "relative_floor or review the residual scales"
+            )
+        return value
 
     def to_dict(self) -> dict[str, str | float]:
         """Return a detached JSON-compatible objective description."""
@@ -244,7 +273,7 @@ def comparison_metrics(
     model: npt.ArrayLike,
     error: npt.ArrayLike,
     *,
-    relative_floor: float = 1e-300,
+    relative_floor: float = _DEFAULT_RELATIVE_FLOOR,
 ) -> dict[str, float]:
     r"""Evaluate dimensionless L1/L2 diagnostics for one modeled state.
 
@@ -276,20 +305,29 @@ def comparison_metrics(
         scale="uncertainty",
         relative_floor=relative_floor,
     )
-    relative_squared = np.square(relative)
-    standardized_squared = np.square(standardized)
-    return {
-        "relative_l1": float(np.sum(np.abs(relative))),
-        "mean_absolute_relative_residual": float(np.mean(np.abs(relative))),
-        "relative_l2_squared": float(np.sum(relative_squared)),
-        "relative_rms": float(np.sqrt(np.mean(relative_squared))),
-        "maximum_absolute_relative_residual": float(np.max(np.abs(relative))),
-        "standardized_l1": float(np.sum(np.abs(standardized))),
-        "mean_absolute_standardized_residual": float(np.mean(np.abs(standardized))),
-        "chi_square": float(np.sum(standardized_squared)),
-        "normalized_residual_rms": float(np.sqrt(np.mean(standardized_squared))),
-        "maximum_absolute_standardized_residual": float(np.max(np.abs(standardized))),
-    }
+    with np.errstate(invalid="ignore", over="ignore"):
+        relative_squared = np.square(relative)
+        standardized_squared = np.square(standardized)
+        metrics = {
+            "relative_l1": float(np.sum(np.abs(relative))),
+            "mean_absolute_relative_residual": float(np.mean(np.abs(relative))),
+            "relative_l2_squared": float(np.sum(relative_squared)),
+            "relative_rms": float(np.sqrt(np.mean(relative_squared))),
+            "maximum_absolute_relative_residual": float(np.max(np.abs(relative))),
+            "standardized_l1": float(np.sum(np.abs(standardized))),
+            "mean_absolute_standardized_residual": float(np.mean(np.abs(standardized))),
+            "chi_square": float(np.sum(standardized_squared)),
+            "normalized_residual_rms": float(np.sqrt(np.mean(standardized_squared))),
+            "maximum_absolute_standardized_residual": float(
+                np.max(np.abs(standardized))
+            ),
+        }
+    if not all(np.isfinite(value) for value in metrics.values()):
+        raise ValueError(
+            "Comparison metrics produced non-finite values; increase "
+            "relative_floor or review the residual scales"
+        )
+    return metrics
 
 
 def squared_normalized_residuals(data, model, error):

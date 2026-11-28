@@ -302,9 +302,11 @@ def validate_convergence(convergence: pd.DataFrame, source: Path) -> dict[str, f
         )
     rhat = _numeric_column(convergence, "split_rhat")
     if {"bulk_ess", "tail_ess"} <= set(convergence.columns):
-        ess = convergence[["bulk_ess", "tail_ess"]].apply(
-            pd.to_numeric, errors="raise"
-        ).min(axis=1)
+        ess = (
+            convergence[["bulk_ess", "tail_ess"]]
+            .apply(pd.to_numeric, errors="raise")
+            .min(axis=1)
+        )
     else:
         ess = _numeric_column(convergence, "ess_sum_chains")
     converged = (
