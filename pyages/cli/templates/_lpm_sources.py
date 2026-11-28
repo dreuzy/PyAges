@@ -23,7 +23,7 @@ import numpy.typing as npt
 from scipy.special import gammainc
 from scipy.stats import gamma
 
-from pyages.lpm.core.lpm_scipy import LpmScipy
+from pyages.lpm import LpmScipy
 {registration_import}
 
 
@@ -116,7 +116,7 @@ from __future__ import annotations
 import numpy as np
 import numpy.typing as npt
 
-from pyages.lpm.core.lpm_base import LpmBase
+from pyages.lpm import LpmBase
 {registration_import}
 
 
@@ -333,7 +333,9 @@ TEMPLATE_VARIANTS = {
     "scipy": LpmTemplateVariant(
         model_source=SCIPY_MODEL,
         parameter_source=SCIPY_PARAMS,
-        plugin_dependencies=('["pyages>=1.0,<2", "numpy>=2,<3", "scipy>=1.14,<1.19"]'),
+        plugin_dependencies=(
+            '["pyages>=1.0.2,<2", "numpy>=2,<3", "scipy>=1.14,<1.19"]'
+        ),
         readme_explanation=(
             "SciPy supplies the standard probability functions; review "
             "`_scipy_params()` and the analytical partial first moment."
@@ -342,9 +344,11 @@ TEMPLATE_VARIANTS = {
     "root": LpmTemplateVariant(
         model_source=ROOT_MODEL,
         parameter_source=ROOT_PARAMS,
-        plugin_dependencies='["pyages>=1.0,<2", "numpy>=2,<3"]',
+        plugin_dependencies='["pyages>=1.0.2,<2", "numpy>=2,<3"]',
         readme_explanation=(
-            "The model implements every probability function directly with NumPy."
+            "The generated model is a complete continuous law implemented "
+            "directly with NumPy. Discrete or mixed laws use the same public "
+            "base but must replace its strategy and continuous method family."
         ),
     ),
 }

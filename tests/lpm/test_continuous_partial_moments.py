@@ -10,8 +10,7 @@ import numpy as np
 import pytest
 from scipy.integrate import quad
 
-from pyages.lpm import build_lpm
-from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
+from pyages.lpm import ConvolutionStrategy, build_lpm
 from tests.utils import paths as test_paths
 
 MODEL_CASES = [

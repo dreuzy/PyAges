@@ -65,12 +65,20 @@ class LpmCheckReport:
 
     @property
     def failed(self) -> bool:
-        """Return ``True`` when any finding has mandatory ``FAIL`` severity."""
+        """Return whether at least one mandatory integration check failed.
+
+        Warnings do not make the report fail; CLI callers use this value to
+        choose their process exit status after all checks have been collected.
+        """
         return any(finding.level == "FAIL" for finding in self.findings)
 
     @property
     def warnings(self) -> int:
-        """Count advisory or non-applicable findings without counting failures."""
+        """Count advisory or non-applicable findings in the completed report.
+
+        The count excludes hard failures and successes, allowing callers to
+        display warnings separately without reimplementing severity filtering.
+        """
         return sum(finding.level == "WARNING" for finding in self.findings)
 
 
@@ -318,6 +326,12 @@ def _append_model_checks(
     for index, values in enumerate(_representative_parameter_sets(model), start=1):
 
         def probability_check(values=values, index=index) -> str:
+            """Check one captured parameter vector against probability invariants.
+
+            Default arguments freeze the current loop values, so the callback
+            passed to ``_append_check`` cannot accidentally test the final
+            parameter set on every iteration.
+            """
             model.set_param_from_array(values)
             _check_probability_contract(model)
             return f"parameter set {index}"

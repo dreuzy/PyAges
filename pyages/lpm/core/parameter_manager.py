@@ -67,17 +67,12 @@ class ParameterManager:
     def __init__(
         self, model_name: str, directory_lpm: str | Path, parameter_names: list[str]
     ) -> None:
-        """
-        Initialize the parameter manager and load calibration ranges.
+        """Load one schema snapshot and bind it to constructor parameter order.
 
-        Parameters
-        ----------
-        model_name : str
-            LPM model name (e.g., "ig", "exp")
-        directory_lpm : str or pathlib.Path
-            Directory containing LPM parameter files
-        parameter_names : list[str]
-            Names of parameters to manage
+        Empty or duplicate constructor names are rejected before file access.
+        The YAML names must then match the constructor names exactly, although
+        their declaration order may differ. List-shaped results consistently
+        follow ``parameter_names`` rather than YAML order.
         """
         self._model_name = model_name
         self._directory_lpm = Path(directory_lpm)
@@ -140,7 +135,11 @@ class ParameterManager:
         self._domains = schema.domains
 
     def initial_values(self) -> dict[str, float]:
-        """Return YAML initial values in constructor-defined parameter order."""
+        """Return a fresh mapping of YAML starts in constructor-defined order.
+
+        Every value has already been checked against both its mathematical
+        domain and its inclusive operational calibration range.
+        """
         values_by_name = self._schema.initial_values
         return {name: values_by_name[name] for name in self._parameter_names}
 
@@ -163,17 +162,18 @@ class ParameterManager:
         return values
 
     def param_within_calibration_range(self, params: dict[str, float]) -> bool:
-        """Test whether parameters are within their calibration ranges.
+        """Return whether a complete finite mapping lies inside every range.
 
         Parameters
         ----------
         params : dict[str, float]
-            Parameters to test
+            Candidate values keyed by every managed parameter name.
 
         Returns
         -------
         bool
-            True if every parameter is within its calibration range.
+            ``True`` only when names match exactly and each finite numeric value
+            lies inside its inclusive operational calibration interval.
         """
         values = self._finite_parameter_values(params)
         if values is None:
@@ -187,38 +187,55 @@ class ParameterManager:
         return True
 
     def param_within_domain(self, params: dict[str, float]) -> bool:
-        """Return whether a complete mapping belongs to the mathematical domain."""
+        """Return whether a complete finite mapping belongs to every domain.
+
+        Missing names, extra names, non-numeric values, and non-finite values
+        return ``False`` instead of raising. Endpoint inclusion follows the
+        validated YAML schema.
+        """
         values = self._finite_parameter_values(params)
         return values is not None and all(
             self._domains[name].contains(value) for name, value in values.items()
         )
 
     def get_calibration_range_width(self, param_name: str) -> float:
-        """Return the width of one parameter's calibration range.
+        """Return one finite calibration interval's upper-minus-lower width.
 
         Parameters
         ----------
         param_name : str
-            Name of the parameter
+            Managed parameter name. An unknown name raises ``KeyError``.
 
         Returns
         -------
         float
-            Range of parameter values
+            Non-negative width in the parameter's declared physical unit.
         """
         lower, upper = self.get_calibration_range(param_name)
         return upper - lower
 
     def get_calibration_range(self, key: str) -> tuple[float, float]:
-        """Return one parameter's inclusive operational calibration range."""
+        """Return one parameter's finite inclusive operational search range.
+
+        An unknown parameter name raises ``KeyError``. The returned tuple is a
+        snapshot and cannot mutate the validated schema.
+        """
         return self._calibration_min[key], self._calibration_max[key]
 
     def get_calibration_ranges(self) -> dict[str, tuple[float, float]]:
-        """Return calibration ranges in canonical parameter order."""
+        """Return fresh inclusive ranges in constructor-defined array order.
+
+        The mapping can be safely modified by callers without changing this
+        manager's validated lower and upper bounds.
+        """
         return {
             name: self.get_calibration_range(name) for name in self._parameter_names
         }
 
     def get_domain(self, key: str) -> lpm_params.LPMParameterDomain:
-        """Return one parameter's mathematical validity domain."""
+        """Return one parameter's immutable mathematical validity domain.
+
+        Domains may be unbounded and may exclude finite endpoints. An unknown
+        parameter name raises ``KeyError``.
+        """
         return self._domains[key]

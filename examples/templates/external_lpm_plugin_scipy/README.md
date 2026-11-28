@@ -154,5 +154,8 @@ Use `--base root` when no suitable `scipy.stats` law exists. Whichever base you
 choose, replace the starter formulas, parameter ranges, and tests with
 scientifically justified values before using the model in a study.
 
+Import `LpmScipy` and the other external-author contracts from `pyages.lpm`.
+Modules below `pyages.lpm.core` are implementation paths, not plugin APIs.
+
 See `docs/user-guide/external-lpm-quickstart.md` for the shortest guided path
 and `docs/user-guide/external-lpm-models.md` for the complete plugin contract.

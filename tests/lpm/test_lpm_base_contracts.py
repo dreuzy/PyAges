@@ -15,9 +15,7 @@ import pytest
 
 from pyages.convolution import Convolution, ConvolutionError
 from pyages.data_io import lpm_params
-from pyages.lpm import build_lpm
-from pyages.lpm.core.lpm_base import LpmBase
-from pyages.lpm.core.lpm_scipy import LpmScipy
+from pyages.lpm import LpmBase, LpmScipy, build_lpm
 from pyages.lpm.core.parameter_manager import ParameterManager
 from pyages.tracer.simple_tracers import ConstantTracer
 from tests.utils import paths as test_paths
@@ -55,6 +53,23 @@ def _lpm(name: str):
 def test_scipy_adapter_requires_a_concrete_parameter_mapping() -> None:
     assert inspect.isabstract(LpmScipy)
     assert LpmScipy.__abstractmethods__ == frozenset({"_scipy_params"})
+
+
+def test_scipy_adapter_rejects_non_finite_variance(monkeypatch) -> None:
+    """Reject an invalid delegated statistic before it reaches calibration."""
+
+    class InvalidVarianceDistribution:
+        """Return one invalid scalar from the SciPy-compatible statistics API."""
+
+        @staticmethod
+        def stats(*_args, **_kwargs):
+            return float("nan")
+
+    model = _lpm("exp")
+    monkeypatch.setattr(model, "scipy_dist", InvalidVarianceDistribution())
+
+    with pytest.raises(ValueError, match="finite, non-negative variance"):
+        model.std()
 
 
 def test_parameter_range_vocabulary_is_canonical() -> None:

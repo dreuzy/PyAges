@@ -21,7 +21,11 @@ from typing import Any, SupportsFloat, SupportsIndex
 
 
 class LPMParamsError(ValueError):
-    """Raised when LPM parameters are missing or malformed."""
+    """Report that an LPM parameter document cannot form a valid schema.
+
+    Validation failures identify the model and field whenever possible, so a
+    plugin author can correct ``params.yaml`` before running a calibration.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,24 +108,40 @@ class LPMParameterSchema:
 
     @property
     def names(self) -> tuple[str, ...]:
-        """Return parameter names in YAML declaration order."""
+        """Return parameter names in the declaration order used by array APIs.
+
+        The tuple order is significant: it maps each calibration-vector
+        position to the corresponding named model parameter.
+        """
         return tuple(parameter.name for parameter in self.parameters)
 
     @property
     def calibration_ranges(self) -> dict[str, tuple[float, float]]:
-        """Return operational calibration ranges by parameter name."""
+        """Return a fresh mapping of finite search intervals by parameter name.
+
+        These operational ranges guide calibration and remain distinct from
+        the wider mathematical domains in :attr:`domains`.
+        """
         return {
             parameter.name: parameter.calibration_range for parameter in self.parameters
         }
 
     @property
     def domains(self) -> dict[str, LPMParameterDomain]:
-        """Return mathematical validity domains by parameter name."""
+        """Return a fresh mapping of mathematical domains by parameter name.
+
+        A domain states where the model formula is valid, including open or
+        closed boundaries; it is not the interval explored by calibration.
+        """
         return {parameter.name: parameter.domain for parameter in self.parameters}
 
     @property
     def initial_values(self) -> dict[str, float]:
-        """Return initial values by parameter name."""
+        """Return a fresh mapping of validated calibration starting values.
+
+        Every returned value lies inside both its mathematical domain and its
+        configured calibration range.
+        """
         return {parameter.name: parameter.init for parameter in self.parameters}
 
 

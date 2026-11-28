@@ -33,6 +33,4 @@ def test_partial_moment_converges_to_the_mean() -> None:
     cdf, moment = model.cdf_and_partial_first_moment(np.array([0.0, 1000.0]))
 
     np.testing.assert_allclose(np.asarray(cdf), [0.0, 1.0], atol=1e-12)
-    np.testing.assert_allclose(
-        np.asarray(moment), [0.0, model.mean()], atol=1e-12
-    )
+    np.testing.assert_allclose(np.asarray(moment), [0.0, model.mean()], atol=1e-12)

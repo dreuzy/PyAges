@@ -30,7 +30,12 @@ from pyages.config.models import CliCheckParams
 
 @dataclass(frozen=True)
 class CheckResult:
-    """Number of successful and failed checks."""
+    """Count successful and failed diagnostics produced by one check group.
+
+    The immutable counters are combined by the top-level command to determine
+    its summary and non-zero exit status; warnings are displayed but do not
+    belong to either count.
+    """
 
     passed: int = 0
     failed: int = 0

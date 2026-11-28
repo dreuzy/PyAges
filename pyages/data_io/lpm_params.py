@@ -93,7 +93,12 @@ def _read_cache_entry(model_name: str, data_dir: str | Path) -> _CacheEntry:
 
 
 def clear_params_cache() -> None:
-    """Discard all content-keyed parameter documents and validated schemas."""
+    """Discard all process-local parameter documents and validated schemas.
+
+    Normal callers do not need manual invalidation because every load reads the
+    file bytes and reuses a cached entry only when those bytes are unchanged.
+    This hook is primarily useful for tests and explicit memory cleanup.
+    """
     with _PARAMS_CACHE_LOCK:
         _PARAMS_CACHE.clear()
 
@@ -114,14 +119,23 @@ def load_parameter_schema(
     model_name: str,
     data_dir: str | Path,
 ) -> LPMParameterSchema:
-    """Load one validated, immutable LPM parameter schema."""
+    """Load one validated immutable schema using content-aware cache reuse.
+
+    The expected model name, field types, domains, calibration ranges, starts,
+    steps, priors, and units are validated by the shared parser. Missing,
+    unreadable, malformed, or inconsistent files raise :class:`LPMParamsError`.
+    """
     return _read_cache_entry(model_name, data_dir).schema
 
 
 def get_steps(
     schema: LPMParameterSchema,
 ) -> dict[str, float]:
-    """Return configured proposal steps, omitting parameters without one."""
+    """Return configured positive proposal steps in YAML declaration order.
+
+    Parameters without a ``step`` field are omitted. The returned mapping is a
+    new object and can be changed without modifying the immutable schema.
+    """
     return {
         parameter.name: parameter.step
         for parameter in schema.parameters
@@ -132,7 +146,12 @@ def get_steps(
 def get_priors(
     schema: LPMParameterSchema,
 ) -> dict[str, dict[str, Any]]:
-    """Return defensive copies of configured prior mappings."""
+    """Return mutable copies of configured priors keyed by parameter name.
+
+    Parameters without a prior are omitted. Nested frozen schema values are
+    thawed so calibration code may consume ordinary dictionaries without being
+    able to alter the cached immutable schema.
+    """
     return {
         parameter.name: _thaw(parameter.prior)
         for parameter in schema.parameters

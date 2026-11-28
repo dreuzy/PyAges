@@ -18,7 +18,11 @@ import click
 
 @click.group(name="list")
 def list_group():
-    """List available models and tracers."""
+    """List scientific resources visible to the current PyAges installation.
+
+    Subcommands use the live registries and packaged data rather than a static
+    name list, so their output reflects installed external extensions too.
+    """
     pass
 
 

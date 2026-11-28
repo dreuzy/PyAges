@@ -84,7 +84,7 @@ def _registration_fragments(name: str, *, plugin: bool) -> tuple[str, str, str]:
     if plugin:
         return (
             "from pathlib import Path\n",
-            "from pyages.lpm.extensions import LpmDefinition",
+            "from pyages.lpm import LpmDefinition",
             "",
         )
     return (
@@ -219,8 +219,16 @@ def _plugin_pyproject(name: str, module_name: str, base: str) -> str:
         name = "{distribution_name}"
         version = "0.1.0"
         description = "External {name} LPM for PyAges"
+        readme = "README.md"
+        license = "CECILL-2.1"
+        authors = [{{name = "Replace with your name"}}]
         requires-python = ">=3.12,<3.15"
         dependencies = {TEMPLATE_VARIANTS[base].plugin_dependencies}
+
+        # Replace these placeholders before publishing the plugin.
+        [project.urls]
+        Documentation = "https://example.invalid/{distribution_name}/documentation"
+        Source = "https://example.invalid/{distribution_name}/source"
 
         # Installing the distribution records this lightweight advertisement.
         # PyAges imports ``definition`` only when this model is selected.
@@ -263,7 +271,8 @@ def _plugin_readme(name: str, module_name: str, base: str) -> str:
         2. Edit `src/{module_name}/data_lpm/{name}/params.yaml` so its names,
            units, domains, ranges, initial values, and priors match the code.
         3. Replace or extend `tests/test_model.py` with scientific reference cases.
-        4. Replace the copyright placeholder and review `pyproject.toml` metadata.
+        4. Replace the copyright, author, and project-URL placeholders before
+           publishing, and review every dependency constraint.
 
         ## Read parameter limits
 

@@ -97,7 +97,15 @@ class LpmBase(abc.ABC):
         parameter_units: Mapping[str, str],
         directory_lpm: str | Path | None,
     ) -> None:
-        """Initialize shared LPM state and validate parameter metadata."""
+        """Initialize ordered parameters and bind their validated YAML schema.
+
+        Construction requires a concrete parameter root because every LPM uses
+        ``<directory_lpm>/<name>/params.yaml`` as the central declaration of
+        domains, calibration ranges, starts, steps, and priors. Parameter names
+        and units must match exactly, all current values must be finite, and
+        every value must lie in its mathematical domain before the instance is
+        made available to convolution or calibration code.
+        """
         if directory_lpm is None:
             raise ValueError("directory_lpm must be provided, got None")
 
@@ -152,12 +160,21 @@ class LpmBase(abc.ABC):
 
     @abc.abstractmethod
     def mean(self) -> float:
-        """Return the exact or distribution-native mean."""
+        """Return the finite, non-negative mean transit time in years.
+
+        Concrete models should use an analytical expression or the native
+        distribution statistic rather than a plotting-grid approximation.
+        """
         raise NotImplementedError
 
     @abc.abstractmethod
     def std(self) -> float:
-        """Return the exact or distribution-native standard deviation."""
+        """Return the finite, non-negative transit-time spread in years.
+
+        The value is the population standard deviation of the complete
+        distribution and must be consistent with the parameters currently
+        stored in :attr:`p`.
+        """
         raise NotImplementedError
 
     def random_uniform(self, rng: np.random.Generator | None = None) -> None:
@@ -194,12 +211,22 @@ class LpmBase(abc.ABC):
 
     @property
     def lpm_data_directory(self) -> Path:
-        """Return the root directory containing LPM parameter folders."""
+        """Return the effective root containing this model's parameter folder.
+
+        The returned path is either the provider-packaged root selected by the
+        factory or the caller's explicit override. The parameter document used
+        by this instance is ``lpm_data_directory / name / "params.yaml"``.
+        """
         return self._directory_lpm
 
     @property
     def provenance(self) -> LpmProvenance | None:
-        """Return immutable provider provenance when built by the public factory."""
+        """Return immutable construction provenance, or ``None`` if unavailable.
+
+        :func:`pyages.lpm.build_lpm` attaches provider identity, entry-point
+        target, plugin API version, and the parameter-file digest. Direct class
+        construction deliberately leaves this value unset.
+        """
         return self._provenance
 
     def _attach_provenance(self, provenance: LpmProvenance) -> None:
@@ -219,7 +246,12 @@ class LpmBase(abc.ABC):
         return {}
 
     def load_initial_parameters(self) -> None:
-        """Replace current parameters with initial values from ``params.yaml``."""
+        """Replace every current parameter with its validated YAML start value.
+
+        Values are applied in canonical constructor order. The operation
+        mutates :attr:`p` but does not reload the parameter document from disk;
+        it uses the schema snapshot held by this model's parameter manager.
+        """
         self.p.update(self._param_manager.initial_values())
 
     def param_within_calibration_range(self, params: dict[str, float]) -> bool:
@@ -238,7 +270,12 @@ class LpmBase(abc.ABC):
         return self._param_manager.param_within_calibration_range(params)
 
     def param_within_domain(self, params: dict[str, float]) -> bool:
-        """Return whether values satisfy the model's mathematical domain."""
+        """Return whether a complete named mapping satisfies every YAML domain.
+
+        The mapping must contain exactly the model's parameter names and only
+        finite numeric values. Open and closed minimum or maximum boundaries
+        are evaluated according to the corresponding ``*_inclusive`` fields.
+        """
         return self._param_manager.param_within_domain(params)
 
     def _parameter_mapping_from_array(
@@ -279,7 +316,12 @@ class LpmBase(abc.ABC):
         return self._param_manager.param_within_calibration_range(candidate)
 
     def param_within_domain_array(self, params: npt.ArrayLike) -> bool:
-        """Return whether an ordered vector satisfies the mathematical domain."""
+        """Return whether an ordered finite vector satisfies all YAML domains.
+
+        The vector must be one-dimensional, have exactly one value per model
+        parameter, and follow the constructor-defined order exposed by
+        :meth:`get_param_names`. Invalid shapes or values return ``False``.
+        """
         try:
             candidate = self._parameter_mapping_from_array(params)
         except ValueError:
@@ -288,7 +330,11 @@ class LpmBase(abc.ABC):
 
     @abc.abstractmethod
     def cdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
-        """Evaluate the cumulative distribution at one or more transit times."""
+        """Evaluate dimensionless cumulative probability at ages in years.
+
+        Implementations must accept scalar and array-like inputs, preserve the
+        input shape, return values in ``[0, 1]``, and be nondecreasing with age.
+        """
         raise NotImplementedError
 
     def cdf_and_partial_first_moment(
@@ -341,7 +387,12 @@ class LpmBase(abc.ABC):
 
     @property
     def parameter_units(self) -> dict[str, str]:
-        """Return a defensive copy of units keyed by parameter name."""
+        """Return a defensive copy of physical units in canonical name order.
+
+        Mutating the returned dictionary cannot alter the model. Unit strings
+        originate in the constructor and must correspond exactly to the keys
+        in :attr:`p`.
+        """
         return dict(self.__u)
 
     def _cdf_minus_p(self, t: float, p: float) -> float:
@@ -452,11 +503,19 @@ class LpmBase(abc.ABC):
         self.p.update(candidate)
 
     def get_parameters_to_array(self) -> list[float]:
-        """Return parameter values in canonical calibration order."""
+        """Return current parameter values in constructor-defined array order.
+
+        The returned list is a copy suitable for optimization and sampling;
+        changing it does not mutate :attr:`p`.
+        """
         return list(self.p.values())
 
     def get_param_names(self) -> list[str]:
-        """Return parameter names in canonical calibration order."""
+        """Return a copy of parameter names in canonical calibration order.
+
+        This order defines the positional meaning of arrays accepted by
+        :meth:`set_param_from_array` and the corresponding range helpers.
+        """
         return list(self.p.keys())
 
     def get_calibration_range_width(self, param_name: str) -> float:
@@ -475,15 +534,27 @@ class LpmBase(abc.ABC):
         return self._param_manager.get_calibration_range_width(param_name)
 
     def get_calibration_range(self, key: str) -> tuple[float, float]:
-        """Return one parameter's inclusive operational calibration range."""
+        """Return one parameter's finite inclusive search interval.
+
+        This operational range is read from ``params.yaml`` and lies inside
+        the parameter's mathematical domain. An unknown key raises ``KeyError``.
+        """
         return self._param_manager.get_calibration_range(key)
 
     def get_calibration_ranges(self) -> dict[str, tuple[float, float]]:
-        """Return calibration ranges in canonical parameter order."""
+        """Return a fresh mapping of all finite search intervals in array order.
+
+        Each pair is inclusive and suitable for calibration bounds. Mutating
+        the mapping cannot change the model's validated schema snapshot.
+        """
         return self._param_manager.get_calibration_ranges()
 
     def get_parameter_domain(self, key: str):
-        """Return one parameter's mathematical validity domain."""
+        """Return the immutable mathematical domain declared for one parameter.
+
+        The domain may be unbounded and records whether finite endpoints are
+        open or closed. It is distinct from the finite calibration interval.
+        """
         return self._param_manager.get_domain(key)
 
     def _plot_range(self) -> tuple[float, float]:
@@ -612,11 +683,20 @@ class LpmBase(abc.ABC):
         return line
 
     def moments_name(self) -> list[str]:
-        """Return labels corresponding positionally to :meth:`moments`."""
+        """Return stable labels aligned positionally with :meth:`moments`.
+
+        The order is mean, standard deviation, then the 10th, 25th, 50th,
+        75th, and 90th percentiles.
+        """
         return ["mean", "std", "p10", "p25", "p50", "p75", "p90"]
 
     def moments(self) -> list[float]:
-        """Return mean, standard deviation, and selected quantiles."""
+        """Return summary ages in the stable order documented by ``moments_name``.
+
+        All seven values are expressed in years and are recomputed from the
+        current parameter state: mean, standard deviation, and five selected
+        quantiles from 10 to 90 percent.
+        """
         return [
             self.mean(),
             self.std(),

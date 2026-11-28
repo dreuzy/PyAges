@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -13,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from click.testing import CliRunner
 
 from pyages.cli.commands.new import new_group
@@ -23,11 +26,13 @@ EXAMPLE_PROJECTS = (
         ROOT / "examples" / "templates" / "external_lpm_plugin",
         "bounded_power",
         "pyages-lpm-bounded-power",
+        True,
     ),
     (
         ROOT / "examples" / "templates" / "external_lpm_plugin_scipy",
         "gamma_mean",
         "pyages-lpm-gamma-mean",
+        False,
     ),
 )
 
@@ -58,6 +63,7 @@ def _install_and_verify_plugin(
     model_name: str,
     provider_distribution: str,
     expected_test_count: int,
+    verify_workflow: bool = False,
 ) -> None:
     """Build, install, discover, construct, check, and test one plugin project.
 
@@ -136,9 +142,97 @@ def _install_and_verify_plugin(
     )
     assert f"{expected_test_count} passed" in own_tests
 
+    if verify_workflow:
+        _verify_single_date_workflow(
+            project,
+            temporary_root=temporary_root,
+            model_name=model_name,
+            provider_distribution=provider_distribution,
+            env=env,
+        )
+
+
+def _verify_single_date_workflow(
+    project: Path,
+    *,
+    temporary_root: Path,
+    model_name: str,
+    provider_distribution: str,
+    env: dict[str, str],
+) -> None:
+    """Run one installed plugin through terminal manifest publication.
+
+    All optional calibration steps are disabled so this boundary test focuses
+    on model discovery, packaged parameter data, forward reporting, and the
+    provider provenance serialized by the real single-date workflow.
+    """
+    output_root = temporary_root / "workflow-output"
+    config = temporary_root / "external-plugin-workflow.yaml"
+    payload = {
+        "schema_version": 3,
+        "workflow": {"kind": "single_date"},
+        "data": {
+            "name": "ploemeur_F09_2010.txt",
+            "year": 2010,
+            "data_dir": str(ROOT / "examples" / "natural" / "ploemeur" / "data"),
+            "verbose": False,
+            "missing_error_rel": 0.01,
+        },
+        "lpm": {"models": [model_name]},
+        "run": {
+            "reachable_concentrations": False,
+            "objective_function": False,
+            "deterministic_inversion": False,
+            "metropolis_hastings": False,
+            "simplex": False,
+        },
+        "output": {
+            "use_default": False,
+            "directory": str(output_root),
+            "study_name": "external-plugin-audit",
+        },
+    }
+    config.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    workflow_env = dict(env)
+    workflow_env["MPLBACKEND"] = "Agg"
+
+    _run(
+        [sys.executable, "-m", "pyages.cli.main", "run", str(config)],
+        cwd=temporary_root,
+        env=workflow_env,
+    )
+
+    manifests = tuple(output_root.rglob("result_manifest.json"))
+    assert len(manifests) == 1
+    manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
+    provenance = manifest["details"]["lpm_provenance"]
+    parameter_file = (
+        project
+        / "src"
+        / f"pyages_lpm_{model_name}"
+        / "data_lpm"
+        / model_name
+        / "params.yaml"
+    )
+    parameter_sha256 = hashlib.sha256(parameter_file.read_bytes()).hexdigest()
+    assert provenance == {
+        "model_name": model_name,
+        "provider_distribution": provider_distribution,
+        "provider_version": "0.1.0",
+        "entry_point_target": f"pyages_lpm_{model_name}.model:definition",
+        "plugin_api_version": 1,
+        "parameters_sha256": parameter_sha256,
+    }
+    assert any(
+        item["path"].startswith("external/")
+        and item["path"].endswith("/params.yaml")
+        and item["sha256"] == parameter_sha256
+        for item in manifest["inputs"]
+    )
+
 
 @pytest.mark.parametrize(
-    ("example_project", "model_name", "provider_distribution"),
+    ("example_project", "model_name", "provider_distribution", "verify_workflow"),
     EXAMPLE_PROJECTS,
     ids=("numpy-only", "scipy-backed"),
 )
@@ -147,6 +241,7 @@ def test_external_example_installs_and_passes_cli_check(
     example_project: Path,
     model_name: str,
     provider_distribution: str,
+    verify_workflow: bool,
 ) -> None:
     """Prove that packaged metadata, data files, discovery, and checking cooperate."""
     project = tmp_path / "plugin"
@@ -159,6 +254,7 @@ def test_external_example_installs_and_passes_cli_check(
         model_name=model_name,
         provider_distribution=provider_distribution,
         expected_test_count=2,
+        verify_workflow=verify_workflow,
     )
 
 

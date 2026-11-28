@@ -41,8 +41,11 @@ pyages new lpm my_model --layout plugin --base root
 ```
 
 Use `--base scipy` when a suitable `scipy.stats` distribution already exists.
-Whichever base you choose, replace the starter formulas, parameter ranges, and
-tests with scientifically justified values before using the model in a study.
+The generated `root` project is a complete continuous example. Discrete and
+mixed laws use the same public `LpmBase` starting point but must replace its
+continuous strategy and method family. Whichever base you choose, replace the
+starter formulas, parameter ranges, and tests with scientifically justified
+values before using the model in a study.
 
 See `docs/user-guide/external-lpm-quickstart.md` for the shortest guided path
 and `docs/user-guide/external-lpm-models.md` for the complete plugin contract.

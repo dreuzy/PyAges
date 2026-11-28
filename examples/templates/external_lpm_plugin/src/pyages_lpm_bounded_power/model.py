@@ -17,8 +17,7 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-from pyages.lpm.core.lpm_base import LpmBase
-from pyages.lpm.extensions import LpmDefinition
+from pyages.lpm import LpmBase, LpmDefinition
 
 
 class BoundedPowerLpm(LpmBase):

@@ -68,45 +68,76 @@ from pyages.lpm.core.lpm_base import LpmBase
 
 
 class LpmScipy(LpmBase):
-    """
-    Base class for LPM models based on scipy.stats distributions.
+    """Adapt a continuous :mod:`scipy.stats` law to the public LPM contract.
 
-    Subclasses must define:
-    - scipy_dist: class attribute with the scipy.stats distribution
-    - _scipy_params(): method returning (args, loc, scale) for scipy calls
+    A subclass selects one frozen-family object through :attr:`scipy_dist` and
+    translates its readable PyAges parameters in :meth:`_scipy_params`. This
+    adapter then supplies vectorized density, distribution, quantile, mean, and
+    standard-deviation operations. Distribution-specific partial moments still
+    belong to the subclass because SciPy has no common analytical API for them.
 
-    This eliminates repetitive pdf/cdf/cdf_inv/mean/std implementations.
+    Attributes
+    ----------
+    scipy_dist : scipy.stats.rv_continuous
+        Continuous distribution generator used for every delegated operation.
+
+    Notes
+    -----
+    External packages should import this class from :mod:`pyages.lpm`, not from
+    its implementation module below ``pyages.lpm.core``.
     """
 
     scipy_dist: rv_continuous  # Set by every concrete subclass.
 
     @abc.abstractmethod
     def _scipy_params(self) -> tuple[tuple, float, float]:
-        """
-        Return scipy distribution parameters.
+        """Translate current model parameters to SciPy coordinates.
 
         Returns
         -------
         tuple
-            (args, loc, scale) where:
-            - args: tuple of shape parameters (can be empty)
-            - loc: location parameter
-            - scale: scale parameter
+            ``(args, loc, scale)`` where ``args`` contains zero or more shape
+            values, ``loc`` is the location in years, and ``scale`` is the
+            strictly positive scale in years expected by :attr:`scipy_dist`.
+
+        Notes
+        -----
+        Implementations read :attr:`~LpmBase.p` and must preserve the physical
+        parameterization documented by the concrete LPM. The generic adapter
+        deliberately does not guess how a mean, spread, or shift maps to SciPy.
         """
         raise NotImplementedError
 
     def pdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
-        """Probability Density Function."""
+        """Evaluate the probability density at transit times in years.
+
+        Scalar and array-like inputs are delegated unchanged to SciPy, whose
+        return follows NumPy broadcasting rules. A valid transit-time model
+        returns finite, non-negative density with units of inverse years over
+        the age range used by PyAges.
+        """
         args, loc, scale = self._scipy_params()
         return self.scipy_dist.pdf(t, *args, loc=loc, scale=scale)
 
     def cdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
-        """Cumulative Density Function."""
+        """Evaluate the cumulative distribution at transit times in years.
+
+        The returned dimensionless probabilities follow the shape and
+        broadcasting behavior of ``t`` and should lie in the closed interval
+        ``[0, 1]``. Numerical contract checking is provided by
+        :func:`pyages.lpm.checks.check_lpm`.
+        """
         args, loc, scale = self._scipy_params()
         return self.scipy_dist.cdf(t, *args, loc=loc, scale=scale)
 
     def cdf_inv(self, p: npt.ArrayLike) -> npt.ArrayLike:
-        """Evaluate the generalized inverse CDF for probabilities in ``[0, 1]``."""
+        """Evaluate transit-time quantiles for probabilities in ``[0, 1]``.
+
+        Inputs are converted to a NumPy array and rejected when non-finite or
+        outside the closed unit interval. SciPy's generalized inverse is then
+        evaluated with the current shape, location, and scale parameters; an
+        unbounded law may return infinity at probability one.
+        """
         args, loc, scale = self._scipy_params()
         probabilities = self._validated_probabilities(p)
         return self.scipy_dist.ppf(probabilities, *args, loc=loc, scale=scale)
@@ -131,11 +162,30 @@ class LpmScipy(LpmBase):
         return mean
 
     def std(self) -> float:
-        """Return standard deviation of distribution."""
+        """Return the finite, non-negative standard deviation in years.
+
+        SciPy supplies the variance for the current parameterization. PyAges
+        validates it before taking the square root so an invalid provider fails
+        at the model boundary instead of propagating ``nan`` into convolution
+        or calibration diagnostics.
+
+        Raises
+        ------
+        TypeError
+            If SciPy unexpectedly returns several values for one statistic.
+        ValueError
+            If the variance is negative or non-finite.
+        """
         args, loc, scale = self._scipy_params()
         raw_variance = self.scipy_dist.stats(*args, loc=loc, scale=scale, moments="v")
         if isinstance(raw_variance, tuple):
             raise TypeError(
                 "SciPy returned several statistics for one requested variance"
             )
-        return float(np.sqrt(np.asarray(raw_variance, dtype=float)))
+        variance = float(np.asarray(raw_variance, dtype=float))
+        if not np.isfinite(variance) or variance < 0.0:
+            raise ValueError(
+                f"SciPy-backed LPM '{self.name}' must have a finite, "
+                f"non-negative variance, got {variance}"
+            )
+        return float(np.sqrt(variance))

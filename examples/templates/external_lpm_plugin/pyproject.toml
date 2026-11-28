@@ -9,8 +9,15 @@ build-backend = "setuptools.build_meta"
 name = "pyages-lpm-bounded-power"
 version = "0.1.0"
 description = "Complete external LPM example for PyAges"
+readme = "README.md"
+license = "CECILL-2.1"
+authors = [{name = "Jean-Raynald de Dreuzy"}]
 requires-python = ">=3.12,<3.15"
-dependencies = ["pyages>=1.0,<2", "numpy>=2,<3"]
+dependencies = ["pyages>=1.0.2,<2", "numpy>=2,<3"]
+
+[project.urls]
+Documentation = "https://github.com/dreuzy/PyAges/tree/main/docs/user-guide"
+Source = "https://github.com/dreuzy/PyAges/tree/main/examples/templates/external_lpm_plugin"
 
 [project.entry-points."pyages.lpms"]
 bounded_power = "pyages_lpm_bounded_power.model:definition"

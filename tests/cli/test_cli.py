@@ -6,6 +6,7 @@
 """CLI smoke tests (argument parsing + dispatch)."""
 
 import importlib
+import tomllib
 from pathlib import Path
 
 import click
@@ -344,7 +345,9 @@ def test_cli_new_lpm_plugin_writes_complete_root_project(tmp_path, monkeypatch) 
     test_source = (project / "tests/test_model.py").read_text(encoding="utf-8")
     readme = (project / "README.md").read_text(encoding="utf-8")
     pyproject = (project / "pyproject.toml").read_text(encoding="utf-8")
+    metadata = tomllib.loads(pyproject)
     assert "class AuditPowerLpm(LpmBase)" in source
+    assert "from pyages.lpm import LpmBase" in source
     assert "definition = LpmDefinition(" in source
     assert "This complete law demonstrates every method" in source
     assert '"""Return the exact full first moment' in source
@@ -359,6 +362,11 @@ def test_cli_new_lpm_plugin_writes_complete_root_project(tmp_path, monkeypatch) 
     assert "scientific validation" in readme
     assert "Plugin LPM" not in readme
     assert "Installing the distribution records" in pyproject
+    assert metadata["project"]["readme"] == "README.md"
+    assert metadata["project"]["license"] == "CECILL-2.1"
+    assert metadata["project"]["authors"] == [{"name": "Replace with your name"}]
+    assert "pyages>=1.0.2,<2" in metadata["project"]["dependencies"]
+    assert set(metadata["project"]["urls"]) == {"Documentation", "Source"}
     compile(source, str(model), "exec")
     compile(init_source, "generated-plugin:__init__", "exec")
     compile(test_source, "generated-plugin:test_model", "exec")
@@ -379,9 +387,14 @@ def test_cli_new_lpm_plugin_writes_scipy_adapter(tmp_path, monkeypatch) -> None:
     source = model.read_text(encoding="utf-8")
     pyproject = (project / "pyproject.toml").read_text(encoding="utf-8")
     readme = (project / "README.md").read_text(encoding="utf-8")
+    metadata = tomllib.loads(pyproject)
     assert "class AuditGammaLpm(LpmScipy)" in source
+    assert "from pyages.lpm import LpmScipy" in source
     assert "scipy_dist = gamma" in source
     assert '"scipy>=1.14,<1.19"' in pyproject
+    assert "pyages>=1.0.2,<2" in metadata["project"]["dependencies"]
+    assert metadata["project"]["readme"] == "README.md"
+    assert metadata["project"]["license"] == "CECILL-2.1"
     assert "SciPy supplies the standard probability functions" in readme
     compile(source, str(model), "exec")
 

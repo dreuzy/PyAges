@@ -21,7 +21,12 @@ import click
 
 @click.group(name="new")
 def new_group():
-    """Generate quickstarts and extension templates."""
+    """Generate editable projects without modifying the installed PyAges code.
+
+    Subcommands create either workflow quickstarts or external extension
+    skeletons. Existing destinations remain protected by each generator's
+    explicit replacement policy.
+    """
     pass
 
 

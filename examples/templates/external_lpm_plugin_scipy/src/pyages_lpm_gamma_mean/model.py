@@ -22,8 +22,7 @@ import numpy.typing as npt
 from scipy.special import gammainc
 from scipy.stats import gamma
 
-from pyages.lpm.core.lpm_scipy import LpmScipy
-from pyages.lpm.extensions import LpmDefinition
+from pyages.lpm import LpmDefinition, LpmScipy
 
 
 class GammaMeanLpm(LpmScipy):

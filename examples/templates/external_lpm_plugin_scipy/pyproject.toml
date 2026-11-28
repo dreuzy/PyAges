@@ -9,8 +9,15 @@ build-backend = "setuptools.build_meta"
 name = "pyages-lpm-gamma-mean"
 version = "0.1.0"
 description = "Complete SciPy-backed external LPM example for PyAges"
+readme = "README.md"
+license = "CECILL-2.1"
+authors = [{name = "Jean-Raynald de Dreuzy"}]
 requires-python = ">=3.12,<3.15"
-dependencies = ["pyages>=1.0,<2", "numpy>=2,<3", "scipy>=1.14,<1.19"]
+dependencies = ["pyages>=1.0.2,<2", "numpy>=2,<3", "scipy>=1.14,<1.19"]
+
+[project.urls]
+Documentation = "https://github.com/dreuzy/PyAges/tree/main/docs/user-guide"
+Source = "https://github.com/dreuzy/PyAges/tree/main/examples/templates/external_lpm_plugin_scipy"
 
 [project.entry-points."pyages.lpms"]
 gamma_mean = "pyages_lpm_gamma_mean.model:definition"

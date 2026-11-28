@@ -12,10 +12,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import pyages.lpm as public_lpm
 import pyages.lpm.core.registry as registry
-from pyages.lpm.core.lpm_base import LpmBase
-from pyages.lpm.extensions import LpmDefinition
-from pyages.lpm.factory import build_lpm, list_available_lpms
+from pyages.lpm import (
+    ConvolutionStrategy,
+    LpmBase,
+    LpmDefinition,
+    LpmScipy,
+    build_lpm,
+    list_available_lpms,
+)
 
 
 class ExternalTestLpm(LpmBase):
@@ -68,9 +74,12 @@ class FakeEntryPoint:
     loaded: object
     load_count: int = 0
     dist: object | None = None
+    load_error: Exception | None = None
 
     def load(self):
         self.load_count += 1
+        if self.load_error is not None:
+            raise self.load_error
         return self.loaded
 
 
@@ -115,9 +124,28 @@ def _advertise(monkeypatch, *entry_points: FakeEntryPoint) -> None:
     )
 
 
+def test_public_lpm_api_exposes_every_external_author_contract() -> None:
+    """Keep plugin source independent of implementation modules below ``core``."""
+    assert public_lpm.__all__ == [
+        "ConvolutionStrategy",
+        "LpmBase",
+        "LpmDefinition",
+        "LpmProvenance",
+        "LpmSampleTable",
+        "LpmScipy",
+        "build_lpm",
+        "build_random_lpm",
+        "list_available_lpms",
+    ]
+    assert ConvolutionStrategy.CONTINUOUS.name == "CONTINUOUS"
+    assert issubclass(LpmScipy, LpmBase)
+
+
 def test_listing_reads_metadata_without_loading_plugin(monkeypatch, tmp_path) -> None:
     definition = LpmDefinition(ExternalTestLpm, _parameter_root(tmp_path))
-    entry_point = FakeEntryPoint("external_test", "example.model:definition", definition)
+    entry_point = FakeEntryPoint(
+        "external_test", "example.model:definition", definition
+    )
     _advertise(monkeypatch, entry_point)
 
     assert "external_test" in list_available_lpms()
@@ -127,7 +155,9 @@ def test_listing_reads_metadata_without_loading_plugin(monkeypatch, tmp_path) ->
 def test_build_loads_once_and_uses_packaged_parameters(monkeypatch, tmp_path) -> None:
     parameter_root = _parameter_root(tmp_path)
     definition = LpmDefinition(ExternalTestLpm, parameter_root)
-    entry_point = FakeEntryPoint("external_test", "example.model:definition", definition)
+    entry_point = FakeEntryPoint(
+        "external_test", "example.model:definition", definition
+    )
     _advertise(monkeypatch, entry_point)
 
     first = build_lpm("external_test")
@@ -137,6 +167,8 @@ def test_build_loads_once_and_uses_packaged_parameters(monkeypatch, tmp_path) ->
     assert second.name == "external_test"
     assert entry_point.load_count == 1
     assert first.provenance is not None
+    assert first.provenance.provider_distribution == "unknown"
+    assert first.provenance.provider_version == "unknown"
     assert first.provenance.entry_point_target == "example.model:definition"
     assert len(first.provenance.parameters_sha256) == 64
 
@@ -166,7 +198,9 @@ def test_conflict_is_reported_without_loading_either_plugin(
     _advertise(monkeypatch, first, second)
 
     assert "external_test" not in list_available_lpms()
-    item = next(item for item in registry.list_lpm_catalog() if item.name == "external_test")
+    item = next(
+        item for item in registry.list_lpm_catalog() if item.name == "external_test"
+    )
     assert item.status == "conflict"
     with pytest.raises(registry.LpmNameConflict, match="provided more than once"):
         build_lpm("external_test")
@@ -182,4 +216,106 @@ def test_incompatible_plugin_api_is_rejected(monkeypatch, tmp_path) -> None:
     _advertise(monkeypatch, entry_point)
 
     with pytest.raises(registry.InvalidLpmPlugin, match="api_version=999"):
+        build_lpm("external_test")
+
+
+def test_wrong_entry_point_object_type_is_rejected(monkeypatch) -> None:
+    entry_point = FakeEntryPoint(
+        "external_test",
+        "example.model:not_a_definition",
+        object(),
+    )
+    _advertise(monkeypatch, entry_point)
+
+    with pytest.raises(registry.InvalidLpmPlugin, match="must expose an instance"):
+        build_lpm("external_test")
+
+
+def test_model_class_must_inherit_from_public_lpm_base(monkeypatch, tmp_path) -> None:
+    entry_point = FakeEntryPoint(
+        "external_test",
+        "example.model:definition",
+        LpmDefinition(dict, _parameter_root(tmp_path)),
+    )
+    _advertise(monkeypatch, entry_point)
+
+    with pytest.raises(registry.InvalidLpmPlugin, match="must inherit from LpmBase"):
+        build_lpm("external_test")
+
+
+def test_missing_packaged_parameter_file_is_rejected(monkeypatch, tmp_path) -> None:
+    entry_point = FakeEntryPoint(
+        "external_test",
+        "example.model:definition",
+        LpmDefinition(ExternalTestLpm, tmp_path / "missing-data"),
+    )
+    _advertise(monkeypatch, entry_point)
+
+    with pytest.raises(registry.InvalidLpmPlugin, match="parameter file is missing"):
+        build_lpm("external_test")
+
+
+def test_entry_point_import_failure_keeps_provider_context(monkeypatch) -> None:
+    entry_point = FakeEntryPoint(
+        "external_test",
+        "example.model:definition",
+        object(),
+        load_error=RuntimeError("provider import failed"),
+    )
+    _advertise(monkeypatch, entry_point)
+
+    with pytest.raises(
+        registry.LpmPluginLoadError,
+        match="provider import failed",
+    ):
+        build_lpm("external_test")
+
+
+def test_invalid_entry_point_name_remains_visible_but_unusable(monkeypatch) -> None:
+    entry_point = FakeEntryPoint(
+        "Invalid-Name",
+        "example.model:definition",
+        object(),
+    )
+    _advertise(monkeypatch, entry_point)
+
+    item = next(
+        item for item in registry.list_lpm_catalog() if item.name == "Invalid-Name"
+    )
+    assert item.status == "invalid"
+    assert "Invalid-Name" not in list_available_lpms()
+    with pytest.raises(registry.UnknownLPMType, match="Unknown LPM type"):
+        build_lpm("Invalid-Name")
+    assert entry_point.load_count == 0
+
+
+def test_external_provider_cannot_shadow_a_builtin(monkeypatch, tmp_path) -> None:
+    entry_point = FakeEntryPoint(
+        "exp",
+        "example.model:definition",
+        LpmDefinition(ExternalTestLpm, _parameter_root(tmp_path)),
+    )
+    _advertise(monkeypatch, entry_point)
+
+    with pytest.raises(registry.LpmNameConflict, match="provided more than once"):
+        build_lpm("exp")
+    assert entry_point.load_count == 0
+
+
+def test_constructed_model_name_must_match_entry_point(monkeypatch, tmp_path) -> None:
+    class MismatchedNameLpm(ExternalTestLpm):
+        """Construct successfully, then expose a name different from its provider."""
+
+        def __init__(self, directory_lpm=None):
+            super().__init__(directory_lpm=directory_lpm)
+            self.name = "different_name"
+
+    entry_point = FakeEntryPoint(
+        "external_test",
+        "example.model:definition",
+        LpmDefinition(MismatchedNameLpm, _parameter_root(tmp_path)),
+    )
+    _advertise(monkeypatch, entry_point)
+
+    with pytest.raises(ValueError, match="constructed a model named 'different_name'"):
         build_lpm("external_test")

@@ -103,7 +103,11 @@ class _ExternalCandidate:
 
     @property
     def target(self) -> str:
-        """Return the advertised ``module:object`` address without loading it."""
+        """Return the advertised ``module:object`` address without importing it.
+
+        Reading this string is safe during catalogue listing: it comes from
+        installed package metadata and therefore does not execute provider code.
+        """
         return self.entry_point.value
 
 
@@ -115,23 +119,43 @@ _entry_points_discovered = False
 
 
 class LpmRegistryError(ValueError):
-    """Base class for actionable LPM discovery and loading errors."""
+    """Base class for actionable failures at the LPM extension boundary.
+
+    Callers may catch this class when they want one error path for unknown
+    names, conflicting providers, import failures, and invalid definitions.
+    """
 
 
 class UnknownLPMType(LpmRegistryError):
-    """Report a model name that no usable provider advertises."""
+    """Report that no built-in model or installed provider advertises a name.
+
+    The message includes the conflict-free names visible in the current
+    environment so a CLI or API caller can correct the requested identifier.
+    """
 
 
 class LpmNameConflict(LpmRegistryError):
-    """Report several installed providers claiming one canonical name."""
+    """Report several installed distributions claiming one canonical name.
+
+    PyAges does not select a winner implicitly because installation order is
+    not a reliable or scientifically meaningful precedence rule.
+    """
 
 
 class LpmPluginLoadError(LpmRegistryError):
-    """Report an exception raised while importing one selected plugin."""
+    """Wrap an exception raised while importing one selected plugin target.
+
+    Discovery itself remains metadata-only; this error is raised only when a
+    caller asks to construct or otherwise load the advertised model.
+    """
 
 
 class InvalidLpmPlugin(LpmRegistryError):
-    """Report a plugin definition that does not satisfy the public contract."""
+    """Report a loaded provider that violates the public extension contract.
+
+    Typical causes are a mismatched canonical name, a non-``LpmBase`` model
+    class, or a missing parameter-resource directory.
+    """
 
 
 def _validate_canonical_name(name: str) -> None:
@@ -184,6 +208,12 @@ def register_lpm(
     _validate_canonical_name(name)
 
     def decorator(cls: type[RegisteredLpm]) -> type[RegisteredLpm]:
+        """Store the decorated built-in class under ``name`` and return it.
+
+        Reapplying the decorator to the same class is harmless. A different
+        class using the same key raises immediately so the built-in registry
+        can never depend on import order.
+        """
         existing = _LPM_REGISTRY.get(name)
         if existing is not None and existing is not cls:
             raise ValueError(
