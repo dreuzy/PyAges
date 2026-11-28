@@ -182,6 +182,41 @@ def test_finite_failed_optimizer_result_remains_auditable(monkeypatch) -> None:
     assert result.attempts[0].message == "iteration limit"
 
 
+def test_repeated_optimizer_candidate_reuses_exact_objective(monkeypatch) -> None:
+    problem = _synthetic_problem()
+    original_predict = problem.predict_for_lpm
+    prediction_calls = 0
+
+    def slightly_drifting_prediction(lpm, parameters):
+        nonlocal prediction_calls
+        prediction_calls += 1
+        modeled = np.asarray(original_predict(lpm, parameters), dtype=float)
+        return (modeled + prediction_calls * np.finfo(float).eps).tolist()
+
+    def revisit_same_candidate(objective, initial, **kwargs):
+        del kwargs
+        first = objective(initial.copy())
+        second = objective(initial.copy())
+        assert second == first
+        assert prediction_calls == 1
+        return SimpleNamespace(
+            x=initial.copy(),
+            success=True,
+            status=0,
+            message="converged",
+            nit=1,
+            nfev=2,
+        )
+
+    monkeypatch.setattr(problem, "predict_for_lpm", slightly_drifting_prediction)
+    monkeypatch.setattr("pyages.calibration.inversion.minimize", revisit_same_candidate)
+
+    result = invert_lpm(problem, starts=[[25.0]])
+
+    assert result.success
+    assert prediction_calls == 3
+
+
 def test_optimizer_options_merge_defaults_and_remain_detached(monkeypatch) -> None:
     problem = _synthetic_problem()
     captured = {}

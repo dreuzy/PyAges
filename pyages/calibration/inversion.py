@@ -14,7 +14,7 @@ its existing Gaussian target and does not use this deterministic entry point.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from time import perf_counter
@@ -383,6 +383,35 @@ def _residual_records(
     )
 
 
+def _cached_objective(
+    problem: CalibrationProblem,
+    lpm: LpmBase,
+    objective: ObjectiveSpec,
+    observed: np.ndarray,
+    errors: np.ndarray,
+) -> Callable[[np.ndarray], float]:
+    """Return a deterministic scalar objective for one private LPM copy.
+
+    Bounded Powell can revisit an identical point after a line search. Reusing
+    the exact scalar keeps its convergence test deterministic and avoids a
+    zero-direction failure observed with SciPy 1.18 on Linux.
+    """
+    cache: dict[tuple[float, ...], float] = {}
+
+    def evaluate(parameters: np.ndarray) -> float:
+        candidate = np.asarray(parameters, dtype=float)
+        cache_key = tuple(float(value) for value in candidate)
+        if cache_key in cache:
+            lpm.set_param_from_array(candidate)
+            return cache[cache_key]
+        modeled = problem.predict_for_lpm(lpm, candidate)
+        value = objective.evaluate(observed, modeled, errors)
+        cache[cache_key] = value
+        return value
+
+    return evaluate
+
+
 def invert_lpm(
     problem: CalibrationProblem,
     *,
@@ -459,12 +488,13 @@ def invert_lpm(
 
     for initial in initial_vectors:
         working_lpm = deepcopy(problem.lpm)
-
-        def evaluate(
-            parameters: np.ndarray, current_lpm: LpmBase = working_lpm
-        ) -> float:
-            modeled = problem.predict_for_lpm(current_lpm, parameters)
-            return objective_spec.evaluate(observed, modeled, errors)
+        evaluate = _cached_objective(
+            problem,
+            working_lpm,
+            objective_spec,
+            observed,
+            errors,
+        )
 
         attempt_start = perf_counter()
         optimization = minimize(
