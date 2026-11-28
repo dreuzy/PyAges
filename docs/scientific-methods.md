@@ -189,10 +189,15 @@ objective is
 \left(\frac{m_i(\theta)-y_i}{\sigma_i}\right)^2.
 ```
 
-This assumes independent, unbiased Gaussian errors with known standard
-deviations. PyAges does not currently represent an observation-error covariance
-matrix. Mathematical domains, calibration ranges, and priors are separate from
-$\chi^2$.
+The default `GaussianIndependent` likelihood assumes independent, unbiased
+Gaussian errors with known standard deviations. Its normalized log likelihood
+includes $-\log(\sigma_i\sqrt{2\pi})$ for every observation and exposes those
+observation-level contributions. Its posterior-target contribution omits only
+these parameter-independent constants and is therefore exactly
+$-\chi^2/2$, preserving the historical numerical target. PyAges does not
+currently provide another likelihood family or represent an observation-error
+covariance matrix. Mathematical domains, calibration ranges, and priors are
+separate from $\chi^2$.
 
 Three objective quantities must not be interchanged:
 
@@ -221,8 +226,10 @@ r_i^{(\mathrm{relative})}=
 r_i^{(\mathrm{uncertainty})}=\frac{m_i-y_i}{\sigma_i},
 ```
 
-with a finite positive relative floor $\epsilon$. For any selected scale $s$,
-the two supported losses are
+with a finite positive relative floor $\epsilon$. Its default is $10^{-12}$ in
+the observation concentration units and should be configured when a tracer's
+detection limit requires another meaningful zero-observation scale. For any
+selected scale $s$, the two supported losses are
 
 ```{math}
 J_{L1}^{(s)}(\theta)=\sum_i|r_i^{(s)}(\theta)|,
@@ -247,9 +254,10 @@ state; they do not retroactively change the criterion that selected it. A
 target fingerprint and the full set of named optimizer starts and outcomes are
 retained so paired L1/L2 runs can be audited and serialized.
 
-This deterministic choice is not a likelihood switch. Simplex/FUQ and MH keep
-their existing uncertainty-weighted squared-L2 definitions, and the MH target
-below remains Gaussian.
+This deterministic choice is not a likelihood switch. `ObjectiveSpec` has no
+implicit conversion to `LikelihoodSpec`. Simplex/FUQ keep their existing
+uncertainty-weighted squared-L2 definitions, and the explicit MH likelihood
+below remains Gaussian unless a contributor supplies a likelihood explicitly.
 
 ## Metropolis-Hastings target and sampling
 
@@ -299,6 +307,18 @@ not convergence diagnostics: publication runs should report multiple-chain
 $\hat R$, effective sample size, and Monte Carlo uncertainty. Proposal
 qualification evidence is in {doc}`reports/mh_proposal_qualification` and the
 operational checklist is in {doc}`user-guide/calibration`.
+
+The implementation mirrors these mathematical boundaries.
+`GaussianIndependent` implements `LikelihoodSpec` and evaluates both the
+normalized total log likelihood and its per-observation terms.
+`PosteriorTarget` applies calibration-range support and composes that likelihood
+with the existing prior on a private LPM copy. It has no dependency on MH.
+`MHTarget` is only a compatibility adapter that returns the historical
+``(log target, chi-square, modeled concentrations)`` tuple to the sampler.
+`MHConfig.likelihood` remains the backward-compatible enable/disable switch;
+the default enabled spec remains `GaussianIndependent`. Sampler parameter
+output records `likelihood_name` and JSON `likelihood_provenance`, including
+the mean/error parameterization and target-normalization convention.
 
 ### Multi-chain pilot covariance and random streams
 

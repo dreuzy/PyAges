@@ -36,7 +36,26 @@ Keep these extension decisions distinct:
 
 Changing an `ObjectiveSpec` affects only deterministic inversion. It does not
 replace the uncertainty-weighted chi-square convention consumed by existing
-Simplex, FUQ, or MH workflows.
+Simplex or FUQ workflows, and it is never interpreted automatically as the
+likelihood consumed by MH.
+
+## Likelihood and posterior-target contracts
+
+`pyages.calibration.likelihood.LikelihoodSpec` is the contributor contract for
+an observation probability model. Its method receives observed values, forward
+predictions, and prepared observation errors; it returns the normalized total
+log likelihood, the proportional-target value, and observation contributions
+when the model factorizes that way. `to_dict()` must return detached,
+JSON-compatible provenance for the family and its parameterization.
+
+`GaussianIndependent` is currently the only supplied family. Its normalized
+log likelihood includes Gaussian constants while its target value is exactly
+the historical `-chi_square / 2`. `PosteriorTarget` independently composes one
+explicit likelihood with calibration-range support and the existing prior.
+Sampling code may consume this target, but likelihood implementations must not
+import or depend on an MH sampler. Pass a spec explicitly as
+`MetropolisHastings(config, likelihood_spec=...)` for contributor code; omitting
+it preserves `GaussianIndependent`. Passing `ObjectiveSpec` is a type error.
 
 ## Calibration method contract
 

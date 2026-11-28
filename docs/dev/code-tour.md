@@ -222,7 +222,11 @@ silently owns every choice:
    convolutions, and physical forward prediction;
 2. `pyages/calibration/objective.py` defines explicit deterministic residual
    scaling and L1 or squared-L2 aggregation through `ObjectiveSpec`;
-3. `pyages/calibration/inversion.py` runs a bounded optimizer, keeps every
+3. `pyages/calibration/likelihood.py` defines explicit probability-model
+   scoring through `LikelihoodSpec` and `GaussianIndependent`;
+4. `pyages/calibration/posterior.py` composes the likelihood, prior, and
+   calibration-range support without depending on a sampler;
+5. `pyages/calibration/inversion.py` runs a bounded optimizer, keeps every
    start auditable, and reports the selected solution through `InversionResult`.
 
 One public deterministic inversion evaluation can be pictured as:
@@ -241,9 +245,10 @@ candidate parameter values
 recomputes each returned candidate before accepting it. Its objective choice is
 local to deterministic point estimation: selecting relative L1 here does not
 change Simplex, FUQ, or Metropolis--Hastings (MH). Those existing workflows use
-`CalibrationProblem.objective_function()` and retain the historical
-uncertainty-weighted chi-square target; MH combines that target with the prior
-to decide which samples to retain.
+the historical uncertainty-weighted chi-square convention. MH obtains it from
+the explicit `GaussianIndependent` likelihood, and `PosteriorTarget` combines
+that likelihood with the prior before the MH algorithm decides which samples
+to retain.
 
 This separation makes comparisons meaningful. `CalibrationProblem.predict()`
 or `predict_for_lpm()` supplies the same physical concentrations, while

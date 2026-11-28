@@ -11,27 +11,27 @@ the complete core node-ID list.
 
 | Scope | Collected cases | Modules |
 |---|---|---|
-| Standard selection | 1755 | 136 |
+| Standard selection | 1783 | 137 |
 | Extensive opt-in | 16 | 9 |
-| Core including extensive | 1771 | 136 |
+| Core including extensive | 1799 | 137 |
 | TracerLPM validation | 65 | 9 |
-| All documented pytest scopes | 1836 | 145 |
+| All documented pytest scopes | 1864 | 146 |
 
 ## Cases by area
 
 | Area | Location | Primary type | Contract | CI scope | Modules | Cases |
 |---|---|---|---|---|---|---|
-| Repository-wide contracts | `tests/(root)/` | Contract / integration | Public API, metadata, manifests, paths, and repository documentation | Standard CI | 10 | 146 |
-| Calibration and inference | `tests/calibration/` | Unit / scientific | Objectives, priors, proposals, parameter grids, and calibration APIs | Standard CI; selected extensive cases | 27 | 401 |
+| Repository-wide contracts | `tests/(root)/` | Contract / integration | Public API, metadata, manifests, paths, and repository documentation | Standard CI | 10 | 147 |
+| Calibration and inference | `tests/calibration/` | Unit / scientific | Objectives, priors, proposals, parameter grids, and calibration APIs | Standard CI; selected extensive cases | 28 | 413 |
 | Command-line interface | `tests/cli/` | Contract / integration | Installed command behavior, validation, discovery, and user-facing errors | Standard CI and package smoke test | 6 | 67 |
 | Concentration handling | `tests/concentrations/` | Unit / data contract | Chronicle loading and concentration-series behavior | Standard CI | 3 | 56 |
 | Configuration | `tests/config/` | Unit / contract | Validated models, runtime options, and portable path resolution | Standard CI | 4 | 107 |
 | Convolution | `tests/convolution/` | Analytical / scientific | Concentration convolution, numerical identities, settings, and tracer coupling | Standard CI | 6 | 268 |
 | Input/output | `tests/data_io/` | Unit / data contract | LPM parameter parsing and serialization | Standard CI | 3 | 67 |
 | Examples and case studies | `tests/examples/` | Integration / golden | Runnable examples, helper contracts, reproduction modes, and accepted outputs | Standard CI | 16 | 55 |
-| Lumped-parameter models | `tests/lpm/` | Analytical / unit / golden | Distributions, moments, mixtures, registries, parameters, and generated values | Standard CI | 18 | 284 |
+| Lumped-parameter models | `tests/lpm/` | Analytical / unit / golden | Distributions, moments, mixtures, registries, parameters, and generated values | Standard CI | 18 | 297 |
 | Ploemeur field case | `tests/ploemeur/` | Field integration / golden | Preparation, configuration, reference convolution, paths, and workflow outputs | Standard CI; selected extensive cases | 8 | 61 |
-| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 21 | 144 |
+| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 21 | 146 |
 | Environmental tracers | `tests/tracer/` | Scientific unit / contract | Decay, distributed inputs, tracer configuration, and public tracer behavior | Standard CI | 5 | 54 |
 | Installed workflows | `tests/workflows/` | Integration / contract | Plotting runtime and single-date workflow behavior | Standard CI and package smoke test | 9 | 61 |
 | TracerLPM cross-software validation | `validation/tracerlpm/` | Cross-software validation | Mappings, reference inputs, observations, pilots, comparisons, and summaries | TracerLPM validation job | 9 | 65 |
@@ -50,6 +50,7 @@ the complete core node-ID list.
 | `tests/calibration/test_calibration_public_api.py` | Unit / scientific | Calibration public API within calibration and inference. | 1 | 0 |
 | `tests/calibration/test_calibration_scientific_contracts.py` | Unit / scientific | Calibration scientific contracts within calibration and inference. | 17 | 0 |
 | `tests/calibration/test_inversion.py` | Unit / scientific | Inversion within calibration and inference. | 17 | 0 |
+| `tests/calibration/test_likelihood_target.py` | Unit / scientific | Likelihood target within calibration and inference. | 11 | 0 |
 | `tests/calibration/test_mh_diagnostics.py` | Unit / scientific | Metropolis-Hastings diagnostics within calibration and inference. | 59 | 0 |
 | `tests/calibration/test_mh_pilot_results.py` | Unit / scientific | Metropolis-Hastings pilot results within calibration and inference. | 34 | 0 |
 | `tests/calibration/test_mh_proposals.py` | Unit / scientific | Metropolis-Hastings proposals within calibration and inference. | 9 | 0 |
@@ -59,7 +60,7 @@ the complete core node-ID list.
 | `tests/calibration/test_mh_sampling_schedule.py` | Unit / scientific | Metropolis-Hastings sampling schedule within calibration and inference. | 14 | 0 |
 | `tests/calibration/test_mh_state_invariants.py` | Unit / scientific | Metropolis-Hastings state invariants within calibration and inference. | 6 | 0 |
 | `tests/calibration/test_mh_trajectory_contracts.py` | Unit / scientific | Metropolis-Hastings trajectory contracts within calibration and inference. | 8 | 0 |
-| `tests/calibration/test_objective_metrics.py` | Unit / scientific | Objective metrics within calibration and inference. | 13 | 0 |
+| `tests/calibration/test_objective_metrics.py` | Unit / scientific | Objective metrics within calibration and inference. | 14 | 0 |
 | `tests/calibration/test_parameter_grid.py` | Unit / scientific | Parameter grid within calibration and inference. | 6 | 0 |
 | `tests/calibration/test_ploemeur_scipy_ig_prior.py` | Unit / scientific | Ploemeur scipy inverse Gaussian prior within calibration and inference. | 8 | 0 |
 | `tests/calibration/test_prior_edge_cases.py` | Unit / scientific | Prior edge cases within calibration and inference. | 24 | 0 |
@@ -110,14 +111,14 @@ the complete core node-ID list.
 | `tests/lpm/test_discrete_lpm_analytics.py` | Analytical / unit / golden | Discrete LPM analytics within lumped-parameter models. | 20 | 0 |
 | `tests/lpm/test_external_lpm_example.py` | Analytical / unit / golden | External LPM example within lumped-parameter models. | 4 | 0 |
 | `tests/lpm/test_inverse_gaussian_analytics.py` | Analytical / unit / golden | Inverse gaussian analytics within lumped-parameter models. | 29 | 0 |
-| `tests/lpm/test_lpm_base_contracts.py` | Analytical / unit / golden | LPM base contracts within lumped-parameter models. | 84 | 0 |
-| `tests/lpm/test_lpm_checks.py` | Analytical / unit / golden | LPM checks within lumped-parameter models. | 3 | 0 |
+| `tests/lpm/test_lpm_base_contracts.py` | Analytical / unit / golden | LPM base contracts within lumped-parameter models. | 85 | 0 |
+| `tests/lpm/test_lpm_checks.py` | Analytical / unit / golden | LPM checks within lumped-parameter models. | 7 | 0 |
 | `tests/lpm/test_lpm_display_outputs.py` | Analytical / unit / golden | LPM display outputs within lumped-parameter models. | 1 | 0 |
 | `tests/lpm/test_lpm_generate.py` | Analytical / unit / golden | LPM generate within lumped-parameter models. | 1 | 0 |
 | `tests/lpm/test_lpm_models.py` | Analytical / unit / golden | LPM models within lumped-parameter models. | 26 | 0 |
 | `tests/lpm/test_lpm_moments_golden.py` | Golden regression | LPM moments golden within lumped-parameter models. | 11 | 0 |
 | `tests/lpm/test_lpm_params_yaml.py` | Analytical / unit / golden | LPM params YAML within lumped-parameter models. | 27 | 0 |
-| `tests/lpm/test_lpm_plugins.py` | Analytical / unit / golden | LPM plugins within lumped-parameter models. | 5 | 0 |
+| `tests/lpm/test_lpm_plugins.py` | Analytical / unit / golden | LPM plugins within lumped-parameter models. | 13 | 0 |
 | `tests/lpm/test_lpm_sample_table.py` | Analytical / unit / golden | LPM sample table within lumped-parameter models. | 15 | 0 |
 | `tests/lpm/test_model_summary.py` | Analytical / unit / golden | Model summary within lumped-parameter models. | 3 | 0 |
 | `tests/lpm/test_posterior_row_pairing.py` | Analytical / unit / golden | Posterior row pairing within lumped-parameter models. | 1 | 0 |
@@ -132,7 +133,7 @@ the complete core node-ID list.
 | `tests/ploemeur/test_ploemeur_workflow_paths.py` | Field integration / golden | Ploemeur workflow paths within ploemeur field case. | 4 | 0 |
 | `tests/ploemeur/test_prepare_observations.py` | Field integration / golden | Prepare observations within ploemeur field case. | 4 | 0 |
 | `tests/scripts/article/test_article_campaign.py` | Integration / reproducibility | Article campaign within scientific orchestration. | 25 | 0 |
-| `tests/scripts/article/test_article_support.py` | Integration / reproducibility | Article support within scientific orchestration. | 19 | 0 |
+| `tests/scripts/article/test_article_support.py` | Integration / reproducibility | Article support within scientific orchestration. | 21 | 0 |
 | `tests/scripts/article/test_holten_prior_robustness.py` | Integration / reproducibility | Holten prior robustness within scientific orchestration. | 3 | 0 |
 | `tests/scripts/article/test_ploemeur_shifted_exponential_final.py` | Integration / reproducibility | Ploemeur shifted exponential final within scientific orchestration. | 1 | 0 |
 | `tests/scripts/article/test_ploemeur_targeted_ig_reproduction.py` | Integration / reproducibility | Ploemeur targeted inverse Gaussian reproduction within scientific orchestration. | 1 | 0 |
@@ -154,7 +155,7 @@ the complete core node-ID list.
 | `tests/scripts/release/test_zenodo_bundle.py` | Integration / reproducibility | Zenodo bundle within scientific orchestration. | 4 | 0 |
 | `tests/test_article_reproducibility_layer.py` | Contract / integration | Article reproducibility layer within repository-wide contracts. | 6 | 0 |
 | `tests/test_clean_release_artifacts.py` | Contract / integration | Clean release artifacts within repository-wide contracts. | 3 | 0 |
-| `tests/test_documentation_contracts.py` | Contract / integration | Documentation contracts within repository-wide contracts. | 20 | 0 |
+| `tests/test_documentation_contracts.py` | Contract / integration | Documentation contracts within repository-wide contracts. | 21 | 0 |
 | `tests/test_plotting_helpers.py` | Contract / integration | Plotting helpers within repository-wide contracts. | 12 | 0 |
 | `tests/test_project_metadata.py` | Contract / integration | Project metadata within repository-wide contracts. | 13 | 0 |
 | `tests/test_public_api.py` | Contract / integration | Public API within repository-wide contracts. | 10 | 0 |

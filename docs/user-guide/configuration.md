@@ -190,7 +190,7 @@ calibration:
   deterministic_inversion:
     loss: l2                         # l1 or squared l2
     scale: uncertainty              # absolute, relative, or uncertainty
-    relative_floor: 1.0e-300        # Positive floor for relative denominators
+    relative_floor: 1.0e-12         # Positive floor for relative denominators
     optimizer: powell               # powell, nelder-mead, or l-bfgs-b
 ```
 
@@ -198,7 +198,7 @@ calibration:
 |-------|------|---------|-------------|
 | `loss` | string | `l2` | `l1` minimizes the sum of absolute scaled residuals; `l2` minimizes their sum of squares, not its square root |
 | `scale` | string | `uncertainty` | `absolute` keeps concentration residuals, `relative` divides by `max(abs(observed), relative_floor)`, and `uncertainty` divides by the one-sigma observation error |
-| `relative_floor` | positive finite number | `1.0e-300` | Minimum denominator used only by relative scaling; recorded even for the other scales so the complete specification is reproducible |
+| `relative_floor` | positive finite number | `1.0e-12` | Minimum denominator used only by relative scaling; recorded even for the other scales so the complete specification is reproducible. Choose a value meaningful in the concentration units of the observations |
 | `optimizer` | string | `powell` | Bounded SciPy optimizer; Powell is the derivative-free default and supports both L1 and L2 comparisons |
 
 This section is consumed only when `run.deterministic_inversion: true`.

@@ -14,7 +14,9 @@ promise is {doc}`../reference/public-api`.
    pyages.config.loading
    pyages.calibration
    pyages.calibration.inversion
+   pyages.calibration.likelihood
    pyages.calibration.objective
+   pyages.calibration.posterior
    pyages.calibration.methods.protocols
    pyages.calibration.outputs
    pyages.config.sampling_schedule
@@ -22,11 +24,8 @@ promise is {doc}`../reference/public-api`.
    pyages.calibration.exploration.grid
    pyages.calibration.exploration.systematic
    pyages.convolution
-   pyages.lpm.extensions
+   pyages.lpm
    pyages.lpm.checks
-   pyages.lpm.factory
-   pyages.lpm.core.lpm_base
-   pyages.lpm.samples.table
    pyages.lpm.core.parameter_manager
    pyages.lpm.core.registry
    pyages.tracer.protocols

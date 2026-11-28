@@ -8,20 +8,20 @@ NumPy model, edit it outside the PyAges repository, install it as an ordinary
 Python distribution, discover it without an explicit import, validate its
 integration, and construct it through the standard `build_lpm()` API.
 
-The audit found two maintainability gaps rather than a broken runtime design:
-
-1. several subsystem and generated-function docstrings described the result in
-   one sentence without explaining lifecycle, precedence, effects, errors, or
-   scientific limits;
-2. maintained examples were installed end to end, but no test installed the
-   untouched output of the actual `pyages new lpm` command.
-
-Both gaps were corrected during this audit.
+The re-audit found no broken runtime design, but it did find publication-level
+gaps: external examples imported private modules, their minimum PyAges version
+did not identify the first compatible release, several failure paths lacked
+tests, the installed example was not exercised through a real scientific
+workflow, package metadata was incomplete, and important docstrings were too
+short to explain their contracts. These gaps were corrected. The complete
+repository test suite, static analysis, strict documentation build, and package
+build are green in the audited working tree.
 
 ## Audited boundary
 
 | Area | Primary implementation |
 | --- | --- |
+| Stable external-author facade | `pyages/lpm/__init__.py` |
 | Public plugin record and provenance | `pyages/lpm/extensions.py` |
 | Built-in and entry-point catalogue | `pyages/lpm/core/registry.py` |
 | Parameter precedence and construction | `pyages/lpm/factory.py` |
@@ -75,6 +75,10 @@ tests.
 
 ### Discovery and conflicts
 
+- External packages import their supported contract from `pyages.lpm` rather
+  than private `pyages.lpm.core` modules. The facade exposes the definition,
+  provenance, base classes, convolution strategy, sample table, and factory
+  functions needed by an extension author.
 - Built-in registration and external entry-point metadata share one catalogue.
 - Listing external models is lazy: it does not call the entry point's `load()`.
 - A built-in/external or external/external duplicate name becomes unavailable;
@@ -101,7 +105,13 @@ tests.
 
 - Both `scipy` and `root` variants generate executable model code rather than
   placeholder methods.
-- Package metadata includes the entry point and `params.yaml` package-data rule.
+- The root variant is explicitly documented as a continuous-distribution
+  starter; discrete and mixed models must choose and implement another
+  convolution strategy deliberately.
+- Package metadata includes the entry point, `params.yaml` package-data rule,
+  README, CeCILL-2.1 licence, author placeholder, and project URLs.
+- Generated and maintained examples require `pyages>=1.0.2,<2`, the first
+  candidate release containing this public plugin contract.
 - Publication is atomic for plugin layout: files are staged in a sibling
   temporary directory and renamed only after all writes succeed.
 - An existing plugin destination is not merged or overwritten.
@@ -129,6 +139,33 @@ failures. It covers:
 It intentionally does not prove behavior over the complete parameter domain or
 the scientific relevance of a law.
 
+## Verification results
+
+The audit was reproduced from the working tree on 2026-11-28 with the following
+results:
+
+| Verification | Result |
+| --- | --- |
+| Complete repository test suite | 1776 passed, 22 skipped |
+| Complete `tests/lpm` suite | 297 passed |
+| Four installed-package lifecycle cases | 4 passed |
+| LPM CLI, parameter-schema, and documentation contracts | 57 passed, 35 deselected |
+| Changed neighbouring calibration/configuration tests, rerun after concurrent edits | 141 passed |
+| Ruff linting on the complete repository | Passed |
+| Ruff formatting on the files changed by this extension work | Passed |
+| Pyright on the complete repository | 0 errors, 0 warnings |
+| Strict Sphinx build (`-W --keep-going`) | Passed |
+| Generated test inventory | Current |
+| Qualified-docstring audit | Passed |
+| Wheel and source-distribution build | Passed |
+| Twine metadata check on wheel and source distribution | Passed |
+
+The docstring checker is a baseline rather than a substitute for review. The
+audit also read the extension-facing docstrings for responsibility, lifecycle,
+failure behavior, side effects, precedence, and scientific limits. The full
+test result above includes the real-package lifecycle tests; they are not a
+mock-only supplement.
+
 ## Documentation findings and changes
 
 The documentation now exists at four complementary levels:
@@ -140,6 +177,12 @@ The documentation now exists at four complementary levels:
 3. both maintained package READMEs explain their editable files, formulas, and
    scientific tests;
 4. implementation docstrings explain the behavior adjacent to the code.
+
+The quickstart now states which files to edit, that the generated root starter
+is continuous, and when SciPy is or is not involved. The detailed guide explains
+the standard Python entry-point mechanism, the stable `pyages.lpm` import
+surface, parameter-directory precedence, conflicts, and every automated check.
+The developer testing guide maps those promises to exact test modules.
 
 Docstrings were expanded across the public records, registry, factory, checker,
 parameter schema, generator, generated code, maintained examples, CLI commands,
@@ -176,9 +219,14 @@ python -m pytest -q tests/lpm/test_lpm_checks.py
 python -m pytest -q tests/lpm/test_external_lpm_example.py
 python -m pytest -q tests/cli/test_cli.py -k lpm
 python -m pytest -q tests/data_io/test_lpm_params.py
-python -m ruff check pyages tests/lpm/test_external_lpm_example.py
+python -m pytest -q
+python -m ruff check .
 python -m pyright
+python -m scripts.maintenance.check_qualified_docstrings
+python -m scripts.maintenance.generate_test_inventory --check
 python -m sphinx -E -W --keep-going -b html docs docs/_build/html
+python -m build
+python -m twine check dist/*
 ```
 
 The generated test inventory remains the repository-wide index of test modules

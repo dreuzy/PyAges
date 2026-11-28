@@ -6,6 +6,7 @@
 
 import ast
 import json
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,6 +89,24 @@ def test_external_lpm_guides_are_navigable_and_task_oriented() -> None:
     assert "## Understand the model step by step" in scipy_example
     assert "## Read `params.yaml`" in scipy_example
     assert "## Understand the tests" in scipy_example
+
+
+def test_external_lpm_examples_publish_complete_compatible_metadata() -> None:
+    """Keep both maintained plugin packages installable with the public LPM API."""
+    for relative_path in (
+        "examples/templates/external_lpm_plugin/pyproject.toml",
+        "examples/templates/external_lpm_plugin_scipy/pyproject.toml",
+    ):
+        pyproject_path = ROOT / relative_path
+        pyproject = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+        project = pyproject["project"]
+
+        assert "pyages>=1.0.2,<2" in project["dependencies"]
+        assert project["readme"] == "README.md"
+        assert project["license"] == "CECILL-2.1"
+        assert project["authors"]
+        assert set(project["urls"]) == {"Documentation", "Source"}
+        assert pyproject["project"]["entry-points"]["pyages.lpms"]
 
 
 def test_readmes_describe_configurable_temporal_result_layout() -> None:

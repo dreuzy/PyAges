@@ -143,7 +143,7 @@ from scipy.special import gammainc
 import numpy as np
 import numpy.typing as npt
 
-from pyages.lpm.core.lpm_scipy import LpmScipy
+from pyages.lpm import LpmScipy
 from pyages.lpm.core.registry import register_lpm
 
 
@@ -322,7 +322,7 @@ must provide a vectorized `cdf_and_partial_first_moment(t)` returning
 `(F(t), E[T 1(T <= t)])`:
 
 ```python
-from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
+from pyages.lpm import ConvolutionStrategy
 
 
 @register_lpm("my_special_lpm")
@@ -534,7 +534,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy.special import ndtr
 from scipy.stats import lognorm
-from pyages.lpm.core.lpm_scipy import LpmScipy
+from pyages.lpm import LpmScipy
 from pyages.lpm.core.registry import register_lpm
 
 

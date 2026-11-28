@@ -94,6 +94,10 @@ $\sum_i r_i^2$. Thus `ObjectiveSpec.relative_l1()` and
 and `starts` for a controlled L1/L2 comparison. They use exactly the same
 forward model; only residual scoring changes. Absolute aggregation should be
 used only when the combined tracers have commensurable units and scales.
+The default relative floor is `1.0e-12`; set it explicitly when the tracer
+units or detection limits require another meaningful zero-observation scale.
+Non-finite residuals and aggregates are rejected rather than serialized as
+apparently valid calibration results.
 
 The result always reports both relative and uncertainty-standardized L1/L2
 diagnostics, regardless of the criterion optimized. Sums, means, RMS values,
@@ -114,6 +118,16 @@ This entry point is deterministic and does not change the Simplex/FUQ or MH
 targets. In particular, MH retains its independent-Gaussian likelihood based
 on uncertainty-weighted chi-square; selecting L1 here does not define a new
 posterior likelihood.
+
+For Python integrations, that separation is represented explicitly by
+`LikelihoodSpec`, its default `GaussianIndependent` implementation, and
+`PosteriorTarget`. The Gaussian object can report the normalized total log
+likelihood and one contribution per independent observation; the posterior
+target combines its historical `-chi_square / 2` kernel with calibration ranges
+and the configured prior. Existing `MHConfig(likelihood=True)` calls need no
+migration. They continue to select the known, independent Gaussian error model,
+and parameter output now adds serialized likelihood provenance. An
+`ObjectiveSpec` is never inferred as a likelihood.
 
 ## Prepare observations
 

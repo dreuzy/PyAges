@@ -92,8 +92,15 @@ autodoc_mock_imports = [
     "IPython",
     "imageio",
 ]
-autodoc_preserve_defaults = True
+# Sphinx already renders these simple Python defaults faithfully.  Its source-
+# spelling preservation mutates function signatures and can fail when the same
+# public callable is documented through a compatibility re-export.
+autodoc_preserve_defaults = False
 autodoc_typehints = "description"
+# Public facade modules intentionally re-export core LPM types. Fully qualified
+# type-hint targets keep Sphinx references unambiguous while displayed API names
+# remain controlled by each docstring and autosummary page.
+autodoc_typehints_format = "fully-qualified"
 
 napoleon_google_docstring = True
 napoleon_numpy_docstring = True

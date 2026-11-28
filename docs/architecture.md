@@ -10,6 +10,8 @@ YAML + observations
         v
 Concentrations -> CalibrationProblem -> ObjectiveSpec + invert_lpm -> InversionResult
        |                 |
+       |                 |-> LikelihoodSpec + PosteriorTarget -> sampler
+       |                 |
        |                 |-> CalibrationAlgorithm -> LpmSampleTable
        |                 |            |
        |                 |            `-> MH run (1..N chains) -> diagnostics
@@ -27,8 +29,11 @@ Concentrations -> CalibrationProblem -> ObjectiveSpec + invert_lpm -> InversionR
 | `Tracer` | Recharge, decay, and production data | Transit-time models |
 | `LpmBase` subclasses | Transit-time distributions and parameters | Tracer histories |
 | `Convolution` | The forward concentration calculation | Optimization |
-| `CalibrationProblem` | Prepared observations, model, convolution, forward prediction, and historical chi-square target | Deterministic objective choice and search algorithm state |
+| `CalibrationProblem` | Prepared observations, model, convolution, forward prediction, and the legacy chi-square compatibility method | Deterministic objective, likelihood, prior, or search algorithm state |
 | `ObjectiveSpec` | Explicit L1 or squared-L2 loss and residual scaling for deterministic inversion | Forward prediction, optimizer state, or posterior likelihood |
+| `LikelihoodSpec` | Explicit observation probability-model contract, log likelihood, optional observation contributions, and serializable provenance | Forward prediction, parameter prior, or sampling algorithm |
+| `GaussianIndependent` | Known independent Gaussian errors and the historical `-chi_square / 2` target kernel | Deterministic objective selection or parameter prior |
+| `PosteriorTarget` | Calibration-range support and composition of forward prediction, likelihood, and prior on a private LPM | Proposals, random numbers, acceptance, or chain storage |
 | `invert_lpm()` | Bounded deterministic optimization, multi-start selection, and optimizer provenance | Workflow sample tables or MH/FUQ inference |
 | `CalibrationTargetSignature` | Versioned identity of a prepared scientific target | Problem preparation, search state, reporting paths |
 | `CalibrationAlgorithm` protocol | Operations shared structurally by independent algorithms | Implementation reuse or workflow reporting |
@@ -104,10 +109,16 @@ dependency of the installable `pyages` package.
 
 - Add a tracer through YAML plus an optional `recharge.csv`; core Python code
   normally does not change.
-- Add an LPM by implementing the `LpmBase` contract and registering it with
-  `@register_lpm`.
+- Add a built-in LPM by implementing the `LpmBase` contract and registering it
+  with `@register_lpm` inside PyAges.
+- Add an LPM without changing PyAges by subclassing `LpmBase` or `LpmScipy`
+  from the stable `pyages.lpm` facade and advertising one `LpmDefinition`
+  through the standard `pyages.lpms` package entry-point group. Validate the
+  installed package with `pyages check lpm <name>` before using it in a study.
 - Add deterministic residual scoring by extending `ObjectiveSpec` and its
   comparison metrics without changing the physical forward model.
+- Add an observation probability model by implementing `LikelihoodSpec` and
+  selecting it explicitly; an `ObjectiveSpec` is never converted into one.
 - Add a calibration algorithm by implementing the structural
   `CalibrationAlgorithm` protocol and returning `LpmSampleTable`.
 - Add a workflow by building an explicit context and composing existing core

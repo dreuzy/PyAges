@@ -103,6 +103,24 @@ It complements the generated module-by-module {doc}`test-inventory`.
 | Reproducibility orchestration | Verify article registries, campaign preparation, qualification helpers, paths, and resumable execution contracts | `tests/scripts/` | Standard suite; complete campaigns run through documented reproduction commands | {doc}`../science/reproducibility`, case manifests, checksums, and expected artifacts | Unit tests cannot replace absent raw chains, external archives, or independent review |
 | TracerLPM cross-software validation | Verify parameter mappings, inputs, observations, reference outputs, pilots, comparisons, and robustness summaries | `validation/tracerlpm/benchmark/tests/` | Dedicated `TracerLPM validation` CI job; .NET build is separate | Benchmark README, reference fixtures, mapped synthetic cases | CI does not run the proprietary Excel/XLL integration or rank optimizer quality |
 
+### External LPM extension evidence
+
+External-model support crosses ordinary unit, packaging, and workflow
+boundaries. Review these complementary modules when that public contract
+changes:
+
+| Module | Purpose |
+| --- | --- |
+| `tests/lpm/test_lpm_plugins.py` | Entry-point metadata, public imports, lazy loading, conflicts, invalid providers, overrides, and provenance |
+| `tests/lpm/test_lpm_checks.py` | Common checker behavior for valid models and deliberately broken probability or strategy contracts |
+| `tests/lpm/test_external_lpm_example.py` | Temporary package builds and installations, CLI checks, generated templates, plugin tests, and workflow-manifest provenance |
+| `tests/data_io/test_lpm_params.py` | Complete parameter-schema acceptance and rejection rules |
+| `tests/cli/test_cli.py` | Generated source layout, metadata, dependency floors, and editable starter content |
+
+Passing these tests establishes technical integration. Scientific acceptance
+still requires analytical identities, limiting regimes, and trusted reference
+values owned by each external model package.
+
 See {doc}`../science/validation` for what each scientific qualification layer
 does and does not establish. Repository-only research entry points are listed
 in `scripts/README.md`; they are not automatically tests merely because they

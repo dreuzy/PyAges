@@ -33,9 +33,18 @@ Before 1.0, incompatible public changes are identified explicitly below.
 
 ### Changed
 
+- Raised the deterministic relative-residual denominator default from
+  `1.0e-300` to `1.0e-12`, reject non-finite residual aggregates, normalize
+  objective controls, and make inversion provenance recursively JSON-safe.
 - Reorganized external-LPM documentation into an English quickstart and a
   focused reference, and expanded generated module, class, method, test, YAML,
   and packaging guidance.
+- Promoted `LpmBase`, `LpmScipy`, and `ConvolutionStrategy` to the stable
+  `pyages.lpm` facade used by external packages, and raised generated plugin
+  requirements to the first compatible PyAges candidate, version 1.0.2.
+- Added plugin publication metadata, negative registry and checker contracts,
+  and a real single-date workflow test that records installed-provider and
+  parameter-file provenance in the terminal manifest.
 - Expanded external-LPM registry, factory, checker, parameter-schema, generator,
   example, and generated-code docstrings with lifecycle, precedence, return,
   error, side-effect, and scientific-scope explanations; added a dated audit

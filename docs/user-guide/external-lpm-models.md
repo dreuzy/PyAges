@@ -94,7 +94,7 @@ The advertised object is one `LpmDefinition`:
 ```python
 from pathlib import Path
 
-from pyages.lpm.extensions import LpmDefinition
+from pyages.lpm import LpmDefinition
 
 definition = LpmDefinition(
     model_class=MyModelLpm,
@@ -112,8 +112,10 @@ It answers three questions:
 The public contract intentionally contains data only. Plugin authors do not
 need to implement a loader, registry class, factory, or lifecycle hook.
 
-`LpmDefinition` and `LpmProvenance` live in `pyages.lpm.extensions`, the small
-public module reserved for external-package integration.
+`LpmDefinition`, `LpmProvenance`, `LpmBase`, `LpmScipy`, and
+`ConvolutionStrategy` are exported from the stable `pyages.lpm` facade.
+External packages should not import their authoring contracts from modules
+below `pyages.lpm.core`, whose paths remain implementation details.
 
 ## Discovery and loading lifecycle
 
@@ -212,6 +214,11 @@ Generate a complete bounded-power starter with:
 ```console
 pyages new lpm my_model --layout plugin --base root
 ```
+
+This generated starter is a continuous example. A discrete or mixed model can
+still start from the same direct `LpmBase` layout, but it must select the
+appropriate `ConvolutionStrategy` and replace the continuous-only method
+family with the structural contract for that strategy.
 
 The maintained `examples/templates/external_lpm_plugin` project demonstrates
 this path without `scipy.stats`; it implements a bounded power law directly
@@ -347,7 +354,8 @@ The plugin-specific implementation is localized:
 
 | Location | Responsibility |
 | --- | --- |
-| `pyages/lpm/extensions.py` | Stable public definition and provenance records |
+| `pyages/lpm/__init__.py` | Stable imports used by external plugin source |
+| `pyages/lpm/extensions.py` | Definition and provenance record implementation |
 | `pyages/lpm/core/registry.py` | Built-in discovery, entry-point catalogue, conflicts, lazy loading, validation |
 | `pyages/lpm/factory.py` | Parameter precedence, construction, and provenance attachment |
 | `pyages/lpm/checks.py` | Deterministic integration checker |
@@ -379,6 +387,20 @@ parameters, explicit overrides, conflicts, API mismatch, CLI generation,
 integration checking, workflow provenance, and actual temporary installations
 of both maintained examples. Their own scientific tests are run against the
 installed packages as part of that boundary test.
+
+The principal evidence is intentionally split by responsibility:
+
+| Test module | Evidence established |
+| --- | --- |
+| `tests/lpm/test_lpm_plugins.py` | Public imports, lazy discovery, conflicts, invalid definitions, loading errors, parameter data, and provider identity |
+| `tests/lpm/test_lpm_checks.py` | Successful checks and understandable findings for deliberately broken numerical contracts |
+| `tests/lpm/test_external_lpm_example.py` | Real build, installation, CLI discovery, generated projects, plugin-owned tests, and single-date manifest provenance |
+| `tests/data_io/test_lpm_params.py` | Accepted and rejected `params.yaml` syntax, domains, ranges, steps, and priors |
+| `tests/cli/test_cli.py` | Generated source, dependency floor, metadata, and editable project layout |
+
+This division matters: no single test substitutes for package installation,
+common numerical integration checking, and model-owned scientific reference
+tests together.
 
 ## Short summary
 
