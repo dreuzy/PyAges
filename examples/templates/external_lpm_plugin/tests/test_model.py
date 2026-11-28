@@ -33,5 +33,5 @@ def test_partial_moment_converges_to_the_mean() -> None:
     model = BoundedPowerLpm(directory_lpm=definition.parameter_directory)
     cdf, moment = model.cdf_and_partial_first_moment(np.array([0.0, 50.0]))
 
-    np.testing.assert_allclose(cdf, [0.0, 1.0])
-    np.testing.assert_allclose(moment, [0.0, model.mean()])
+    np.testing.assert_allclose(np.asarray(cdf), [0.0, 1.0])
+    np.testing.assert_allclose(np.asarray(moment), [0.0, model.mean()])

@@ -119,5 +119,9 @@ include = [
     "scripts/qualification",
     "scripts/release",
 ]
+extraPaths = [
+    "examples/templates/external_lpm_plugin/src",
+    "examples/templates/external_lpm_plugin_scipy/src",
+]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
