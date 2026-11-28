@@ -146,7 +146,7 @@ results:
 
 | Verification | Result |
 | --- | --- |
-| Complete repository test suite | 1776 passed, 22 skipped |
+| Complete repository test suite | 1777 passed, 22 skipped |
 | Complete `tests/lpm` suite | 297 passed |
 | Four installed-package lifecycle cases | 4 passed |
 | LPM CLI, parameter-schema, and documentation contracts | 57 passed, 35 deselected |
