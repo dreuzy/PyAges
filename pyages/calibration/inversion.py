@@ -47,6 +47,9 @@ _DEFAULT_OPTIONS: dict[OptimizerName, dict[str, float | int]] = {
     "nelder-mead": {"xatol": 1e-8, "fatol": 1e-8, "maxiter": 2000},
     "l-bfgs-b": {"ftol": 1e-12, "maxiter": 2000},
 }
+_POWELL_ZERO_DIRECTION_ERROR = (
+    "zero-size array to reduction operation maximum which has no identity"
+)
 
 
 def _immutable_mapping(values: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -412,6 +415,56 @@ def _cached_objective(
     return evaluate
 
 
+def _powell_recovery_options(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Translate bounded Powell controls for a Nelder-Mead recovery."""
+    recovery: dict[str, Any] = dict(_DEFAULT_OPTIONS["nelder-mead"])
+    for name in ("maxiter", "maxfev", "disp", "return_all"):
+        if name in options:
+            recovery[name] = deepcopy(options[name])
+    if "xtol" in options:
+        recovery["xatol"] = deepcopy(options["xtol"])
+    if "ftol" in options:
+        recovery["fatol"] = deepcopy(options["ftol"])
+    return recovery
+
+
+def _minimize_with_powell_recovery(
+    evaluate: Callable[[np.ndarray], float],
+    initial: np.ndarray,
+    *,
+    optimizer: OptimizerName,
+    bounds: Sequence[tuple[float, float]],
+    options: Mapping[str, Any],
+) -> tuple[Any, str | None]:
+    """Run the requested optimizer and recover one SciPy Powell defect."""
+    try:
+        return (
+            minimize(
+                evaluate,
+                initial.copy(),
+                method=_SCIPY_METHODS[optimizer],
+                bounds=bounds,
+                options=options,
+            ),
+            None,
+        )
+    except ValueError as error:
+        if optimizer != "powell" or str(error) != _POWELL_ZERO_DIRECTION_ERROR:
+            raise
+
+    recovery = minimize(
+        evaluate,
+        initial.copy(),
+        method=_SCIPY_METHODS["nelder-mead"],
+        bounds=bounds,
+        options=_powell_recovery_options(options),
+    )
+    return (
+        recovery,
+        "bounded Powell failed with a zero direction; recovered with Nelder-Mead",
+    )
+
+
 def invert_lpm(
     problem: CalibrationProblem,
     *,
@@ -497,10 +550,10 @@ def invert_lpm(
         )
 
         attempt_start = perf_counter()
-        optimization = minimize(
+        optimization, recovery_message = _minimize_with_powell_recovery(
             evaluate,
             initial.copy(),
-            method=_SCIPY_METHODS[optimizer],
+            optimizer=optimizer,
             bounds=bounds,
             options=effective_options,
         )
@@ -522,6 +575,8 @@ def invert_lpm(
             valid = np.isfinite(recomputed)
         success = bool(optimization.success) and bool(valid)
         message = str(optimization.message)
+        if recovery_message is not None:
+            message = f"{recovery_message}; {message}"
         if not valid:
             message = f"{message}; optimizer returned an invalid candidate"
         attempts.append(

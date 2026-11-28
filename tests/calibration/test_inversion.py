@@ -217,6 +217,52 @@ def test_repeated_optimizer_candidate_reuses_exact_objective(monkeypatch) -> Non
     assert prediction_calls == 3
 
 
+def test_bounded_powell_zero_direction_failure_uses_auditable_recovery(
+    monkeypatch,
+) -> None:
+    problem = _synthetic_problem()
+    calls = []
+
+    def fail_then_recover(objective, initial, *, method, bounds, options):
+        calls.append((method, dict(options)))
+        if method == "Powell":
+            raise ValueError(
+                "zero-size array to reduction operation maximum which has no identity"
+            )
+        return SimpleNamespace(
+            x=np.asarray([25.0]),
+            success=True,
+            status=0,
+            message="converged",
+            nit=3,
+            nfev=7,
+        )
+
+    monkeypatch.setattr("pyages.calibration.inversion.minimize", fail_then_recover)
+
+    result = invert_lpm(problem, options={"xtol": 1e-7, "ftol": 1e-9})
+
+    assert result.success
+    assert [method for method, _ in calls] == ["Powell", "Nelder-Mead"]
+    assert calls[1][1]["xatol"] == pytest.approx(1e-7)
+    assert calls[1][1]["fatol"] == pytest.approx(1e-9)
+    assert "recovered with Nelder-Mead" in result.attempts[0].message
+
+
+def test_powell_recovery_does_not_mask_other_value_errors(monkeypatch) -> None:
+    problem = _synthetic_problem()
+
+    def fail_with_unrelated_error(*args, **kwargs):
+        raise ValueError("forward model failed")
+
+    monkeypatch.setattr(
+        "pyages.calibration.inversion.minimize", fail_with_unrelated_error
+    )
+
+    with pytest.raises(ValueError, match="forward model failed"):
+        invert_lpm(problem)
+
+
 def test_optimizer_options_merge_defaults_and_remain_detached(monkeypatch) -> None:
     problem = _synthetic_problem()
     captured = {}

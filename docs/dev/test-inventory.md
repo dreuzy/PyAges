@@ -11,18 +11,18 @@ the complete core node-ID list.
 
 | Scope | Collected cases | Modules |
 |---|---|---|
-| Standard selection | 1784 | 137 |
+| Standard selection | 1786 | 137 |
 | Extensive opt-in | 16 | 9 |
-| Core including extensive | 1800 | 137 |
+| Core including extensive | 1802 | 137 |
 | TracerLPM validation | 65 | 9 |
-| All documented pytest scopes | 1865 | 146 |
+| All documented pytest scopes | 1867 | 146 |
 
 ## Cases by area
 
 | Area | Location | Primary type | Contract | CI scope | Modules | Cases |
 |---|---|---|---|---|---|---|
 | Repository-wide contracts | `tests/(root)/` | Contract / integration | Public API, metadata, manifests, paths, and repository documentation | Standard CI | 10 | 147 |
-| Calibration and inference | `tests/calibration/` | Unit / scientific | Objectives, priors, proposals, parameter grids, and calibration APIs | Standard CI; selected extensive cases | 28 | 414 |
+| Calibration and inference | `tests/calibration/` | Unit / scientific | Objectives, priors, proposals, parameter grids, and calibration APIs | Standard CI; selected extensive cases | 28 | 416 |
 | Command-line interface | `tests/cli/` | Contract / integration | Installed command behavior, validation, discovery, and user-facing errors | Standard CI and package smoke test | 6 | 67 |
 | Concentration handling | `tests/concentrations/` | Unit / data contract | Chronicle loading and concentration-series behavior | Standard CI | 3 | 56 |
 | Configuration | `tests/config/` | Unit / contract | Validated models, runtime options, and portable path resolution | Standard CI | 4 | 107 |
@@ -49,7 +49,7 @@ the complete core node-ID list.
 | `tests/calibration/test_calibration_problem.py` | Unit / scientific | Calibration problem within calibration and inference. | 19 | 0 |
 | `tests/calibration/test_calibration_public_api.py` | Unit / scientific | Calibration public API within calibration and inference. | 1 | 0 |
 | `tests/calibration/test_calibration_scientific_contracts.py` | Unit / scientific | Calibration scientific contracts within calibration and inference. | 17 | 0 |
-| `tests/calibration/test_inversion.py` | Unit / scientific | Inversion within calibration and inference. | 18 | 0 |
+| `tests/calibration/test_inversion.py` | Unit / scientific | Inversion within calibration and inference. | 20 | 0 |
 | `tests/calibration/test_likelihood_target.py` | Unit / scientific | Likelihood target within calibration and inference. | 11 | 0 |
 | `tests/calibration/test_mh_diagnostics.py` | Unit / scientific | Metropolis-Hastings diagnostics within calibration and inference. | 59 | 0 |
 | `tests/calibration/test_mh_pilot_results.py` | Unit / scientific | Metropolis-Hastings pilot results within calibration and inference. | 34 | 0 |
