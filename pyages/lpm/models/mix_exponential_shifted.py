@@ -54,8 +54,8 @@ class MixExponentialShiftedLpm(LpmBase):
         """
         parameter_values = {"rate": rate, "mu1": mu1, "mu2": mu2, "shift": shift}
         parameter_units = {"rate": "-", "mu1": "year", "mu2": "year", "shift": "year"}
-        LpmBase.__init__(
-            self, "mix_exp_shifted", parameter_values, parameter_units, directory_lpm
+        super().__init__(
+            "mix_exp_shifted", parameter_values, parameter_units, directory_lpm
         )
 
     def pdf(self, t):

@@ -31,6 +31,10 @@ promise is {doc}`../reference/public-api`.
    pyages.tracer.protocols
    pyages.tracer.simple_tracers
    pyages.tracer.config
+   pyages.tracer.extensions
+   pyages.tracer.factory
+   pyages.tracer.registry
+   pyages.tracer.checks
    pyages.tracer.tracer_root
    pyages.concentrations
    pyages.concentrations.series

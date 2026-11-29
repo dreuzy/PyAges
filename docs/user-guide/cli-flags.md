@@ -72,12 +72,12 @@ pyages list lpms --verbose
 
 ## `pyages list tracers`
 
-Lists tracers in the packaged `data_core/data_tracer` directory. This command
-does not read `tracers.data_directory` from a workflow configuration.
+Lists conflict-free built-in and installed external tracer names. External
+entry-point targets are not imported for normal catalogue discovery.
 
 | Flag | Type | Description |
 | --- | --- | --- |
-| `-v`, `--verbose` | flag | Show tracer details (unit and date range). |
+| `-v`, `--verbose` | flag | Show built-in details or external provider metadata. |
 
 Example:
 ```
@@ -123,7 +123,7 @@ Mode-specific options behave as follows:
 |---|---|
 | single-date with `--data-file` | Prints a warning and ignores `--data-file` |
 | temporal with `--data-name` or `--data-dir` | Prints a warning and ignores those options |
-| temporal with deterministic objective options | Prints a warning and ignores them; temporal inference remains MH with its Gaussian chi-square likelihood |
+| temporal with deterministic objective CLI options | Prints a warning and ignores those overrides; select and configure deterministic inversion in the temporal YAML instead |
 | temporal with `--inline` | Accepts the flag without changing the temporal plotting backend |
 
 When overrides are used, the result manifest fingerprints the temporary
@@ -223,19 +223,37 @@ See {doc}`external-lpm-quickstart` for the guided workflow.
 
 ## `pyages new tracer <name>`
 
-Generates a template for a new tracer.
+Generates source data or a complete installable tracer plugin.
 
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--with-decay` | flag | Include radioactive decay configuration. |
 | `--no-chronicle` | flag | Skip chronicle template (use constant concentration). |
-| `-o`, `--output <path>` | option | Output directory (default: `data_core/data_tracer/`). |
+| `--layout <source\|plugin>` | option | Generate local data or an entry-point package. |
+| `-o`, `--output <path>` | option | Tracer root for source layout; complete project for plugin layout. |
 
 The output path is the root containing one directory per tracer. When it is not
 the packaged default, set `tracers.data_directory` to the same root in the
-workflow YAML. `pyages list tracers` continues to show only the packaged root.
+workflow YAML. Plugin layout instead becomes visible after installation.
 
 Example:
-```
+```console
 pyages new tracer ar39 --with-decay
+pyages new tracer my_tracer --layout plugin
+pyages new tracer constant_demo --layout plugin --no-chronicle
+```
+
+Plugin projects include a minimal observation table and `examples/smoke.yaml`.
+After editable installation, run the generated checker, tests, and smoke
+workflow. See {doc}`external-tracers` for the guided path.
+
+## `pyages check tracer <name>`
+
+Builds one tracer through normal registry rules and checks its packaging,
+provenance, recharge table, and finite numerical response. `--directory`
+selects only the given tracer root and disables registry fallback.
+
+```console
+pyages check tracer cfc11
+pyages check tracer my_tracer --directory study-data/tracers
 ```

@@ -922,6 +922,8 @@ def _manifest_sources() -> tuple[Path, ...]:
         Path(__file__),
         ROOT / "sites/ploemeur/benchmarks/scipy_ig_prior.py",
         ROOT / "pyages/calibration/methods/mh/diagnostics.py",
+        ROOT / "scripts/common/provenance.py",
+        ROOT / "scripts/common/reporting.py",
         *OBSERVATIONS.values(),
     )
 
@@ -975,6 +977,11 @@ def _manifest(results: pd.DataFrame) -> None:
                 "central rank-normalized folded split-R-hat with bulk/tail ESS "
                 "and mean MCSE from pyages.calibration.methods.mh.diagnostics"
             ),
+            "convergence_thresholds": {
+                "split_rhat": {"operator": "<", "value": MAX_RHAT},
+                "bulk_ess": {"operator": ">=", "value": MIN_ESS},
+                "tail_ess": {"operator": ">=", "value": MIN_ESS},
+            },
         },
         "source_sha256": {_path_label(path, ROOT): _sha256(path) for path in sources},
         "artifact_sha256": {

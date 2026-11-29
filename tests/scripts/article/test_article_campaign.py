@@ -62,7 +62,7 @@ def test_archive_stage_requires_the_exact_release_tag(tmp_path):
 
     command = stages["archive"].command
 
-    assert command[command.index("--expected-tag") + 1] == "1.0"
+    assert command[command.index("--expected-tag") + 1] == "1.0.2"
     assert "--allow-untagged" not in command
 
 
@@ -80,14 +80,17 @@ def test_release_identity_requires_matching_installed_version_and_annotated_tag(
 
     def tagged_git(*args):
         if args[:2] == ("tag", "--points-at"):
-            return "1.0"
+            return reproduce_article.RELEASE_TAG
         if args[:2] == ("cat-file", "-t"):
             return "tag"
         raise AssertionError(args)
 
     monkeypatch.setattr(reproduce_article, "_git", tagged_git)
 
-    assert reproduce_article._check_release_identity("1.0", False) == []
+    assert (
+        reproduce_article._check_release_identity(reproduce_article.RELEASE_TAG, False)
+        == []
+    )
 
 
 def test_release_identity_rejects_lightweight_tag(monkeypatch):
@@ -102,12 +105,16 @@ def test_release_identity_rejects_lightweight_tag(monkeypatch):
     monkeypatch.setattr(
         reproduce_article,
         "_git",
-        lambda *args: "1.0" if args[:2] == ("tag", "--points-at") else "commit",
+        lambda *args: (
+            reproduce_article.RELEASE_TAG
+            if args[:2] == ("tag", "--points-at")
+            else "commit"
+        ),
     )
 
-    assert reproduce_article._check_release_identity("1.0", False) == [
-        "release tag '1.0' must be annotated, not lightweight"
-    ]
+    assert reproduce_article._check_release_identity(
+        reproduce_article.RELEASE_TAG, False
+    ) == ["release tag '1.0.2' must be annotated, not lightweight"]
 
 
 def test_reproduction_environment_rejects_enabled_user_site(monkeypatch):
@@ -201,6 +208,52 @@ def test_article_manifest_sources_exist_and_use_central_diagnostics(runner):
     assert all(path.is_file() for path in sources)
     assert central in sources
     assert removed_facade not in sources
+
+
+@pytest.mark.parametrize(
+    ("runner", "expected_helpers"),
+    (
+        (
+            run_final_shifted_exponential,
+            {
+                "io.py",
+                "mcmc_descriptive.py",
+                "provenance.py",
+                "publication_plotting.py",
+                "reporting.py",
+            },
+        ),
+        (
+            run_final_holten_h4,
+            {
+                "mcmc_descriptive.py",
+                "provenance.py",
+                "publication_plotting.py",
+                "reporting.py",
+            },
+        ),
+        (
+            run_holten_prior_robustness,
+            {
+                "mcmc_descriptive.py",
+                "provenance.py",
+                "publication_plotting.py",
+            },
+        ),
+        (
+            ploemeur_shifted,
+            {"provenance.py", "publication_plotting.py", "reporting.py"},
+        ),
+        (ploemeur_ig, {"provenance.py", "reporting.py"}),
+    ),
+)
+def test_article_manifest_sources_hash_imported_common_helpers(
+    runner, expected_helpers
+):
+    common = (reproduce_article.ROOT / "scripts/common").resolve()
+    sources = {path.resolve() for path in runner._manifest_sources()}
+
+    assert {common / name for name in expected_helpers}.issubset(sources)
 
 
 def test_campaign_resume_requires_status_and_expected_artifacts(monkeypatch, tmp_path):

@@ -7,8 +7,8 @@
 
 Reachability sampling evaluates the configured LPM across parameter space before
 fitting, showing which tracer combinations the model can produce. Calibration
-then builds one shared scientific problem and dispatches the enabled Simplex or
-Metropolis--Hastings implementations.
+then builds one shared scientific problem and runs deterministic inversion,
+Simplex/FUQ, and Metropolis--Hastings over isolated prepared clones.
 
 Each method writes only beneath its staged result directory, while the returned
 mapping keeps its calibrated sample table available to later reporting steps.
@@ -18,20 +18,23 @@ This module does not publish the stage or write the terminal run manifest.
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 
 import pandas as pd
 
 from pyages.calibration.exploration.systematic import SystematicSampling
-from pyages.calibration.inversion import InversionResult, invert_lpm
-from pyages.calibration.methods.simplex import FORWARD_UNCERTAINTY, Simplex
-from pyages.calibration.objective import ObjectiveSpec
-from pyages.calibration.outputs import write_calibrated_result
-from pyages.calibration.problem import CalibrationProblem
+from pyages.calibration.schema import FORWARD_UNCERTAINTY_METHOD
 from pyages.config.paths import result_subdirectory
-from pyages.lpm.samples import LpmSampleTable
-from pyages.workflows.runtime.mh import run_mh_calibration
+from pyages.workflows.runtime.calibration import (
+    CalibrationMethodConfigs,
+    CalibrationRequest,
+    CalibrationResultDestination,
+    CalibrationRunResults,
+    CalibrationSelection,
+    CalibrationTargetSpec,
+    ResultLayout,
+    run_calibration_methods,
+)
 from pyages.workflows.single_date.context import SingleDateContext
 
 
@@ -44,19 +47,11 @@ def _lpm_directory_override(context: SingleDateContext) -> Path | None:
     )
 
 
-def _calibration_problem(
-    context: SingleDateContext,
-    output_directory: Path,
-) -> CalibrationProblem:
+def _calibration_display(context: SingleDateContext, output_directory: Path):
+    """Return isolated display settings for one method or MH stage."""
     display = copy.deepcopy(context.saved_display)
     display.directory = output_directory
-    return CalibrationProblem(
-        context.observations,
-        context.params.lpm.models[0],
-        display_options=display,
-        lpm_directory=_lpm_directory_override(context),
-        tracer_data_directory=context.params.tracers.data_directory,
-    ).prepare()
+    return display
 
 
 def reachable_concentrations(context: SingleDateContext) -> pd.DataFrame | None:
@@ -82,85 +77,56 @@ def reachable_concentrations(context: SingleDateContext) -> pd.DataFrame | None:
     return sampling.concentrations_frame()
 
 
-def _run_simplex(context: SingleDateContext) -> tuple[str, LpmSampleTable]:
-    method = Simplex(
-        FORWARD_UNCERTAINTY,
-        init_multiples_n=context.params.calibration.simplex.init_multiples_n,
-        fuq_n=context.params.calibration.simplex.fuq_n,
-    )
-    problem = _calibration_problem(
-        context,
-        result_subdirectory(context.output_directory, method.method),
-    )
-    results = method.run(problem)
-    write_calibrated_result(method, problem, results)
-    return method.method, results
-
-
-def run_deterministic_inversion(
-    context: SingleDateContext,
-) -> InversionResult | None:
-    """Run and serialize the configured deterministic point estimate."""
-    if not context.params.run.deterministic_inversion:
-        return None
-    config = context.params.calibration.deterministic_inversion
-    output_directory = result_subdirectory(
-        context.output_directory,
-        "Deterministic_Inversion",
-    )
-    problem = _calibration_problem(context, output_directory)
-    result = invert_lpm(
-        problem,
-        objective=ObjectiveSpec(
-            loss=config.loss,
-            scale=config.scale,
-            relative_floor=config.relative_floor,
+def _result_layout(context: SingleDateContext) -> ResultLayout:
+    """Return the complete stable schema-3 single-date result policy."""
+    return ResultLayout(
+        preparation_directory=context.output_directory,
+        # Directories are intentionally not created here: disabled methods must
+        # leave no empty output behind. Execution creates only selected
+        # destinations when it clones the prepared target.
+        deterministic_inversion=CalibrationResultDestination(
+            context.output_directory / "Deterministic_Inversion"
         ),
-        optimizer=config.optimizer,
+        simplex=CalibrationResultDestination(
+            context.output_directory / FORWARD_UNCERTAINTY_METHOD
+        ),
+        metropolis_hastings=CalibrationResultDestination(
+            context.output_directory / "Metropolis_Hastings"
+        ),
     )
-    (output_directory / "inversion_result.json").write_text(
-        json.dumps(result.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
-        encoding="utf-8",
+
+
+def _calibration_request(context: SingleDateContext) -> CalibrationRequest:
+    """Translate one single-date context into the shared execution contract."""
+    return CalibrationRequest(
+        target=CalibrationTargetSpec(
+            observations=context.observations,
+            lpm_type=context.params.lpm.models[0],
+            lpm_directory=_lpm_directory_override(context),
+            tracer_data_directory=context.params.tracers.data_directory,
+            missing_error_relative_fraction=context.params.data.missing_error_rel,
+        ),
+        selection=CalibrationSelection(
+            deterministic_inversion=context.params.run.deterministic_inversion,
+            simplex=context.params.run.simplex,
+            metropolis_hastings=context.params.run.metropolis_hastings,
+        ),
+        methods=CalibrationMethodConfigs(
+            deterministic_inversion=context.params.calibration.deterministic_inversion,
+            simplex=context.params.calibration.simplex,
+            metropolis_hastings=context.params.calibration.metropolis_hastings,
+        ),
+        layout=_result_layout(context),
+        display_factory=lambda directory: _calibration_display(context, directory),
     )
-    return result
 
 
-def _run_metropolis_hastings(
-    context: SingleDateContext,
-) -> tuple[str, LpmSampleTable]:
-    workflow_config = context.params.calibration.metropolis_hastings
-    output_directory = result_subdirectory(
-        context.output_directory, "Metropolis_Hastings"
-    )
-    problem_template = _calibration_problem(context, output_directory)
-
-    def problem_builder(directory: Path) -> CalibrationProblem:
-        display = copy.deepcopy(context.saved_display)
-        display.directory = directory
-        return problem_template.clone_prepared(display_options=display)
-
-    results = run_mh_calibration(
-        workflow_config,
-        output_directory,
-        problem_builder,
-    )
-    return "Metropolis_Hastings", results
-
-
-def run_calibrations(context: SingleDateContext) -> dict[str, LpmSampleTable]:
-    """Run each independently enabled calibration strategy."""
-    results: dict[str, LpmSampleTable] = {}
-    if context.params.run.simplex:
-        method, distribution = _run_simplex(context)
-        results[method] = distribution
-    if context.params.run.metropolis_hastings:
-        method, distribution = _run_metropolis_hastings(context)
-        results[method] = distribution
-    return results
+def run_all_calibrations(context: SingleDateContext) -> CalibrationRunResults:
+    """Run all enabled methods over one shared pristine prepared target."""
+    return run_calibration_methods(_calibration_request(context))
 
 
 __all__ = [
     "reachable_concentrations",
-    "run_calibrations",
-    "run_deterministic_inversion",
+    "run_all_calibrations",
 ]

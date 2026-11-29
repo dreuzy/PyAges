@@ -305,6 +305,7 @@ def _plot_observed_temporal_panel(
 
 def _prepare_temporal_tracers(
     observations: Concentrations,
+    tracer_data_dir: str | Path | None = None,
 ) -> tuple[list[str], float, ConvolutionTracers]:
     """Return tracer names, final date, and one validated convolution group."""
     tracer_names = observations.unique_tracer_names()
@@ -314,7 +315,11 @@ def _prepare_temporal_tracers(
         )
     observation_dates = observations.frame["date"].to_numpy(dtype=np.float64)
     end_year = float(observation_dates.max())
-    tracers = ConvolutionTracers(names=tracer_names, date=end_year)
+    tracers = ConvolutionTracers(
+        names=tracer_names,
+        date=end_year,
+        tracer_data_dir=tracer_data_dir,
+    )
     tracers.validate_observation_units(observations)
     return tracer_names, end_year, tracers
 
@@ -342,6 +347,7 @@ def plot_temporal_fit_comparison(
     highlight_dates: list[float] | None = None,
     highlight_label: str = "Single-date observation",
     highlight_tolerance: float = 0.02,
+    tracer_data_dir: str | Path | None = None,
 ) -> Figure:
     """Compare tracer histories predicted by several posterior distributions.
 
@@ -352,7 +358,10 @@ def plot_temporal_fit_comparison(
     """
     apply_example_style()
     posterior_draw_count = _validate_posterior_draw_count(posterior_draw_count)
-    tracer_names, end_year, tracers = _prepare_temporal_tracers(observations)
+    tracer_names, end_year, tracers = _prepare_temporal_tracers(
+        observations,
+        tracer_data_dir,
+    )
     ncols = len(tracer_names) if len(tracer_names) <= 3 else 2
     nrows = ceil(max(len(tracer_names), 1) / ncols)
     fig, axs = plt.subplots(
@@ -419,6 +428,7 @@ def plot_temporal_fit_summary(
     filename: str | Path | None = None,
     title: str | None = None,
     start_year: float = 1960,
+    tracer_data_dir: str | Path | None = None,
 ) -> Figure:
     """Summarize one calibrated result as modeled tracer histories.
 
@@ -429,7 +439,10 @@ def plot_temporal_fit_summary(
     """
     apply_example_style()
     posterior_draw_count = _validate_posterior_draw_count(posterior_draw_count)
-    tracer_names, end_year, tracers = _prepare_temporal_tracers(observations)
+    tracer_names, end_year, tracers = _prepare_temporal_tracers(
+        observations,
+        tracer_data_dir,
+    )
     lpm_list, _, _ = lpm_results.select(
         count=posterior_draw_count,
         resolution=1000,

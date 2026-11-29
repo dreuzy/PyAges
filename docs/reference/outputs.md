@@ -200,6 +200,11 @@ used, so distinct floating-point dates cannot be merged by fixed rounding.
 |-- span_full/ or date_<year>/
 |   |-- 00_observations_overview.png          # if any figures are enabled
 |   `-- <lpm_type>/
+|       |-- Deterministic_Inversion/           # deterministic enabled
+|       |   `-- inversion_result.json
+|       |-- forward_uncertainty_quantification/ # Simplex enabled
+|       |   |-- calibration_target.json
+|       |   `-- <Simplex/FUQ calibration tables>
 |       |-- parameters_calibration.txt
 |       |-- results_calibration.txt
 |       |-- lpm_dist_calibrated.txt
@@ -217,10 +222,30 @@ used, so distinct floating-point dates cannot be merged by fixed rounding.
 
 The root `concentrations.txt` contains the exact effective errors used by all
 cases. The manifest belongs to the `<mode>` directory and covers every date/LPM
-case below it. `figures.concentrations_2d` has an effect only when
-`figures.distributions` is also true. The `Metropolis_Hastings` presentation
-subdirectory is produced only when `figures.temporal` is true; it is distinct
-from the LPM directory that holds the calibration tables.
+case below it. Deterministic and Simplex/FUQ outputs use explicit method
+subdirectories. For backward compatibility, temporal MH calibration tables stay
+directly in `<case>/<lpm>/`; this path difference is only a result-layout policy,
+represented by the workflow's `ResultLayout`. This small value object states
+the preparation directory and the destination and provenance policy of each
+method; it does not execute a calibration. The path difference is therefore
+not a separate calibration implementation. `figures.concentrations_2d` has an
+effect only when `figures.distributions` is also true. The
+`Metropolis_Hastings` presentation subdirectory is produced only when
+`figures.temporal` is true; it is distinct from the LPM directory that holds the
+MH calibration tables.
+
+When pairwise concentration diagnostics are enabled for several methods, MH
+keeps its historical figures at the LPM root and Simplex/FUQ writes its figures
+inside `forward_uncertainty_quantification/`; one method therefore cannot
+overwrite another method's diagnostics.
+
+`Deterministic_Inversion/inversion_result.json` and temporal MH
+`run_provenance.txt` record `target_sha256`. A temporal Simplex/FUQ directory
+adds `calibration_target.json`, containing the same digest and complete target
+signature. Equality of these digests proves that simultaneously selected
+methods received the same ordered observations, tracer grids, LPM definition,
+parameter bounds, and prior metadata. The case directory and LPM parent identify
+the temporal mode/case and model without duplicating them in every sample row.
 
 ## MH chain artifacts
 
@@ -420,6 +445,9 @@ and completed calibration methods. If Simplex completes before an MH gate
 rejects the chains, it remains listed as completed; the failed gate separately
 records MH in `calibrations_attempted`. For `temporal`, details record the
 dataset, mode, LPM list, and case directories entered before the terminal state.
+If deterministic inversion or Simplex/FUQ completed in the current case before
+an MH gate failed, `calibrations_completed_before_failure` preserves those typed
+method results and `calibrations_attempted` identifies MH separately.
 
 A failure manifest is evidence that the configured qualification gate rejected
 the preserved chains; it is not a successful result marker. Configuration,

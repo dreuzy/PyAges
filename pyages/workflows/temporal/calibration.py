@@ -3,40 +3,45 @@
 # SPDX-License-Identifier: CECILL-2.1
 # This file calibrates one LPM for one case of a temporal workflow.
 
-"""Build and run the MH calibration requested for one temporal model and case.
+"""Run selected calibration methods for one temporal model and case.
 
-Validated workflow settings are translated into the single- or multi-chain MH
-configuration used by the calibration package. The selected LPM is fitted to all
-dated tracer observations in the current case, and its sample tables are written
-beneath that case's staged result directory.
-
-When enabled, the same result is passed to temporal-fit, parameter-distribution,
-and concentration-diagnostic plotting functions. Run-level status, iteration
-over cases, provenance, and publication remain the responsibility of the runner.
+Dates remain part of the shared scientific target. This adapter translates
+temporal workflow settings into the same deterministic inversion, Simplex/FUQ,
+and MH execution request used by the single-date workflow. Presentation,
+run-level status, case iteration, provenance, and publication remain separate.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from pyages.calibration.problem import CalibrationProblem
+from pyages.calibration.schema import FORWARD_UNCERTAINTY_METHOD
 from pyages.concentrations import Concentrations
-from pyages.config.models import TemporalCalibrationCfg, TemporalReportingCfg
+from pyages.config.models import (
+    TemporalCalibrationCfg,
+    TemporalRunCfg,
+)
 from pyages.config.runtime import DisplayOptions
-from pyages.lpm.plotting.sample_diagnostics import plot_concentration_diagnostics
-from pyages.reporting.chronicles import export_calibrated_chronicles
-from pyages.reporting.plots import plot_parameter_summary
-from pyages.workflows.runtime.mh import run_mh_calibration
+from pyages.workflows.runtime.calibration import (
+    CalibrationMethodConfigs,
+    CalibrationRequest,
+    CalibrationResultDestination,
+    CalibrationRunResults,
+    CalibrationSelection,
+    CalibrationTargetSpec,
+    ResultLayout,
+    run_calibration_methods,
+)
 
 
 def _prepare_display(
     output_directory: Path,
-    figures_cfg: TemporalReportingCfg,
+    save_figures: bool,
 ) -> DisplayOptions:
-    """Create display options for a single calibration run."""
+    """Create method-output options without rendering workflow reports."""
     display = DisplayOptions()
     display.text = False
-    display.figure = bool(figures_cfg.temporal or figures_cfg.distributions)
+    display.figure = save_figures
     display.figure_save = True
     display.figure_close = True
     display.directory = str(output_directory)
@@ -49,78 +54,63 @@ def run_model_calibration(
     output_directory: Path,
     lpm_directory: Path | None,
     calibration_cfg: TemporalCalibrationCfg,
-    figures_cfg: TemporalReportingCfg,
-) -> None:
-    """Calibrate one LPM against one temporal observation case and write outputs.
+    run_cfg: TemporalRunCfg | None = None,
+    tracer_data_directory: Path | None = None,
+    *,
+    save_method_figures: bool = False,
+) -> CalibrationRunResults:
+    """Calibrate one LPM against one dated observation case and write outputs.
 
-    ``calibration_cfg.metropolis_hastings`` is the chain configuration shared by
-    all chain counts. Its ``chains`` value selects one or several production chains
-    without changing engine or configuration shape. Execution, persistence,
-    and any applicable qualification are delegated to ``run_mh_calibration``.
+    Dates remain part of the prepared scientific target, so inversion, Simplex,
+    and MH use the same execution function as the single-date workflow. The
+    historical temporal MH calibration directory remains ``output_directory``;
+    newly available methods receive explicit method subdirectories.
 
-    The calibrated sample table is then used for the figures enabled by
-    ``figures_cfg``. ``posterior_draw_count`` controls how many realizations enter temporal
-    summaries; a non-positive value derives a bounded count from the requested
-    MH length. All output is written below ``output_directory``. The function
-    returns nothing and propagates configuration, calibration, convergence, or
-    rendering failures to the workflow runner.
+    The returned object retains every completed method result for the separate
+    reporting step. Configuration, preparation, calibration, and convergence
+    failures propagate unchanged to the workflow runner.
     """
-    display = _prepare_display(output_directory, figures_cfg)
-    mh_config = calibration_cfg.metropolis_hastings
-    posterior_draw_count = int(calibration_cfg.posterior_draw_count)
-    if posterior_draw_count <= 0:
-        posterior_draw_count = max(min(int(mh_config.nsteps / 50), 5000), 10)
-
-    # Loading tracer histories and building their adaptive grids is independent
-    # of the chain. Prepare that scientific target once, then give every MH
-    # stage its own mutable LPM, convolution diagnostics, and display directory.
-    problem_template = CalibrationProblem(
-        observations,
-        lpm_type,
-        display_options=display,
-        lpm_directory=lpm_directory,
-        sample_count=int(calibration_cfg.exploration_resolution),
-        explore_reachable=False,
-    ).prepare()
-
-    def problem_builder(directory: Path) -> CalibrationProblem:
-        return problem_template.clone_prepared(
-            display_options=_prepare_display(directory, figures_cfg)
+    if run_cfg is None:
+        run_cfg = TemporalRunCfg()
+    return run_calibration_methods(
+        CalibrationRequest(
+            target=CalibrationTargetSpec(
+                observations=observations,
+                lpm_type=lpm_type,
+                lpm_directory=lpm_directory,
+                tracer_data_directory=tracer_data_directory,
+                sample_count=int(calibration_cfg.exploration_resolution),
+                explore_reachable=False,
+            ),
+            selection=CalibrationSelection(
+                deterministic_inversion=run_cfg.deterministic_inversion,
+                simplex=run_cfg.simplex,
+                metropolis_hastings=run_cfg.metropolis_hastings,
+            ),
+            methods=CalibrationMethodConfigs(
+                deterministic_inversion=calibration_cfg.deterministic_inversion,
+                simplex=calibration_cfg.simplex,
+                metropolis_hastings=calibration_cfg.metropolis_hastings,
+            ),
+            layout=ResultLayout(
+                preparation_directory=output_directory,
+                deterministic_inversion=CalibrationResultDestination(
+                    output_directory / "Deterministic_Inversion"
+                ),
+                simplex=CalibrationResultDestination(
+                    output_directory / FORWARD_UNCERTAINTY_METHOD,
+                    write_target_signature=True,
+                ),
+                # Compatibility contract: temporal MH calibration artifacts
+                # have historically lived directly at the LPM root.
+                metropolis_hastings=CalibrationResultDestination(output_directory),
+            ),
+            display_factory=lambda directory: _prepare_display(
+                directory,
+                save_method_figures,
+            ),
         )
-
-    lpm_results = run_mh_calibration(
-        mh_config,
-        output_directory,
-        problem_builder,
     )
-    method_name = "Metropolis_Hastings"
-
-    if figures_cfg.temporal:
-        export_calibrated_chronicles(
-            observations,
-            lpm_results,
-            method_name,
-            display,
-            posterior_draw_count=posterior_draw_count,
-        )
-
-    if figures_cfg.distributions:
-        figure = plot_parameter_summary(
-            {method_name: lpm_results},
-            param_names=lpm_results.get_param_names(),
-            filename=output_directory / "parameter_summary.png",
-            title=f"{lpm_type}: calibrated parameter distributions",
-        )
-        import matplotlib.pyplot as plt
-
-        plt.close(figure)
-        if figures_cfg.concentrations_2d:
-            plot_concentration_diagnostics(
-                lpm_results,
-                self_method=method_name,
-                concentrations_reference=observations,
-                directory=display.directory,
-            )
 
 
 __all__ = ["run_model_calibration"]

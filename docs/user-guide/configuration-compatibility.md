@@ -222,7 +222,10 @@ calibration:
     prior_option: true
 ```
 
-`posterior_draw_count: 0` retains the documented automatic selection rule.
+`posterior_draw_count: 0` retains the historical bounded `nsteps / 50` rule
+when MH ran. For a Simplex/FUQ-only temporal run, the
+automatic count is instead derived from the completed sample table, so an
+unused MH configuration cannot influence reporting.
 
 ## LPM parameter files
 

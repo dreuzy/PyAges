@@ -1,0 +1,36 @@
+# Standalone packaging metadata for the external tracer reference plugin.
+# Installing this project records the ``pyages.tracers`` entry point below.
+
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyages-tracer-example"
+version = "0.1.0"
+description = "Complete external tracer-data example for PyAges"
+readme = "README.md"
+license = "CECILL-2.1"
+authors = [{name = "Jean-Raynald de Dreuzy"}]
+requires-python = ">=3.12,<3.15"
+dependencies = ["pyages>=1.0.2,<2"]
+
+[project.optional-dependencies]
+test = ["pytest>=9,<10"]
+
+[project.urls]
+Documentation = "https://github.com/dreuzy/PyAges/tree/main/docs/user-guide"
+Source = "https://github.com/dreuzy/PyAges/tree/main/examples/templates/external_tracer_plugin"
+
+[project.entry-points."pyages.tracers"]
+"example_tracer" = "pyages_tracer_example.definition:definition"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+# Ship the scientific definition and recharge data in wheels and source archives.
+pyages_tracer_example = ["data_tracer/*/*.yaml", "data_tracer/*/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

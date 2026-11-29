@@ -91,6 +91,9 @@ def test_temporal_workflow_runs_real_pilot_chains_diagnostics_and_pooling(
     case_directory = run_temporal(config)
 
     method_directory = case_directory / "exp_shifted"
+    assert not (method_directory / "Deterministic_Inversion").exists()
+    assert not (method_directory / "forward_uncertainty_quantification").exists()
+    assert not (method_directory / "initialization").exists()
     chain_directories = sorted((method_directory / "chains").glob("chain_*"))
     assert [directory.name for directory in chain_directories] == [
         "chain_001",
@@ -111,6 +114,7 @@ def test_temporal_workflow_runs_real_pilot_chains_diagnostics_and_pooling(
     assert covariance.shape == (2, 2)
     assert np.all(np.linalg.eigvalsh(covariance) > 0.0)
     assert (method_directory / "pilot" / "chain_001_samples.tsv").is_file()
+    assert not (method_directory / "pilot" / "chain_001").exists()
     assert (method_directory / "mcmc_diagnostics.tsv").is_file()
 
     mode_directory = case_directory.parent
@@ -119,5 +123,8 @@ def test_temporal_workflow_runs_real_pilot_chains_diagnostics_and_pooling(
     )
     assert manifest["status"] == "complete"
     assert manifest["details"]["lpms"] == ["exp_shifted"]
+    # Defaults are effective configuration too: provenance records the method
+    # that actually ran even when the YAML predates the explicit run section.
+    assert manifest["details"]["calibrations"] == ["Metropolis_Hastings"]
     assert manifest["details"]["lpm_provenance"][0]["provider_distribution"] == "pyages"
     assert "span_full/exp_shifted/run_provenance.txt" in manifest["artifacts_sha256"]

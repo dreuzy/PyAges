@@ -27,7 +27,7 @@ from scripts.common.structured_data import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-RELEASE_TAG = "1.0"
+RELEASE_TAG = __version__
 EXCLUDED_PARTS = {"work", "__pycache__", ".pytest_cache"}
 
 

@@ -58,8 +58,11 @@ class DiracDouble1SetLpm(LpmBase):
         self.__muset = muset
         parameter_values = {"mufree": mufree, "rate": rate}
         parameter_units = {"mufree": "year", "rate": "-"}
-        LpmBase.__init__(
-            self, "dirac_double_1_set", parameter_values, parameter_units, directory_lpm
+        super().__init__(
+            "dirac_double_1_set",
+            parameter_values,
+            parameter_units,
+            directory_lpm,
         )
 
     def get_dirac_double_time(self):

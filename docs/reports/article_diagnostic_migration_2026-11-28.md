@@ -49,7 +49,7 @@ order preserves the `holten_h4` → `holten_prior` and `ploemeur_shifted` →
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
 $stages = "shifted_exponential,holten_h4,holten_prior,ploemeur_shifted,ploemeur_ig"
-$output = "C:\pyages-runs\article-diagnostics-v1"
+$output = "C:\pyages-runs\article-1.0.2-diagnostics-v1"
 
 python -m scripts.article.reproduce_article preflight --output $output --stages $stages --workers 6
 python -m scripts.article.reproduce_article run --output $output --stages $stages --workers 6
@@ -88,3 +88,25 @@ The migration becomes publication-qualified only after the fresh campaign:
 No new chains were generated as part of this code migration. Article numbers,
 tables, figures, and claims must therefore remain attached to the historical
 campaign until the procedure above is completed and reviewed.
+
+## Comparaison historique–candidate
+
+Après la nouvelle campagne, construire le rapport comparatif hors des deux
+dossiers de preuves :
+
+```powershell
+python -m scripts.article.reproduce_article compare `
+  --baseline C:\pyages-runs\article-historical `
+  --candidate C:\pyages-runs\article-1.0.2-diagnostics-v1 `
+  --output C:\pyages-runs\article-1.0-to-1.0.2-comparison
+```
+
+Le dossier de rapport contient `comparison.json`, `comparison.md` et des CSV
+séparés pour les résumés postérieurs, diagnostics, décisions, ajustements,
+artefacts et affirmations potentiellement affectées. Le comparateur ne lit que
+les manifests et produits finaux; il n'écrit jamais dans les campagnes et
+refuse un dossier de rapport situé sous l'une d'elles. Une différence
+scientifique n'est acceptée automatiquement que si les deux manifests
+enregistrent le même seuil de comparaison applicable. En l'absence de seuil,
+le statut est `human_review_required`; un contrat de diagnostics différent est
+signalé séparément comme incompatible.

@@ -1,4 +1,4 @@
-# Temporal MH example (multi-date concentrations).
+# Temporal calibration example (multi-date concentrations).
 
 schema_version: 3
 
@@ -21,6 +21,11 @@ workflow:
   # span: single calibration over full time span
   # successive: one calibration per observation date
   mode: span
+
+run:
+  deterministic_inversion: false
+  simplex: false
+  metropolis_hastings: true
 
 calibration:
   # Systematic sampling resolution (forward models).

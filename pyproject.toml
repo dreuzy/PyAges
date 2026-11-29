@@ -122,6 +122,7 @@ include = [
 extraPaths = [
     "examples/templates/external_lpm_plugin/src",
     "examples/templates/external_lpm_plugin_scipy/src",
+    "examples/templates/external_tracer_plugin/src",
 ]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"

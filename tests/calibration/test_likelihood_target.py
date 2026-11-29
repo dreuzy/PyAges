@@ -18,7 +18,6 @@ from pyages.calibration.likelihood import (
     LikelihoodSpec,
 )
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.methods.mh._sampler_target import MHTarget
 from pyages.calibration.methods.mh.proposals import GaussianRandomWalk
 from pyages.calibration.methods.mh.runner import MetropolisHastingsRunner
 from pyages.calibration.methods.mh.sampler import _MHState
@@ -187,15 +186,17 @@ def test_objective_spec_is_not_accepted_as_a_likelihood() -> None:
         )
 
 
-def test_mh_adapter_preserves_the_historical_numeric_target_and_tuple() -> None:
+def test_mh_sampler_preserves_the_historical_numeric_target_and_tuple() -> None:
     problem = _FakeProblem()
-    target = MHTarget(
+    sampler = MetropolisHastings(MHConfig(prior_option=True, likelihood=True))
+    sampler._binding.bind(problem)  # noqa: SLF001
+    sampler._target = PosteriorTarget(  # noqa: SLF001
         problem,
-        _QuadraticPrior(),
-        likelihood=True,
+        likelihood=sampler.likelihood_spec,
+        prior=_QuadraticPrior(),
     )
 
-    log_target, chi_square, concentrations = target.evaluate(
+    log_target, chi_square, concentrations = sampler._log_posterior_eval(  # noqa: SLF001
         [3.0],
         np.array([1.0, 4.0]),
         np.array([0.5, 2.0]),
@@ -204,7 +205,7 @@ def test_mh_adapter_preserves_the_historical_numeric_target_and_tuple() -> None:
     assert log_target == -10.75
     assert chi_square == 17.0
     assert concentrations == [3.0, 6.0]
-    assert isinstance(target.posterior_target, PosteriorTarget)
+    assert isinstance(sampler._target, PosteriorTarget)  # noqa: SLF001
 
 
 def test_mh_rejects_an_out_of_range_proposal_without_committing_it(
@@ -213,10 +214,10 @@ def test_mh_rejects_an_out_of_range_proposal_without_committing_it(
     problem = _FakeProblem()
     sampler = MetropolisHastings(MHConfig(prior_option=False, likelihood=True))
     sampler._binding.bind(problem)  # noqa: SLF001
-    sampler._target = MHTarget(  # noqa: SLF001
+    sampler._target = PosteriorTarget(  # noqa: SLF001
         problem,
-        sampler.prior,
-        likelihood=True,
+        likelihood=sampler.likelihood_spec,
+        prior=sampler.prior,
     )
     sampler._proposal = SimpleNamespace(  # noqa: SLF001
         log_hastings_ratio=lambda _current, _proposed: 0.0
@@ -256,10 +257,10 @@ def test_seeded_mh_transitions_are_unchanged_by_target_refactoring() -> None:
         )
     )
     sampler._binding.bind(problem)  # noqa: SLF001
-    sampler._target = MHTarget(  # noqa: SLF001
+    sampler._target = PosteriorTarget(  # noqa: SLF001
         problem,
-        sampler.prior,
-        likelihood=True,
+        likelihood=sampler.likelihood_spec,
+        prior=sampler.prior,
     )
     sampler._proposal = GaussianRandomWalk.diagonal((0.75,))  # noqa: SLF001
     observed, errors = problem.prepared_observation_arrays()

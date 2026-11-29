@@ -7,18 +7,18 @@
 from __future__ import annotations
 
 import math
-from types import SimpleNamespace
 from typing import cast
 
 import numpy as np
 import pytest
 
-from pyages.calibration.methods.mh._sampler_target import MHTarget
+from pyages.calibration.likelihood import GaussianIndependent
 from pyages.calibration.objective import (
     ObjectiveSpec,
     comparison_metrics,
     scaled_residuals,
 )
+from pyages.calibration.posterior import PosteriorTarget
 from tests.calibration.test_inversion import _synthetic_problem
 
 
@@ -154,7 +154,7 @@ def test_residual_validation_rejects_invalid_scientific_arrays() -> None:
         ObjectiveSpec.pyages_default().evaluate([1.0], [1.0], [0.0])
 
 
-def test_mh_target_remains_gaussian_chi_square_and_ignores_objective_spec(
+def test_posterior_target_remains_gaussian_chi_square_and_ignores_objective_spec(
     monkeypatch,
 ) -> None:
     problem = _synthetic_problem()
@@ -173,9 +173,10 @@ def test_mh_target_remains_gaussian_chi_square_and_ignores_objective_spec(
         ),
     )
 
-    target = MHTarget(problem, SimpleNamespace(option=False), likelihood=True)
-    log_target, chi_square, modeled = target.evaluate(parameters, observed, errors)
+    target = PosteriorTarget(problem, likelihood=GaussianIndependent())
+    evaluation = target.evaluate(parameters, observed, errors)
 
-    assert chi_square == pytest.approx(expected_chi_square)
-    assert log_target == pytest.approx(-0.5 * expected_chi_square)
-    assert len(modeled) == len(observed)
+    assert evaluation.likelihood is not None
+    assert evaluation.likelihood.deviance == pytest.approx(expected_chi_square)
+    assert evaluation.log_posterior == pytest.approx(-0.5 * expected_chi_square)
+    assert len(evaluation.concentrations) == len(observed)

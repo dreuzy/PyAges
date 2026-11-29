@@ -512,7 +512,7 @@ ARTIFACTS = (
         "environment",
         "install/constraints.txt",
         "provenance/environment/constraints.txt",
-        "Pinned PyAges 1.0 user compatibility constraints",
+        "Pinned PyAges user compatibility constraints",
     ),
     _artifact(
         "article_reproduction_environment",
@@ -965,7 +965,7 @@ def build_package(
                 tag for tag in _git("tag", "--points-at", "HEAD").splitlines() if tag
             ],
             "git_dirty": bool(_git("status", "--short")),
-            "release_tag": "1.0",
+            "release_tag": __version__,
             "pyages_version": __version__,
             "scope": (
                 "Publication-facing Tables 3–4, Figures 1–4 and Figure C1 "

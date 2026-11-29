@@ -313,8 +313,10 @@ The implementation mirrors these mathematical boundaries.
 normalized total log likelihood and its per-observation terms.
 `PosteriorTarget` applies calibration-range support and composes that likelihood
 with the existing prior on a private LPM copy. It has no dependency on MH.
-`MHTarget` is only a compatibility adapter that returns the historical
-``(log target, chi-square, modeled concentrations)`` tuple to the sampler.
+The sampler consumes this target directly and converts each
+`PosteriorEvaluation` into its private
+``(log target, chi-square, modeled concentrations)`` transition state. There
+is no second MH-specific target class.
 `MHConfig.likelihood` remains the backward-compatible enable/disable switch;
 the default enabled spec remains `GaussianIndependent`. Sampler parameter
 output records `likelihood_name` and JSON `likelihood_provenance`, including

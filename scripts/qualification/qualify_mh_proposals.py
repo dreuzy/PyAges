@@ -42,6 +42,11 @@ from pyages.calibration.problem import CalibrationProblem  # noqa: E402
 from pyages.config.runtime import DisplayOptions  # noqa: E402
 from pyages.convolution import ConvolutionTracers  # noqa: E402
 from pyages.lpm import build_lpm  # noqa: E402
+from scripts.common.mcmc_descriptive import (  # noqa: E402
+    autocorrelation,
+    autocorrelation_and_integrated_time,
+    summarize_draws,
+)
 from scripts.common.provenance import sha256_file as _sha256  # noqa: E402
 
 OUTPUT = ROOT / "results" / "mh_proposal_qualification"
@@ -247,52 +252,22 @@ def _acceptance(mh: MetropolisHastings) -> float:
     return float(payload["acceptance_rate"])
 
 
-def _acf(values: np.ndarray, max_lag: int = MAX_ACF_LAG) -> np.ndarray:
-    values = np.asarray(values, dtype=float)
-    centered = values - values.mean()
-    n = len(centered)
-    if n < 2 or np.dot(centered, centered) == 0.0:
-        return np.ones(1)
-    fft_size = 1 << (2 * n - 1).bit_length()
-    spectrum = np.fft.rfft(centered, n=fft_size)
-    covariance = np.fft.irfft(spectrum * np.conjugate(spectrum), n=fft_size)[:n]
-    covariance /= np.arange(n, 0, -1)
-    result = covariance / covariance[0]
-    return result[: min(max_lag, n - 1) + 1]
-
-
 def _iact_ess(values: np.ndarray) -> tuple[np.ndarray, float, float]:
-    acf = _acf(values)
-    pair_sums = []
-    for start in range(1, len(acf) - 1, 2):
-        pair = float(acf[start] + acf[start + 1])
-        if pair <= 0.0:
-            break
-        pair_sums.append(pair)
-    if pair_sums:
-        monotone = np.minimum.accumulate(np.asarray(pair_sums))
-        tau = max(1.0, 1.0 + 2.0 * float(monotone.sum()))
-    else:
-        tau = 1.0
+    acf, tau = autocorrelation_and_integrated_time(values, max_lag=MAX_ACF_LAG)
     return acf, tau, min(float(len(values)), float(len(values)) / tau)
 
 
 def _summary(values: np.ndarray) -> dict[str, float]:
     acf, iact, ess = _iact_ess(values)
-    return {
-        "mean": float(np.mean(values)),
-        "median": float(np.median(values)),
-        "sd": float(np.std(values, ddof=1)),
-        "q025": float(np.quantile(values, 0.025)),
-        "q10": float(np.quantile(values, 0.10)),
-        "q25": float(np.quantile(values, 0.25)),
-        "q75": float(np.quantile(values, 0.75)),
-        "q90": float(np.quantile(values, 0.90)),
-        "q975": float(np.quantile(values, 0.975)),
-        "acf1": float(acf[1]) if len(acf) > 1 else np.nan,
-        "iact": iact,
-        "ess": ess,
-    }
+    summary = summarize_draws(values)
+    summary.update(
+        {
+            "acf1": float(acf[1]) if len(acf) > 1 else np.nan,
+            "iact": iact,
+            "ess": ess,
+        }
+    )
+    return summary
 
 
 def write_preflight(output: Path) -> Path:
@@ -504,7 +479,7 @@ def _collect_analysis_tables(output: Path, steps: int):
                             "ess_per_second": stats["ess"] / runtime,
                         }
                     )
-                    acf = _acf(values)
+                    acf = autocorrelation(values, max_lag=MAX_ACF_LAG)
                     acf_rows.extend(
                         {
                             "case": case_name,
@@ -570,10 +545,10 @@ def _split_rhat_table(
     return pd.DataFrame(rows)
 
 
-def analyze(output: Path, steps: int = PRODUCTION_STEPS) -> dict[str, Path]:
-    summaries, runs, acfs, chain_cache = _collect_analysis_tables(output, steps)
-    rhats = _split_rhat_table(summaries, chain_cache)
-
+def _variability_and_ranking(
+    summaries: pd.DataFrame, runs: pd.DataFrame, rhats: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Aggregate convergence, efficiency, and inter-seed variability."""
     variability_aggregated = summaries.groupby(
         ["case", "configuration", "strategy", "scale", "parameter"], as_index=False
     ).agg(
@@ -619,6 +594,13 @@ def analyze(output: Path, steps: int = PRODUCTION_STEPS) -> dict[str, Path]:
         ascending=[False, False, False],
     )
 
+    return variability, ranking
+
+
+def _proposal_comparisons(
+    summaries: pd.DataFrame, ranking: pd.DataFrame
+) -> tuple[str, pd.DataFrame]:
+    """Compare each qualified chain with the historical proposal."""
     comparison_rows = []
     historical = summaries.loc[summaries["configuration"] == "historical_1p5"]
     best_name = str(ranking.iloc[0]["configuration"])
@@ -640,6 +622,13 @@ def analyze(output: Path, steps: int = PRODUCTION_STEPS) -> dict[str, Path]:
         )
     comparisons = pd.DataFrame(comparison_rows)
 
+    return best_name, comparisons
+
+
+def _pooled_proposal_comparison(
+    chain_cache: dict[tuple[str, str, int], dict[str, Any]], best_name: str
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compare pooled historical and qualified posterior samples."""
     pooled_rows = []
     for case_name, target_mu, target_t0 in CASES:
         for configuration in ("historical_1p5", best_name):
@@ -682,6 +671,13 @@ def analyze(output: Path, steps: int = PRODUCTION_STEPS) -> dict[str, Path]:
             - pooled_comparison[f"{metric}_historical"]
         )
 
+    return pooled_best, pooled_comparison
+
+
+def _published_reference_comparison(
+    output: Path, pooled_best: pd.DataFrame, best_name: str
+) -> pd.DataFrame:
+    """Compare the qualified pool with the available published reference."""
     published_comparison = pd.DataFrame()
     published_path = (
         ROOT
@@ -756,28 +752,11 @@ def analyze(output: Path, steps: int = PRODUCTION_STEPS) -> dict[str, Path]:
             json.dumps(comparison_manifest, indent=2), encoding="utf-8", newline="\n"
         )
 
-    paths = {
-        "summaries": output / "posterior_summaries.csv",
-        "runs": output / "run_diagnostics.csv",
-        "acf": output / "autocorrelation_functions.csv.gz",
-        "rhat": output / "split_rhat.csv",
-        "variability": output / "interseed_variability.csv",
-        "ranking": output / "configuration_ranking.csv",
-        "comparisons": output / "posterior_target_comparison.csv",
-        "pooled_comparison": output / "posterior_pooled_comparison.csv",
-        "published_comparison": output / "published_reference_comparison.csv",
-    }
-    summaries.to_csv(paths["summaries"], index=False)
-    runs.to_csv(paths["runs"], index=False)
-    acfs.to_csv(paths["acf"], index=False, compression="gzip")
-    rhats.to_csv(paths["rhat"], index=False)
-    variability.to_csv(paths["variability"], index=False)
-    ranking.to_csv(paths["ranking"], index=False)
-    comparisons.to_csv(paths["comparisons"], index=False)
-    pooled_comparison.to_csv(paths["pooled_comparison"], index=False)
-    published_comparison.to_csv(paths["published_comparison"], index=False)
-    make_figure2_diagnostics(output, best_name, chain_cache, acfs, summaries, runs)
-    write_report(output, best_name, ranking, runs, comparisons)
+    return published_comparison
+
+
+def _write_analysis_manifest(output: Path, paths: dict[str, Path]) -> None:
+    """Record exact source and artifact hashes for the proposal analysis."""
     manifest_sources = (
         ROOT / "scripts" / "qualify_mh_proposals.py",
         ROOT / "pyages" / "calibration" / "mh_proposals.py",
@@ -809,6 +788,45 @@ def analyze(output: Path, steps: int = PRODUCTION_STEPS) -> dict[str, Path]:
     (output / "analysis_manifest.json").write_text(
         json.dumps(analysis_manifest, indent=2), encoding="utf-8", newline="\n"
     )
+
+
+def analyze(output: Path, steps: int = PRODUCTION_STEPS) -> dict[str, Path]:
+    summaries, runs, acfs, chain_cache = _collect_analysis_tables(output, steps)
+    rhats = _split_rhat_table(summaries, chain_cache)
+
+    variability, ranking = _variability_and_ranking(summaries, runs, rhats)
+
+    best_name, comparisons = _proposal_comparisons(summaries, ranking)
+
+    pooled_best, pooled_comparison = _pooled_proposal_comparison(chain_cache, best_name)
+
+    published_comparison = _published_reference_comparison(
+        output, pooled_best, best_name
+    )
+
+    paths = {
+        "summaries": output / "posterior_summaries.csv",
+        "runs": output / "run_diagnostics.csv",
+        "acf": output / "autocorrelation_functions.csv.gz",
+        "rhat": output / "split_rhat.csv",
+        "variability": output / "interseed_variability.csv",
+        "ranking": output / "configuration_ranking.csv",
+        "comparisons": output / "posterior_target_comparison.csv",
+        "pooled_comparison": output / "posterior_pooled_comparison.csv",
+        "published_comparison": output / "published_reference_comparison.csv",
+    }
+    summaries.to_csv(paths["summaries"], index=False)
+    runs.to_csv(paths["runs"], index=False)
+    acfs.to_csv(paths["acf"], index=False, compression="gzip")
+    rhats.to_csv(paths["rhat"], index=False)
+    variability.to_csv(paths["variability"], index=False)
+    ranking.to_csv(paths["ranking"], index=False)
+    comparisons.to_csv(paths["comparisons"], index=False)
+    pooled_comparison.to_csv(paths["pooled_comparison"], index=False)
+    published_comparison.to_csv(paths["published_comparison"], index=False)
+    make_figure2_diagnostics(output, best_name, chain_cache, acfs, summaries, runs)
+    write_report(output, best_name, ranking, runs, comparisons)
+    _write_analysis_manifest(output, paths)
     return paths
 
 
@@ -905,6 +923,96 @@ def _markdown(frame: pd.DataFrame, digits: int = 4) -> str:
     return "\n".join(rows)
 
 
+def _published_report_summary(output: Path) -> tuple[str, float, float]:
+    """Render the published-reference comparison and its largest shifts."""
+    published_path = output / "published_reference_comparison.csv"
+    published = (
+        pd.read_csv(published_path) if published_path.exists() else pd.DataFrame()
+    )
+    published_max_standardized = math.nan
+    published_max_summary_standardized = math.nan
+    if published.empty:
+        published_display = "_Référence publiée indisponible dans le workspace._"
+    else:
+        published_display_frame = _require_frame(
+            published[
+                [
+                    "case",
+                    "parameter",
+                    "median_published",
+                    "median_best",
+                    "delta_median",
+                    "q10_published",
+                    "q10_best",
+                    "q90_published",
+                    "q90_best",
+                    "sd_published",
+                    "sd_best",
+                    "abs_median_delta_over_published_sd",
+                ]
+            ],
+            "Published-reference column selection",
+        )
+        published_display = _markdown(published_display_frame)
+        published_max_standardized = scalar_float(
+            published["abs_median_delta_over_published_sd"].max()
+        )
+        published_max_summary_standardized = scalar_float(
+            published["max_abs_summary_delta_over_published_sd"].max()
+        )
+    return (
+        published_display,
+        published_max_standardized,
+        published_max_summary_standardized,
+    )
+
+
+def _targeted_test_result(output: Path) -> str:
+    """Return the human-readable result of the targeted qualification tests."""
+    junit_path = output / "targeted-tests.xml"
+    if not junit_path.exists():
+        return "résultat JUnit non encore enregistré"
+
+    root = ET.parse(junit_path).getroot()
+    suite = root if root.tag == "testsuite" else root.find("testsuite")
+    if suite is None:
+        return "fichier JUnit présent mais illisible"
+    total = int(suite.attrib.get("tests", 0))
+    failures = int(suite.attrib.get("failures", 0))
+    errors = int(suite.attrib.get("errors", 0))
+    skipped = int(suite.attrib.get("skipped", 0))
+    return (
+        f"{total - failures - errors - skipped} passed, {skipped} skipped, "
+        f"{failures} failed, {errors} errors"
+    )
+
+
+def _posterior_correlation(output: Path, best_name: str) -> pd.DataFrame:
+    """Aggregate the Figure 2 posterior correlation across production seeds."""
+    rows = []
+    for configuration in ("historical_1p5", best_name):
+        for seed in SEEDS:
+            with np.load(
+                _chain_path(output, "figure2", configuration, seed, PRODUCTION_STEPS)
+            ) as chain:
+                rows.append(
+                    {
+                        "configuration": configuration,
+                        "seed": seed,
+                        "corr_mu_t0": np.corrcoef(chain["mu"], chain["t0"])[0, 1],
+                    }
+                )
+    return _require_frame(
+        pd.DataFrame(rows)
+        .groupby("configuration", as_index=False)
+        .agg(
+            correlation_mean=("corr_mu_t0", "mean"),
+            correlation_sd=("corr_mu_t0", "std"),
+        ),
+        "Posterior-correlation aggregation",
+    )
+
+
 def write_report(
     output: Path,
     best_name: str,
@@ -956,41 +1064,11 @@ def write_report(
         ),
         "Pooled posterior-delta aggregation",
     )
-    published_path = output / "published_reference_comparison.csv"
-    published = (
-        pd.read_csv(published_path) if published_path.exists() else pd.DataFrame()
-    )
-    published_max_standardized = math.nan
-    published_max_summary_standardized = math.nan
-    if published.empty:
-        published_display = "_Référence publiée indisponible dans le workspace._"
-    else:
-        published_display_frame = _require_frame(
-            published[
-                [
-                    "case",
-                    "parameter",
-                    "median_published",
-                    "median_best",
-                    "delta_median",
-                    "q10_published",
-                    "q10_best",
-                    "q90_published",
-                    "q90_best",
-                    "sd_published",
-                    "sd_best",
-                    "abs_median_delta_over_published_sd",
-                ]
-            ],
-            "Published-reference column selection",
-        )
-        published_display = _markdown(published_display_frame)
-        published_max_standardized = scalar_float(
-            published["abs_median_delta_over_published_sd"].max()
-        )
-        published_max_summary_standardized = scalar_float(
-            published["max_abs_summary_delta_over_published_sd"].max()
-        )
+    (
+        published_display,
+        published_max_standardized,
+        published_max_summary_standardized,
+    ) = _published_report_summary(output)
     runtime = _require_frame(
         runs.groupby(["configuration", "strategy", "scale"], as_index=False).agg(
             runs=("runtime_seconds", "size"),
@@ -1000,45 +1078,8 @@ def write_report(
         ),
         "Runtime aggregation",
     ).sort_values(by="runtime_median_seconds")
-    junit_path = output / "targeted-tests.xml"
-    if junit_path.exists():
-        root = ET.parse(junit_path).getroot()
-        suite = root if root.tag == "testsuite" else root.find("testsuite")
-        if suite is not None:
-            total = int(suite.attrib.get("tests", 0))
-            failures = int(suite.attrib.get("failures", 0))
-            errors = int(suite.attrib.get("errors", 0))
-            skipped = int(suite.attrib.get("skipped", 0))
-            test_result = (
-                f"{total - failures - errors - skipped} passed, {skipped} skipped, "
-                f"{failures} failed, {errors} errors"
-            )
-        else:
-            test_result = "fichier JUnit présent mais illisible"
-    else:
-        test_result = "résultat JUnit non encore enregistré"
-    corr_rows = []
-    for configuration in ("historical_1p5", best_name):
-        for seed in SEEDS:
-            with np.load(
-                _chain_path(output, "figure2", configuration, seed, PRODUCTION_STEPS)
-            ) as chain:
-                corr_rows.append(
-                    {
-                        "configuration": configuration,
-                        "seed": seed,
-                        "corr_mu_t0": np.corrcoef(chain["mu"], chain["t0"])[0, 1],
-                    }
-                )
-    correlation = _require_frame(
-        pd.DataFrame(corr_rows)
-        .groupby("configuration", as_index=False)
-        .agg(
-            correlation_mean=("corr_mu_t0", "mean"),
-            correlation_sd=("corr_mu_t0", "std"),
-        ),
-        "Posterior-correlation aggregation",
-    )
+    test_result = _targeted_test_result(output)
+    correlation = _posterior_correlation(output, best_name)
     report = f"""# Qualification finale des proposals Metropolis–Hastings
 
 ## Décision

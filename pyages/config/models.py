@@ -100,8 +100,8 @@ class SingleDateLpmCfg(BaseConfigModel):
         return self.directory
 
 
-class SingleDateTracerCfg(BaseConfigModel):
-    """Optional tracer data override for single-date launcher workflows."""
+class TracerSourceCfg(BaseConfigModel):
+    """Optional tracer data override shared by all launcher workflows."""
 
     data_directory: Path | None = None
 
@@ -322,8 +322,8 @@ class MetropolisHastingsCfg(BaseConfigModel):
         return self
 
 
-class SingleDateSimplexCfg(BaseConfigModel):
-    """Simplex calibration options."""
+class SimplexCfg(BaseConfigModel):
+    """Simplex / forward-uncertainty calibration options shared by workflows."""
 
     init_multiples_n: int = Field(default=3, ge=1)
     fuq_n: int = Field(default=30, ge=1)
@@ -387,7 +387,7 @@ class SingleDateCalibrationCfg(BaseConfigModel):
     metropolis_hastings: MetropolisHastingsCfg = Field(
         default_factory=MetropolisHastingsCfg
     )
-    simplex: SingleDateSimplexCfg = Field(default_factory=SingleDateSimplexCfg)
+    simplex: SimplexCfg = Field(default_factory=SimplexCfg)
 
 
 class SingleDateWorkflowCfg(BaseConfigModel):
@@ -403,7 +403,7 @@ class SingleDateConfig(BaseConfigModel):
     workflow: SingleDateWorkflowCfg
     data: SingleDateDataCfg = Field(default_factory=SingleDateDataCfg)
     lpm: SingleDateLpmCfg = Field(default_factory=SingleDateLpmCfg)
-    tracers: SingleDateTracerCfg = Field(default_factory=SingleDateTracerCfg)
+    tracers: TracerSourceCfg = Field(default_factory=TracerSourceCfg)
     run: SingleDateRunCfg = Field(default_factory=SingleDateRunCfg)
     reachable_concentrations: SingleDateReachableCfg = Field(
         default_factory=SingleDateReachableCfg
@@ -436,6 +436,19 @@ class TemporalReportingCfg(BaseConfigModel):
     temporal: bool = False
     distributions: bool = False
     concentrations_2d: bool = False
+
+
+class TemporalRunCfg(BaseConfigModel):
+    """Calibration methods selected for a temporal workflow.
+
+    The defaults deliberately reproduce every schema-3 temporal configuration
+    written before this section existed: MH remains enabled and the two newly
+    available methods remain disabled.
+    """
+
+    deterministic_inversion: bool = False
+    simplex: bool = False
+    metropolis_hastings: bool = True
 
 
 class TemporalWorkflowCfg(BaseConfigModel):
@@ -504,6 +517,10 @@ class TemporalCalibrationCfg(BaseConfigModel):
 
     exploration_resolution: int = Field(default=20, ge=1)
     posterior_draw_count: int = Field(default=10, ge=0)
+    deterministic_inversion: DeterministicInversionCfg = Field(
+        default_factory=DeterministicInversionCfg
+    )
+    simplex: SimplexCfg = Field(default_factory=SimplexCfg)
     metropolis_hastings: MetropolisHastingsCfg = Field(
         default_factory=MetropolisHastingsCfg
     )
@@ -520,11 +537,28 @@ class TemporalConfig(BaseConfigModel):
 
     schema_version: Literal[3]
     data: TemporalDataCfg
+    run: TemporalRunCfg = Field(default_factory=TemporalRunCfg)
     calibration: TemporalCalibrationCfg = Field(default_factory=TemporalCalibrationCfg)
     reporting: TemporalReportingCfg = Field(default_factory=TemporalReportingCfg)
     workflow: TemporalWorkflowCfg
     lpm: TemporalLpmCfg = Field(default_factory=TemporalLpmCfg)
+    tracers: TracerSourceCfg = Field(default_factory=TracerSourceCfg)
     output: TemporalOutputCfg = Field(default_factory=TemporalOutputCfg)
+
+    @model_validator(mode="after")
+    def _require_one_calibration_method(self) -> Self:
+        if not any(
+            (
+                self.run.deterministic_inversion,
+                self.run.simplex,
+                self.run.metropolis_hastings,
+            )
+        ):
+            raise ValueError(
+                "run must enable at least one calibration method: "
+                "deterministic_inversion, simplex, or metropolis_hastings"
+            )
+        return self
 
 
 __all__ = [
@@ -545,13 +579,14 @@ __all__ = [
     "SingleDateReachableCfg",
     "SingleDateOutputCfg",
     "SingleDateRunCfg",
-    "SingleDateSimplexCfg",
-    "SingleDateTracerCfg",
+    "SimplexCfg",
     "SingleDateWorkflowCfg",
     "TemporalConfig",
+    "TracerSourceCfg",
     "TemporalDataCfg",
     "TemporalCalibrationCfg",
     "TemporalReportingCfg",
+    "TemporalRunCfg",
     "TemporalLpmCfg",
     "TemporalOutputCfg",
     "TEMPORAL_VALID_MODES",

@@ -21,20 +21,40 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from pyages.calibration.methods.mh import MHConvergenceError
+from pyages.calibration.schema import (
+    FORWARD_UNCERTAINTY_METHOD,
+    METROPOLIS_HASTINGS_METHOD,
+)
 from pyages.concentrations import Concentrations
-from pyages.config.models import TemporalCalibrationCfg, TemporalReportingCfg
+from pyages.config.models import (
+    TemporalCalibrationCfg,
+    TemporalReportingCfg,
+    TemporalRunCfg,
+)
 from pyages.config.paths import result_subdirectory
 from pyages.data_io.concentrations import save_concentrations_table
 from pyages.lpm.factory import describe_lpm_provenance
 from pyages.reporting.plots import plot_observations_overview
+from pyages.tracer.errors import TracerConfigError, TracerDataError
+from pyages.tracer.factory import describe_tracer_provenance
+from pyages.tracer.registry import TracerRegistryError
 from pyages.workflows.runtime import (
     promote_result_run,
     write_result_manifest,
 )
 from pyages.workflows.runtime._failure_publication import preserve_failure_result
+from pyages.workflows.runtime.calibration import (
+    DETERMINISTIC_INVERSION_METHOD,
+    calibration_failure_state,
+)
 from pyages.workflows.temporal.calibration import run_model_calibration
 from pyages.workflows.temporal.cases import build_case_frames
-from pyages.workflows.temporal.context import prepare_context, scientific_input_paths
+from pyages.workflows.temporal.context import (
+    TemporalContext,
+    prepare_context,
+    scientific_input_paths,
+)
+from pyages.workflows.temporal.reporting import render_calibration_results
 
 
 def _run_temporal_cases(
@@ -43,6 +63,8 @@ def _run_temporal_cases(
     mode: str,
     models: list[str],
     lpm_directory: Path | None,
+    tracer_data_directory: Path | None,
+    run_cfg: TemporalRunCfg,
     calibration_cfg: TemporalCalibrationCfg,
     figures_cfg: TemporalReportingCfg,
     *,
@@ -65,18 +87,54 @@ def _run_temporal_cases(
 
             plt.close(figure)
         for lpm_type in models:
-            run_model_calibration(
+            output_directory = result_subdirectory(case_directory, lpm_type)
+            results = run_model_calibration(
                 observations=case_data,
                 lpm_type=lpm_type,
-                output_directory=result_subdirectory(case_directory, lpm_type),
+                output_directory=output_directory,
                 lpm_directory=lpm_directory,
+                tracer_data_directory=tracer_data_directory,
+                run_cfg=run_cfg,
                 calibration_cfg=calibration_cfg,
-                figures_cfg=figures_cfg,
+                save_method_figures=bool(
+                    figures_cfg.temporal or figures_cfg.distributions
+                ),
+            )
+            render_calibration_results(
+                case_data,
+                lpm_type,
+                output_directory,
+                results,
+                figures_cfg,
+                posterior_draw_count=calibration_cfg.posterior_draw_count,
+                historical_mh_nsteps=(
+                    calibration_cfg.metropolis_hastings.nsteps
+                    if run_cfg.metropolis_hastings
+                    else None
+                ),
+                tracer_data_directory=tracer_data_directory,
             )
     return written_case_directories
 
 
-def _manifest_details(context, case_directories: list[Path]) -> dict[str, object]:
+def _selected_calibrations(context: TemporalContext) -> list[str]:
+    """Return the calibration methods selected by the effective configuration."""
+    run_cfg = context.params.run
+    return [
+        method
+        for enabled, method in (
+            (run_cfg.deterministic_inversion, DETERMINISTIC_INVERSION_METHOD),
+            (run_cfg.simplex, FORWARD_UNCERTAINTY_METHOD),
+            (run_cfg.metropolis_hastings, METROPOLIS_HASTINGS_METHOD),
+        )
+        if enabled
+    ]
+
+
+def _manifest_details(
+    context: TemporalContext,
+    case_directories: list[Path],
+) -> dict[str, object]:
     """Return the shared temporal terminal-state metadata."""
     provenance: list[Mapping[str, object]] = []
     for model in context.models:
@@ -88,11 +146,29 @@ def _manifest_details(context, case_directories: list[Path]) -> dict[str, object
         except OSError as exc:
             item = {"model_name": model, "unavailable_reason": str(exc)}
         provenance.append(item)
-    return {
+    tracer_directory = context.params.tracers.data_directory
+    tracer_names = list(dict.fromkeys(context.observations.observation_tracer_names()))
+    tracer_provenance: list[object] = []
+    for name in tracer_names:
+        try:
+            tracer_item: object = describe_tracer_provenance(
+                name,
+                tracer_directory,
+            ).as_dict()
+        except (
+            OSError,
+            TracerConfigError,
+            TracerDataError,
+            TracerRegistryError,
+        ) as exc:
+            tracer_item = {"tracer_name": name, "unavailable_reason": str(exc)}
+        tracer_provenance.append(tracer_item)
+    details: dict[str, object] = {
         "dataset": context.dataset_path.name,
         "mode": context.mode,
         "lpms": context.models,
         "lpm_provenance": provenance,
+        "tracer_provenance": tracer_provenance,
         "observation_error_policy": {
             "error_rel": context.params.data.error_rel,
             "missing_error_rel": context.params.data.missing_error_rel,
@@ -103,10 +179,12 @@ def _manifest_details(context, case_directories: list[Path]) -> dict[str, object
             for path in case_directories
         ],
     }
+    details["calibrations"] = _selected_calibrations(context)
+    return details
 
 
 def run_temporal(params_path: str | Path) -> Path:
-    """Execute, seal, and publish all cases in a temporal MH workflow.
+    """Execute, seal, and publish all cases in a temporal calibration workflow.
 
     Shared configuration and observations are prepared once, then partitioned
     into the requested temporal cases. Every configured LPM is calibrated inside
@@ -135,17 +213,26 @@ def run_temporal(params_path: str | Path) -> Path:
             context.mode,
             context.models,
             context.lpm_directory,
+            context.params.tracers.data_directory,
+            context.params.run,
             context.params.calibration,
             context.params.reporting,
             written_case_directories=written_case_directories,
         )
     except MHConvergenceError as error:
+        details = _manifest_details(context, written_case_directories)
+        failure_state = calibration_failure_state(error)
+        if failure_state.completed.method_results:
+            details["calibrations_completed_before_failure"] = list(
+                failure_state.completed.completed_methods
+            )
+            details["calibrations_attempted"] = [METROPOLIS_HASTINGS_METHOD]
         preserve_failure_result(
             context.result_run,
             workflow="temporal",
             config_path=context.config_path,
             input_paths=scientific_input_paths(context),
-            details=_manifest_details(context, written_case_directories),
+            details=details,
             error=error,
         )
         raise

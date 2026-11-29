@@ -20,17 +20,21 @@ from __future__ import annotations
 from pathlib import Path
 
 from pyages.calibration.methods.mh import MHConvergenceError
+from pyages.calibration.schema import FORWARD_UNCERTAINTY_METHOD
 from pyages.data_io.concentrations import save_concentrations_table
 from pyages.lpm.factory import describe_lpm_provenance
+from pyages.tracer.errors import TracerConfigError, TracerDataError
+from pyages.tracer.factory import describe_tracer_provenance
+from pyages.tracer.registry import TracerRegistryError
 from pyages.workflows.runtime import (
     promote_result_run,
     write_result_manifest,
 )
 from pyages.workflows.runtime._failure_publication import preserve_failure_result
+from pyages.workflows.runtime.calibration import calibration_failure_state
 from pyages.workflows.single_date.calibration import (
     reachable_concentrations,
-    run_calibrations,
-    run_deterministic_inversion,
+    run_all_calibrations,
 )
 from pyages.workflows.single_date.context import prepare_context, scientific_input_paths
 from pyages.workflows.single_date.reporting import (
@@ -64,11 +68,28 @@ def _manifest_details(
             "model_name": model_name,
             "unavailable_reason": str(exc),
         }
+    tracer_provenance: list[object] = []
+    tracer_names = list(dict.fromkeys(context.observations.observation_tracer_names()))
+    for name in tracer_names:
+        try:
+            tracer_item: object = describe_tracer_provenance(
+                name,
+                context.params.tracers.data_directory,
+            ).as_dict()
+        except (
+            OSError,
+            TracerConfigError,
+            TracerDataError,
+            TracerRegistryError,
+        ) as exc:
+            tracer_item = {"tracer_name": name, "unavailable_reason": str(exc)}
+        tracer_provenance.append(tracer_item)
     details: dict[str, object] = {
         "dataset": context.params.data.name,
         "dataset_year": context.params.data.year,
         "lpm": context.params.lpm.models[0],
         "lpm_provenance": provenance,
+        "tracer_provenance": tracer_provenance,
         "calibrations": calibrations,
         "observation_error_policy": {
             "missing_error_rel": context.params.data.missing_error_rel,
@@ -106,8 +127,9 @@ def run_single_date(params_path: str | Path, force_inline: bool = False) -> Path
             context.output_directory / "concentrations.txt",
         )
         reachable = reachable_concentrations(context)
-        deterministic_result = run_deterministic_inversion(context)
-        calibrated = run_calibrations(context)
+        calibration_results = run_all_calibrations(context)
+        deterministic_result = calibration_results.deterministic_inversion
+        calibrated = dict(calibration_results.sample_tables)
         render_summary(context, reachable, calibrated)
         run_objective_analysis(context, calibrated)
         write_concentration_outputs(context)
@@ -137,11 +159,19 @@ def run_single_date(params_path: str | Path, force_inline: bool = False) -> Path
         )
         result_directory = promote_result_run(context.result_run)
     except MHConvergenceError as error:
-        # ``run_calibrations`` executes Simplex first. Reaching its MH-specific
-        # exception therefore proves that an enabled Simplex run completed.
-        completed = ["Simplex"] if context.params.run.simplex else []
-        if deterministic_result is not None:
-            completed.insert(0, "Deterministic_Inversion")
+        completed_results = calibration_failure_state(error).completed.method_results
+        completed = [
+            "Simplex" if result.method == FORWARD_UNCERTAINTY_METHOD else result.method
+            for result in completed_results
+        ]
+        deterministic_result = next(
+            (
+                result.inversion
+                for result in completed_results
+                if result.inversion is not None
+            ),
+            deterministic_result,
+        )
         details = _manifest_details(context, completed, deterministic_result)
         details["calibrations_attempted"] = ["Metropolis_Hastings"]
         # A convergence failure is a terminal scientific result rather than an

@@ -166,6 +166,10 @@ Main commands:
 - `pyages new config <directory>` : create a self-contained synthetic quickstart.
 - `pyages new lpm|tracer ...` : scaffold a new model or tracer template.
 
+External tracer datasets can be installed as Python packages and discovered
+through the same registry pattern as external LPMs. Existing built-in tracers
+remain available unchanged. See `docs/user-guide/external-tracers.md`.
+
 Examples:
 ```
 pyages check
@@ -268,11 +272,13 @@ YAML configuration with `pyages run`. For instance, see:
 - `examples/natural/ploemeur_temporal/ploemeur_temporal.yaml`
 - `examples/natural/holten/run_holten.py`
 
-### Temporal MH launcher (multi-date concentrations)
+### Temporal calibration launcher (multi-date concentrations)
 
-The temporal workflow runs Metropolis-Hastings on a multi-date concentration
-file (``ori_*.txt``) and produces temporal plots plus parameter
-and concentration distributions:
+The temporal workflow runs any selected combination of deterministic inversion,
+Simplex/forward uncertainty quantification, and Metropolis--Hastings on a
+multi-date concentration file (``ori_*.txt``). Optional temporal plots and
+parameter or concentration distributions are produced from completed
+sample-generating methods:
 
 ```
 pyages run examples/natural/ploemeur_temporal/ploemeur_temporal.yaml
@@ -319,7 +325,7 @@ are in [CONTRIBUTING.md](CONTRIBUTING.md).
 The supported workflow entrypoints are:
 
 - `pyages run`: single-date or temporal workflow selected by the YAML.
-- `pyages.workflows.temporal`: canonical multi-date MH workflow.
+- `pyages.workflows.temporal`: canonical multi-date calibration workflow.
 - `pyages check`: quick installation and data sanity check.
 
 Repository-only research and benchmark commands are catalogued in
@@ -332,8 +338,10 @@ Expected outputs (under `<results_root>`):
   `Metropolis_Hastings/` or `forward_uncertainty_quantification/`;
 - temporal workflow:
   `<study_name>/<dataset_stem>/<mode>/<span_full-or-date>/<lpm_type>/`, where
-  `study_name` defaults to `temporal`; Metropolis-Hastings plots and tables are
-  below `Metropolis_Hastings/`.
+  `study_name` defaults to `temporal`; deterministic and Simplex/FUQ results use
+  named method subdirectories, while historical MH calibration tables remain
+  directly in the LPM directory. Optional MH presentation files use the
+  `Metropolis_Hastings/` child directory.
 
 ## Notes
 

@@ -211,8 +211,9 @@ def _apply_overrides(
         _apply_temporal_overrides(data, lpm, mh_nsteps, data_file)
         if deterministic_inversion or objective_loss or objective_scale:
             _warn(
-                "Ignoring deterministic objective options "
-                "(single-date only; temporal inference remains MH)."
+                "Ignoring deterministic objective CLI options for the temporal "
+                "workflow; configure run.deterministic_inversion and "
+                "calibration.deterministic_inversion in its YAML."
             )
         if data_name or data_dir:
             _warn("Ignoring --data-name/--data-dir (single-date only).")

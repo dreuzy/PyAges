@@ -21,7 +21,7 @@ import hashlib
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -33,6 +33,9 @@ import pyages.tracer.errors as _tracer_errors
 from pyages._plotting import create_figure, finalize_figure
 from pyages.config.runtime import DisplayOptions
 from pyages.tracer.config import load_tracer_config
+
+if TYPE_CHECKING:
+    from pyages.tracer.extensions import TracerProvenance
 
 TRACER_SCIENTIFIC_SIGNATURE_VERSION = 1
 
@@ -155,6 +158,8 @@ class Tracer:
         root = Path(dir_tracer)
         config = load_tracer_config(root / name / f"{name}.yaml", name)
 
+        self._data_directory = root
+        self._provenance: TracerProvenance | None = None
         self.__name = name
         self.__unit = config.unit
         self.__recharge_constant = config.recharge_constant or 0.0
@@ -223,6 +228,22 @@ class Tracer:
     def name(self) -> str:
         """Tracer name (e.g., 'cfc11', 'kr85', '3H')."""
         return self.__name
+
+    @property
+    def tracer_data_directory(self) -> Path:
+        """Return the effective root containing this tracer's data folder."""
+        return self._data_directory
+
+    @property
+    def provenance(self) -> TracerProvenance | None:
+        """Return factory-attached construction provenance when available."""
+        return self._provenance
+
+    def _attach_provenance(self, provenance: TracerProvenance) -> None:
+        """Attach factory-resolved provenance exactly once."""
+        if self._provenance is not None and self._provenance != provenance:
+            raise RuntimeError("Tracer provenance is already attached")
+        self._provenance = provenance
 
     def scientific_signature(self) -> TracerScientificSignature:
         """Return immutable provenance for the effective response calculation.

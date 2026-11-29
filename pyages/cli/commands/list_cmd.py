@@ -41,7 +41,7 @@ def list_lpms(verbose: bool):
         pyages list lpms
         pyages list lpms --verbose
     """
-    from pyages.lpm.core.registry import get_lpm_class, list_lpm_catalog
+    from pyages.lpm.core.registry import get_lpm_definition, list_lpm_catalog
     from pyages.lpm.factory import list_available_lpms
 
     catalog = list_lpm_catalog()
@@ -59,7 +59,7 @@ def list_lpms(verbose: bool):
             else:
                 # Built-ins are already imported by discovery. The fallback is
                 # retained for callers that provide a custom in-process registry.
-                cls = get_lpm_class(name)
+                cls = get_lpm_definition(name).definition.model_class
                 doc = cls.__doc__ or "No description"
                 first_line = doc.strip().split("\n")[0]
                 click.echo(f"  {name:24s} {first_line}")
@@ -78,7 +78,7 @@ def list_lpms(verbose: bool):
 @list_group.command(name="tracers")
 @click.option("--verbose", "-v", is_flag=True, help="Show detailed information")
 def list_tracers(verbose: bool):
-    """List all available tracers in the data directory.
+    """List conflict-free built-in and installed external tracer names.
 
     \b
     Example:
@@ -86,28 +86,37 @@ def list_tracers(verbose: bool):
         pyages list tracers --verbose
     """
     from pyages.config.paths import DIRECTORY_TRACER_DATA
-    from pyages.tracer.tracer_root import Tracer
+    from pyages.tracer import tracer_root
+    from pyages.tracer.factory import list_available_tracers
+    from pyages.tracer.registry import list_tracer_catalog
 
-    tracer_dir = DIRECTORY_TRACER_DATA
-    tracer_names = sorted(
-        [
-            d.name
-            for d in tracer_dir.iterdir()
-            if d.is_dir() and not d.name.startswith(".")
-        ]
-    )
-
+    catalog = list_tracer_catalog()
+    by_name = {item.name: item for item in catalog}
+    tracer_names = list_available_tracers()
     click.echo(f"Available tracers ({len(tracer_names)}):")
     if verbose:
-        click.echo(f"Location: {tracer_dir}")
+        click.echo(f"Location: {DIRECTORY_TRACER_DATA}")
     click.echo()
 
     for name in tracer_names:
         if verbose:
-            tracer = Tracer(tracer_dir, name=name)
-            click.echo(
-                f"  {name:12s} unit: {tracer.unit:6s}  "
-                f"range: {tracer.datemin:.0f}-{tracer.datemax:.0f}"
-            )
+            item = by_name[name]
+            if item.built_in:
+                tracer = tracer_root.Tracer(DIRECTORY_TRACER_DATA, name)
+                click.echo(
+                    f"  {name:16s} pyages (built-in), unit: {tracer.unit:6s}  "
+                    f"range: {tracer.datemin:g}-{tracer.datemax:g}"
+                )
+            else:
+                provider = ", ".join(item.providers)
+                click.echo(f"  {name:16s} {provider} ({item.targets[0]})")
         else:
             click.echo(f"  - {name}")
+
+    problems = [item for item in catalog if item.status != "available"]
+    if problems:
+        click.echo()
+        click.echo(click.style("Unavailable tracer advertisements:", fg="yellow"))
+        for item in problems:
+            providers = ", ".join(item.providers)
+            click.echo(f"  - {item.name}: {item.status} ({providers})")

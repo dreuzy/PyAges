@@ -5,6 +5,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TracerLpmRunner", "src\TracerLpmRunner\TracerLpmRunner.csproj", "{5B2C3F31-6135-4AD9-AFA0-70B7FC307A52}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TracerLpmRunner.Tests", "tests\TracerLpmRunner.Tests\TracerLpmRunner.Tests.csproj", "{AD24762A-381A-4DEB-B360-FD1E49F7898C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -15,5 +17,9 @@ Global
 		{5B2C3F31-6135-4AD9-AFA0-70B7FC307A52}.Debug|x64.Build.0 = Debug|x64
 		{5B2C3F31-6135-4AD9-AFA0-70B7FC307A52}.Release|x64.ActiveCfg = Release|x64
 		{5B2C3F31-6135-4AD9-AFA0-70B7FC307A52}.Release|x64.Build.0 = Release|x64
+		{AD24762A-381A-4DEB-B360-FD1E49F7898C}.Debug|x64.ActiveCfg = Debug|x64
+		{AD24762A-381A-4DEB-B360-FD1E49F7898C}.Debug|x64.Build.0 = Debug|x64
+		{AD24762A-381A-4DEB-B360-FD1E49F7898C}.Release|x64.ActiveCfg = Release|x64
+		{AD24762A-381A-4DEB-B360-FD1E49F7898C}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 EndGlobal

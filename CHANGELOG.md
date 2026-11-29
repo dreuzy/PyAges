@@ -7,6 +7,8 @@ Before 1.0, incompatible public changes are identified explicitly below.
 
 ## Unreleased
 
+## 1.0.2 - 2026-11-29
+
 ### Added
 
 - Added the public deterministic `pyages.calibration.invert_lpm()` interface,
@@ -18,6 +20,15 @@ Before 1.0, incompatible public changes are identified explicitly below.
   with explicit objective fields and cross-objective chi-square diagnostics in
   both `inversion_result.json` and the terminal result manifest. Existing
   schema-3 configurations remain behaviorally unchanged.
+- Extended temporal `span` and `successive` workflows with independently
+  selectable deterministic inversion and Simplex/FUQ methods. A shared
+  typed execution function now prepares one target and gives all methods
+  isolated clones of that same fingerprinted target. A workflow-owned
+  `ResultLayout` encapsulates
+  historical paths and provenance sidecars, and temporal reporting consumes
+  completed method results separately from calibration. Legacy MH defaults, seeded
+  execution, manifests, and result paths remain unchanged for temporal YAML
+  files without a `run` section.
 - Added installable external LPM discovery through the `pyages.lpms` entry-point
   group, with lazy loading, strict name-conflict handling, packaged parameter
   data, API-version validation, and provider/YAML provenance.
@@ -30,9 +41,41 @@ Before 1.0, incompatible public changes are identified explicitly below.
   construct, and run the scientific tests of both standalone plugin examples
   in temporary paths. The same boundary test now installs untouched SciPy and
   direct-NumPy projects freshly produced by `pyages new lpm`.
+- Added installable data-only tracer discovery through the `pyages.tracers`
+  entry-point group, with lazy loading, deterministic conflict handling,
+  explicit-directory overrides, packaged-data hashes, and workflow-manifest
+  provenance while preserving all built-in tracers.
+- Added `pyages list tracers`, `pyages check tracer`, and complete
+  `pyages new tracer --layout plugin` projects with numerical provider tests,
+  publication and data-provenance scaffolds, and runnable single-date and
+  temporal examples. Isolated boundary tests install generated and maintained
+  providers and exercise both workflow kinds.
 
 ### Changed
 
+- Removed the internal MH target adapter and class-only LPM registry lookup.
+  The sampler now consumes `PosteriorTarget` directly while preserving the
+  historical numeric transition state, and the CLI reads the model class from
+  the resolved registry definition. This removes two internal compatibility
+  paths without changing calibration results, CLI output, or public imports.
+- Simplified the temporal runtime to consume the validated `run` and `tracers`
+  sections directly, removing defensive fallback objects for incomplete
+  internal contexts. Focused fixtures now use the same typed configuration
+  contract as production.
+- Reduced the single-date calibration adapter to its two current entry points,
+  `reachable_concentrations()` and `run_all_calibrations()`. Removed four
+  internal compatibility relays and the non-canonical `SingleDateSimplexCfg`
+  and `SingleDateTracerCfg` spellings; contributor code uses the neutral
+  `SimplexCfg` and `TracerSourceCfg` names. Contributor documentation now names
+  concrete runner, adapter, execution, result-layout, and reporting roles
+  instead of calling their shared execution function a dispatcher.
+- Migrated the PyAges--TracerLPM deterministic inversion benchmark to the
+  public `CalibrationProblem` / `ObjectiveSpec` / `invert_lpm()` interface.
+  The benchmark-local adapter preserves TracerLPM `tau`, `eta`, and `DP`
+  coordinates for EMM, EPM, and DM; supports controlled relative-L1,
+  relative-L2, and uncertainty-weighted-L2 comparisons; and records common
+  metrics, residuals, attempts, and provenance in the additive benchmark
+  result schema 2.
 - Raised the deterministic relative-residual denominator default from
   `1.0e-300` to `1.0e-12`, reject non-finite residual aggregates, normalize
   objective controls, and make inversion provenance recursively JSON-safe.
@@ -49,8 +92,6 @@ Before 1.0, incompatible public changes are identified explicitly below.
   example, and generated-code docstrings with lifecycle, precedence, return,
   error, side-effect, and scientific-scope explanations; added a dated audit
   report covering the verified extension boundary and remaining limits.
-
-## 1.0.2 - 2026-11-25
 
 ### Changed
 

@@ -12,9 +12,9 @@ import numpy as np
 import pytest
 
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.methods.mh._sampler_target import MHTarget
 from pyages.calibration.methods.mh.trajectory import MHTrajectory
 from pyages.calibration.methods.simplex import SIMPLEX, Simplex
+from pyages.calibration.posterior import PosteriorTarget
 from tests.calibration.test_calibration_mh_initial_params import _FakeLpm
 from tests.calibration.test_calibration_problem import _prepared_problem
 
@@ -84,10 +84,10 @@ def test_explicit_initial_state_takes_precedence_over_prior_initialization(monke
         ),
     )
     monkeypatch.setattr(mh.prior, "log_evaluate", lambda *_args: 0.0)
-    mh._target = MHTarget(  # noqa: SLF001
+    mh._target = PosteriorTarget(  # noqa: SLF001
         problem,
-        mh.prior,
-        likelihood=False,
+        likelihood=None,
+        prior=mh.prior,
     )
 
     state = mh._initialize_state(  # noqa: SLF001

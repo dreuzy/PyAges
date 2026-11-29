@@ -48,10 +48,9 @@ from examples.natural.holten.holten_reproduction import (
 from pyages._scalar_conversion import scalar_float, scalar_int
 from pyages.calibration.methods.mh import diagnostics as mcmc_diagnostics
 from pyages.calibration.methods.mh.proposals import regularize_empirical_covariance
-from scripts.article.run_final_shifted_exponential import (
-    _acf_iact,
-    _markdown,
-    _summary,
+from scripts.common.mcmc_descriptive import (
+    autocorrelation_and_integrated_time,
+    summarize_draws,
 )
 from scripts.common.provenance import repository_provenance
 from scripts.common.provenance import sha256_file as _sha256
@@ -60,6 +59,7 @@ from scripts.common.publication_plotting import (
     mm_to_in,
     save_pdf_png,
 )
+from scripts.common.reporting import markdown_table
 
 OUTPUT = ROOT / "results" / "final_article_simulations" / "holten_h4_final"
 CONVENTION = ForwardConvention("two_year_shift_and_decay", 2.0, True, 310.0)
@@ -72,6 +72,9 @@ DIMENSION = 3
 PROPOSAL_MULTIPLIER = 2.38 / math.sqrt(DIMENSION)
 NCHAINS = 5
 MAX_ACF_LAG = 1_000
+MAX_RHAT = 1.01
+MIN_BULK_ESS = 300.0
+MIN_TAIL_ESS = 300.0
 Z_BOUNDS = (-8.0, 8.0)
 # Numerical rescue for two weakly identified latent directions.  Each value is
 # the probability of proposing an independent Uniform[-8, 8] refresh for z1
@@ -319,7 +322,9 @@ def collect_diagnostics(
             tail_ess = mcmc_diagnostics.tail_ess(chain_matrix)
             iact_values = []
             for chain, values in enumerate(chains):
-                acf, iact = _acf_iact(values)
+                acf, iact = autocorrelation_and_integrated_time(
+                    values, max_lag=MAX_ACF_LAG
+                )
                 iact_values.append(iact)
                 acf_rows.extend(
                     {
@@ -345,7 +350,9 @@ def collect_diagnostics(
                     "mcse_mean": mcmc_diagnostics.mcse_mean(chain_matrix),
                     "iact_max_chain": float(max(iact_values)),
                     "converged": bool(
-                        rhat < 1.01 and bulk_ess >= 300.0 and tail_ess >= 300.0
+                        rhat < MAX_RHAT
+                        and bulk_ess >= MIN_BULK_ESS
+                        and tail_ess >= MIN_TAIL_ESS
                     ),
                 }
             )
@@ -370,7 +377,7 @@ def collect_diagnostics(
                 objective_tail_ess = diagnostic["tail_ess"]
                 mean_mcse = diagnostic["mcse_mean"]
             stats = (
-                _summary(values)
+                summarize_draws(values)
                 if well_converged
                 else {
                     name: np.nan
@@ -638,10 +645,13 @@ def _manifest_sources() -> tuple[Path, ...]:
 
     return (
         Path(__file__).resolve(),
+        ROOT / "scripts" / "common" / "mcmc_descriptive.py",
+        ROOT / "scripts" / "common" / "provenance.py",
+        ROOT / "scripts" / "common" / "publication_plotting.py",
+        ROOT / "scripts" / "common" / "reporting.py",
         ROOT / "examples" / "natural" / "holten" / "holten_reproduction.py",
         ROOT / "examples" / "natural" / "holten" / "holten_prepare.py",
         ROOT / "examples" / "natural" / "holten" / "holten_four_bin.py",
-        ROOT / "scripts" / "article" / "run_final_shifted_exponential.py",
         ROOT / "pyages" / "calibration" / "methods" / "mh" / "diagnostics.py",
         ROOT / "pyages" / "calibration" / "methods" / "mh" / "proposals.py",
     )
@@ -716,6 +726,11 @@ def _manifest(output: Path, lengths: dict[str, int]) -> None:
                 "central rank-normalized folded split-R-hat with bulk/tail ESS "
                 "from pyages.calibration.methods.mh.diagnostics"
             ),
+            "convergence_thresholds": {
+                "split_rhat": {"operator": "<", "value": MAX_RHAT},
+                "bulk_ess": {"operator": ">=", "value": MIN_BULK_ESS},
+                "tail_ess": {"operator": ">=", "value": MIN_TAIL_ESS},
+            },
         },
         "source_sha256": {_path_label(path): _sha256(path) for path in sources},
         "input_sha256": {_path_label(path): _sha256(path) for path in inputs},
@@ -775,8 +790,10 @@ def analyze_and_extend(output: Path) -> dict[str, pd.DataFrame]:
         "un mélange MH symétrique documenté : rafraîchissement uniforme de `z1` ou `z2` avec une "
         "probabilité respective de 20 % et 10 % par coordonnée. Les chaînes initiales restent "
         "conservées sans remplacement.\n\n"
-        "## Convergence\n\n" + _markdown(summary) + "\n\n"
-        "## Comparaison aux fractions de Visser\n\n" + _markdown(metrics) + "\n"
+        "## Convergence\n\n" + markdown_table(summary, numeric_round=5) + "\n\n"
+        "## Comparaison aux fractions de Visser\n\n"
+        + markdown_table(metrics, numeric_round=5)
+        + "\n"
     )
     (output / "holten_h4_final_multichain.md").write_text(
         report, encoding="utf-8", newline="\n"

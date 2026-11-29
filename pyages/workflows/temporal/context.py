@@ -33,13 +33,13 @@ from pyages.config.models import (
     TemporalOutputCfg,
 )
 from pyages.config.paths import (
-    DIRECTORY_TRACER_DATA,
     ROOT_DIRECTORY_RESULTS,
     configuration_directory,
     result_subdirectory,
     validate_path_component,
 )
 from pyages.lpm.factory import resolve_lpm_parameter_directory
+from pyages.tracer.factory import resolve_tracer_data_directory
 from pyages.workflows.runtime import ResultRun, begin_staged_result_run
 
 DEFAULT_LPMS = ["exp_shifted", "ig", "ig_shifted"]
@@ -64,7 +64,10 @@ class TemporalContext:
 def _load_params_validated(path: Path) -> TemporalConfig:
     """Load and validate a temporal workflow configuration."""
     try:
-        return TemporalConfig.model_validate(load_yaml_mapping(path))
+        return TemporalConfig.model_validate(
+            load_yaml_mapping(path),
+            context={"root_dir": path.parent},
+        )
     except ValidationError as exc:
         raise ValueError(f"Invalid temporal workflow configuration:\n{exc}") from exc
 
@@ -107,16 +110,24 @@ def _load_concentrations(
     dataset_path: Path,
     error_rel: float | None,
     missing_error_rel: float = 0.01,
+    tracer_data_directory: Path | None = None,
 ) -> Concentrations:
     """Load observations and fill missing relative errors when requested."""
     concentrations = Concentrations.from_file(dataset_path)
     minimum_error = scalar_float(concentrations.frame[ERROR_COLUMN].min())
     if error_rel is not None and minimum_error == 0:
         concentrations.set_relative_errors(float(error_rel))
-    resolve_observation_errors(
-        concentrations,
-        missing_error_relative_fraction=missing_error_rel,
-    )
+    if tracer_data_directory is None:
+        resolve_observation_errors(
+            concentrations,
+            missing_error_relative_fraction=missing_error_rel,
+        )
+    else:
+        resolve_observation_errors(
+            concentrations,
+            tracer_data_directory=tracer_data_directory,
+            missing_error_relative_fraction=missing_error_rel,
+        )
     return concentrations
 
 
@@ -125,6 +136,11 @@ def prepare_context(params_path: str | Path) -> TemporalContext:
     config_path = Path(params_path).resolve()
     config_directory = configuration_directory(config_path)
     params = _load_params_validated(config_path)
+    tracer_data_directory = params.tracers.data_directory
+    if tracer_data_directory is not None and not tracer_data_directory.is_dir():
+        raise ValueError(
+            f"tracers.data_directory is not a directory: {tracer_data_directory}"
+        )
     dataset_path = resolve_from(config_directory, params.data.file)
     if not dataset_path.is_file():
         raise FileNotFoundError(f"Dataset file not found: {dataset_path}")
@@ -136,6 +152,7 @@ def prepare_context(params_path: str | Path) -> TemporalContext:
         dataset_path,
         params.data.error_rel,
         params.data.missing_error_rel,
+        tracer_data_directory,
     )
     # Allocate the staging tree only after all scientific inputs required to
     # start the workflow have passed validation and loading.
@@ -165,6 +182,7 @@ def prepare_context(params_path: str | Path) -> TemporalContext:
 
 def scientific_input_paths(context: TemporalContext) -> list[Path]:
     """Return every observation, model, and tracer resource used by the run."""
+    tracer_data_directory = context.params.tracers.data_directory
     return [
         context.dataset_path,
         *(
@@ -172,7 +190,11 @@ def scientific_input_paths(context: TemporalContext) -> list[Path]:
             for model in context.models
         ),
         *(
-            DIRECTORY_TRACER_DATA / tracer
+            resolve_tracer_data_directory(
+                tracer,
+                tracer_data_directory,
+            )
+            / tracer
             for tracer in context.observations.observation_tracer_names()
         ),
     ]

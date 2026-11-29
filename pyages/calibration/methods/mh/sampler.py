@@ -33,7 +33,6 @@ import pandas as pd
 
 import pyages.calibration.likelihood as likelihoods
 from pyages.calibration.methods._binding import CalibrationBinding
-from pyages.calibration.methods.mh._sampler_target import MHTarget
 from pyages.calibration.methods.mh.config import MHConfig
 from pyages.calibration.methods.mh.prior import Prior
 from pyages.calibration.methods.mh.proposals import (
@@ -44,6 +43,7 @@ from pyages.calibration.methods.mh.proposals import (
 from pyages.calibration.methods.mh.trajectory import MHTrajectory
 from pyages.calibration.objective import normalized_residual_norm
 from pyages.calibration.outputs import write_key_values
+from pyages.calibration.posterior import PosteriorTarget
 from pyages.calibration.problem import CalibrationProblem
 from pyages.lpm.samples.table import LpmSampleTable
 
@@ -136,7 +136,7 @@ class MetropolisHastings:
         self.trajectory: MHTrajectory | None = None
         self.runtime_seconds = 0.0
         self._proposal: Proposal | None = None
-        self._target: MHTarget | None = None
+        self._target: PosteriorTarget | None = None
         self._resolved_proposal_metadata: dict[str, Any] = {}
         self._resolved_prior_metadata: dict[str, Any] = {}
         self._expected_proposal_metadata: dict[str, Any] | None = None
@@ -292,7 +292,22 @@ class MetropolisHastings:
         """
         if self._target is None:
             raise RuntimeError("MH target must be prepared before evaluation")
-        return self._target.evaluate(params, data_conc, data_error)
+        evaluation = self._target.evaluate(params, data_conc, data_error)
+        if not evaluation.within_calibration_ranges:
+            return evaluation.log_posterior, math.inf, []
+        if evaluation.likelihood is None:
+            chi_square = 0.0
+        else:
+            if evaluation.likelihood.deviance is None:
+                raise RuntimeError(
+                    "MH result storage requires a likelihood deviance diagnostic"
+                )
+            chi_square = evaluation.likelihood.deviance
+        return (
+            evaluation.log_posterior,
+            chi_square,
+            list(evaluation.concentrations),
+        )
 
     def _should_retain(self, iteration: int) -> bool:
         """Return whether one zero-based MCMC iteration must be stored."""
@@ -409,11 +424,10 @@ class MetropolisHastings:
         )
         # Priors depend on the bound model's names and calibration ranges.
         self.prior.load(self.lpm)
-        self._target = MHTarget(
+        self._target = PosteriorTarget(
             self.problem,
-            self.prior,
-            likelihood=self.config.likelihood,
-            likelihood_spec=self.likelihood_spec,
+            likelihood=self.likelihood_spec if self.config.likelihood else None,
+            prior=self.prior,
         )
         self._capture_resolved_metadata()
         array_results, array_col_names = self._prepare_storage()

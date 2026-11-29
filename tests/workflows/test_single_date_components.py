@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -14,8 +13,15 @@ import pandas as pd
 import pytest
 
 import pyages.reporting.plots as workflow_plots
+from pyages.calibration.schema import FORWARD_UNCERTAINTY_METHOD
 from pyages.config.models import MetropolisHastingsCfg
 from pyages.workflows.runtime import begin_staged_result_run
+from pyages.workflows.runtime.calibration import (
+    CalibrationMethodResult,
+    CalibrationRunResults,
+    CalibrationSelection,
+    record_calibration_failure_state,
+)
 from pyages.workflows.single_date import calibration as single_calibration
 from pyages.workflows.single_date import context as single_context
 from pyages.workflows.single_date import reporting as single_reporting
@@ -124,80 +130,78 @@ def _context(tmp_path, *, staged=False, **overrides):
     return context
 
 
+def test_single_date_calibration_exposes_only_current_entry_points() -> None:
+    assert single_calibration.__all__ == [
+        "reachable_concentrations",
+        "run_all_calibrations",
+    ]
+    for removed_name in (
+        "_run_simplex",
+        "run_deterministic_inversion",
+        "_run_metropolis_hastings",
+        "run_calibrations",
+    ):
+        assert not hasattr(single_calibration, removed_name)
+
+
 def test_single_date_mh_delegates_one_chain_to_common_runner(
     tmp_path, monkeypatch
 ) -> None:
-    context = _context(tmp_path)
-    problem = object()
-    template = SimpleNamespace(clone_prepared=Mock(return_value=problem))
+    context = _context(tmp_path, run_metropolis_hastings=True)
     samples = object()
-    problem_builder = Mock(return_value=template)
-    calibration_runner = Mock(return_value=samples)
-    monkeypatch.setattr(single_calibration, "_calibration_problem", problem_builder)
-    monkeypatch.setattr(
-        single_calibration,
-        "run_mh_calibration",
-        calibration_runner,
+    run_methods = Mock(
+        return_value=CalibrationRunResults(
+            (
+                CalibrationMethodResult(
+                    "Metropolis_Hastings",
+                    context.output_directory / "Metropolis_Hastings",
+                    "target",
+                    samples=samples,
+                ),
+            )
+        )
     )
+    monkeypatch.setattr(single_calibration, "run_calibration_methods", run_methods)
 
-    result = single_calibration._run_metropolis_hastings(context)
+    result = single_calibration.run_all_calibrations(context)
 
-    assert result == ("Metropolis_Hastings", samples)
+    assert result.sample_tables == {"Metropolis_Hastings": samples}
     workflow_config = context.params.calibration.metropolis_hastings
     output = context.output_directory / "Metropolis_Hastings"
-    assert calibration_runner.call_args.args[:2] == (workflow_config, output)
-    assert calibration_runner.call_args.args[2](output) is problem
-    problem_builder.assert_called_once_with(context, output)
-    assert (
-        template.clone_prepared.call_args.kwargs["display_options"].directory == output
-    )
+    request = run_methods.call_args.args[0]
+    assert request.target.observations is context.observations
+    assert request.target.lpm_type == "exp"
+    assert request.methods.metropolis_hastings is workflow_config
+    assert request.layout.metropolis_hastings.directory == output
+    assert request.selection.metropolis_hastings is True
 
 
 def test_single_date_multiple_chains_delegate_with_a_fresh_problem_builder(
     tmp_path, monkeypatch
 ) -> None:
-    context = _context(tmp_path, mh_chains=2)
-    created_problems: list[SimpleNamespace] = []
-
-    def clone_prepared(*, display_options):
-        problem = SimpleNamespace(directory=display_options.directory)
-        created_problems.append(problem)
-        return problem
-
-    template = SimpleNamespace(
-        clone_prepared=Mock(side_effect=clone_prepared),
-    )
-    build_problem = Mock(return_value=template)
-
+    context = _context(tmp_path, mh_chains=2, run_metropolis_hastings=True)
     pooled = object()
-
-    def run(_config, output_directory, problem_builder):
-        problem_builder(output_directory / "initialization")
-        problem_builder(output_directory / "chains" / "chain_001")
-        return pooled
-
-    calibration_runner = Mock(side_effect=run)
-    monkeypatch.setattr(single_calibration, "_calibration_problem", build_problem)
-    monkeypatch.setattr(
-        single_calibration,
-        "run_mh_calibration",
-        calibration_runner,
+    run_methods = Mock(
+        return_value=CalibrationRunResults(
+            (
+                CalibrationMethodResult(
+                    "Metropolis_Hastings",
+                    context.output_directory / "Metropolis_Hastings",
+                    "target",
+                    samples=pooled,
+                ),
+            )
+        )
     )
+    monkeypatch.setattr(single_calibration, "run_calibration_methods", run_methods)
 
-    result = single_calibration._run_metropolis_hastings(context)
+    result = single_calibration.run_all_calibrations(context)
 
-    assert result == ("Metropolis_Hastings", pooled)
-    assert len({id(problem) for problem in created_problems}) == 2
+    assert result.sample_tables == {"Metropolis_Hastings": pooled}
     output = context.output_directory / "Metropolis_Hastings"
-    assert [problem.directory for problem in created_problems] == [
-        output / "initialization",
-        output / "chains" / "chain_001",
-    ]
-    build_problem.assert_called_once_with(context, output)
-    assert template.clone_prepared.call_count == 2
-    calibration_runner.assert_called_once()
-    assert calibration_runner.call_args.args[0].chains == 2
-    assert calibration_runner.call_args.args[1] == output
+    request = run_methods.call_args.args[0]
+    assert request.methods.metropolis_hastings.chains == 2
+    assert request.layout.metropolis_hastings.directory == output
 
 
 def test_single_date_propagates_multichain_qualification_failure(
@@ -206,29 +210,21 @@ def test_single_date_propagates_multichain_qualification_failure(
     context = _context(
         tmp_path,
         mh_chains=2,
+        run_metropolis_hastings=True,
     )
     from pyages.calibration.methods.mh import MHConvergenceError
 
     failure = MHConvergenceError("mu did not converge; artifacts preserved")
-    calibration_runner = Mock(side_effect=failure)
-    monkeypatch.setattr(
-        single_calibration,
-        "run_mh_calibration",
-        calibration_runner,
-    )
-    monkeypatch.setattr(
-        single_calibration,
-        "_calibration_problem",
-        Mock(return_value=SimpleNamespace()),
-    )
+    run_methods = Mock(side_effect=failure)
+    monkeypatch.setattr(single_calibration, "run_calibration_methods", run_methods)
 
     with pytest.raises(MHConvergenceError, match=r"mu.*preserved"):
-        single_calibration._run_metropolis_hastings(context)
+        single_calibration.run_all_calibrations(context)
 
-    calibration_runner.assert_called_once()
+    run_methods.assert_called_once()
 
 
-def test_run_calibrations_respects_independent_enable_flags(
+def test_run_all_calibrations_respects_independent_enable_flags(
     tmp_path, monkeypatch
 ) -> None:
     context = _context(
@@ -238,29 +234,42 @@ def test_run_calibrations_respects_independent_enable_flags(
     )
     simplex_result = object()
     mh_result = object()
-    monkeypatch.setattr(
-        single_calibration,
-        "_run_simplex",
-        lambda _context: ("Simplex", simplex_result),
+    expected = CalibrationRunResults(
+        (
+            CalibrationMethodResult(
+                "Simplex",
+                context.output_directory / "Simplex",
+                "target",
+                samples=simplex_result,
+            ),
+            CalibrationMethodResult(
+                "Metropolis_Hastings",
+                context.output_directory / "Metropolis_Hastings",
+                "target",
+                samples=mh_result,
+            ),
+        )
     )
-    monkeypatch.setattr(
-        single_calibration,
-        "_run_metropolis_hastings",
-        lambda _context: ("Metropolis_Hastings", mh_result),
-    )
+    run_methods = Mock(return_value=expected)
+    monkeypatch.setattr(single_calibration, "run_calibration_methods", run_methods)
 
-    assert single_calibration.run_calibrations(context) == {
+    returned = single_calibration.run_all_calibrations(context)
+
+    assert returned is expected
+    assert returned.sample_tables == {
         "Simplex": simplex_result,
         "Metropolis_Hastings": mh_result,
     }
-    assert single_calibration.run_calibrations(_context(tmp_path)) == {}
+    assert run_methods.call_args.args[0].selection == CalibrationSelection(
+        simplex=True,
+        metropolis_hastings=True,
+    )
 
 
 def test_deterministic_workflow_serializes_the_configured_objective(
     tmp_path, monkeypatch
 ) -> None:
     context = _context(tmp_path, run_deterministic_inversion=True)
-    problem = object()
     result = SimpleNamespace(
         to_dict=lambda: {
             "objective_name": "relative_l1",
@@ -279,22 +288,27 @@ def test_deterministic_workflow_serializes_the_configured_objective(
         relative_floor=1.0e-12,
         optimizer="powell",
     )
-    build = Mock(return_value=problem)
-    invert = Mock(return_value=result)
-    monkeypatch.setattr(single_calibration, "_calibration_problem", build)
-    monkeypatch.setattr(single_calibration, "invert_lpm", invert)
-
-    returned = single_calibration.run_deterministic_inversion(context)
-
-    assert returned is result
-    objective = invert.call_args.kwargs["objective"]
-    assert objective.name == "relative_l1"
-    assert objective.relative_floor == pytest.approx(1.0e-12)
-    assert invert.call_args.kwargs["optimizer"] == "powell"
-    artifact = (
-        context.output_directory / "Deterministic_Inversion" / "inversion_result.json"
+    run_methods = Mock(
+        return_value=CalibrationRunResults(
+            (
+                CalibrationMethodResult(
+                    "Deterministic_Inversion",
+                    context.output_directory / "Deterministic_Inversion",
+                    "target",
+                    inversion=result,
+                ),
+            )
+        )
     )
-    assert json.loads(artifact.read_text(encoding="utf-8")) == result.to_dict()
+    monkeypatch.setattr(single_calibration, "run_calibration_methods", run_methods)
+
+    returned = single_calibration.run_all_calibrations(context)
+
+    assert returned.deterministic_inversion is result
+    request = run_methods.call_args.args[0]
+    assert request.methods.deterministic_inversion.loss == "l1"
+    assert request.methods.deterministic_inversion.scale == "relative"
+    assert request.selection.deterministic_inversion is True
 
 
 def test_case_label_prefers_explicit_label_and_normalizes_filename() -> None:
@@ -400,6 +414,17 @@ def test_concentration_output_builds_model_and_exports_result_directory(
 def test_run_single_date_orchestrates_steps_and_manifest(tmp_path, monkeypatch) -> None:
     context = _context(tmp_path, staged=True)
     calibrated = {"Simplex": object(), "Metropolis_Hastings": object()}
+    calibration_results = CalibrationRunResults(
+        tuple(
+            CalibrationMethodResult(
+                method,
+                context.output_directory / method,
+                "target",
+                samples=samples,
+            )
+            for method, samples in calibrated.items()
+        )
+    )
     reachable = pd.DataFrame({"cfc11": [1.0]})
     render = Mock()
     objective = Mock()
@@ -410,8 +435,9 @@ def test_run_single_date_orchestrates_steps_and_manifest(tmp_path, monkeypatch) 
         single_date, "prepare_context", lambda *_args, **_kwargs: context
     )
     monkeypatch.setattr(single_date, "reachable_concentrations", lambda _ctx: reachable)
-    monkeypatch.setattr(single_date, "run_deterministic_inversion", lambda _ctx: None)
-    monkeypatch.setattr(single_date, "run_calibrations", lambda _ctx: calibrated)
+    monkeypatch.setattr(
+        single_date, "run_all_calibrations", lambda _ctx: calibration_results
+    )
     monkeypatch.setattr(single_date, "render_summary", render)
     monkeypatch.setattr(single_date, "run_objective_analysis", objective)
     monkeypatch.setattr(
@@ -497,8 +523,7 @@ def test_run_single_date_manifests_a_multichain_convergence_failure(
         single_date, "prepare_context", lambda *_args, **_kwargs: context
     )
     monkeypatch.setattr(single_date, "reachable_concentrations", lambda _ctx: None)
-    monkeypatch.setattr(single_date, "run_deterministic_inversion", lambda _ctx: None)
-    monkeypatch.setattr(single_date, "run_calibrations", Mock(side_effect=error))
+    monkeypatch.setattr(single_date, "run_all_calibrations", Mock(side_effect=error))
     monkeypatch.setattr(single_date, "write_result_manifest", success_manifest)
     monkeypatch.setattr(single_date, "preserve_failure_result", preserve)
 
@@ -579,13 +604,25 @@ def test_failure_manifest_keeps_a_completed_simplex_before_mh_rejection(
         run_metropolis_hastings=True,
     )
     error = MHConvergenceError("MH convergence gate rejected the chains")
+    record_calibration_failure_state(
+        error,
+        CalibrationRunResults(
+            (
+                CalibrationMethodResult(
+                    FORWARD_UNCERTAINTY_METHOD,
+                    context.output_directory / FORWARD_UNCERTAINTY_METHOD,
+                    "target",
+                    samples=object(),
+                ),
+            )
+        ),
+    )
     preserve = Mock()
     monkeypatch.setattr(
         single_date, "prepare_context", lambda *_args, **_kwargs: context
     )
     monkeypatch.setattr(single_date, "reachable_concentrations", lambda _ctx: None)
-    monkeypatch.setattr(single_date, "run_deterministic_inversion", lambda _ctx: None)
-    monkeypatch.setattr(single_date, "run_calibrations", Mock(side_effect=error))
+    monkeypatch.setattr(single_date, "run_all_calibrations", Mock(side_effect=error))
     monkeypatch.setattr(single_date, "preserve_failure_result", preserve)
 
     with pytest.raises(MHConvergenceError):

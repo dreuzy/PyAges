@@ -15,5 +15,6 @@
   y_axis: SF6
 # Hash of the 61 model 1 pairs, ordered X1,Y1,...,X61,Y61.
   expected_model1_sha256: 2E14DA49ACB873C833A0FDFEBD23C26D6483498A7643C7B3DB3A90AB93946FB8
-# Equivalent hash for model 2; both are required for a conforming result.
+# Equivalent hash for model 2; both enable exact technical regression checks.
+# They do not by themselves establish numerical scientific qualification.
   expected_model2_sha256: 2834E84BFD505DEA2E0CC04EBC7A72FF1C756D50AC5ED14B2D10A7E8E71EECC3

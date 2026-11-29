@@ -230,7 +230,8 @@ def test_cli_warns_and_ignores_deterministic_objective_for_temporal(
     )
 
     assert result.exit_code == 0, result.output
-    assert "Ignoring deterministic objective options" in result.output
+    assert "Ignoring deterministic objective CLI options" in result.output
+    assert "configure run.deterministic_inversion" in result.output
     assert "deterministic_inversion" not in called["payload"].get("run", {})
 
 

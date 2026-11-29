@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner
@@ -44,7 +45,13 @@ def test_cli_lists_lpms_in_compact_and_verbose_modes(monkeypatch) -> None:
 
     models = {"audit": DescribedLpm, "bare": UndocumentedLpm}
     monkeypatch.setattr(lpm_factory, "list_available_lpms", lambda: list(models))
-    monkeypatch.setattr(registry, "get_lpm_class", models.__getitem__)
+    monkeypatch.setattr(
+        registry,
+        "get_lpm_definition",
+        lambda name: SimpleNamespace(
+            definition=SimpleNamespace(model_class=models[name])
+        ),
+    )
     runner = CliRunner()
 
     compact = runner.invoke(list_group, ["lpms"])

@@ -236,6 +236,11 @@ workflow:
   kind: temporal
   mode: span                        # 'span' or 'successive'
 
+run:
+  deterministic_inversion: false   # Point estimate on each case/LPM target
+  simplex: false                   # Simplex + forward uncertainty
+  metropolis_hastings: true        # Historical temporal default
+
 calibration:
   exploration_resolution: 20       # Forward-model preparation sample count
   posterior_draw_count: 0           # Automatic plotted-posterior sample count
@@ -259,8 +264,13 @@ output:
 
 ### Workflow Modes
 
-- **`span`**: Single calibration using all dates simultaneously
-- **`successive`**: Separate calibration for each observation date
+- **`span`**: each enabled method calibrates once using all dates simultaneously
+- **`successive`**: each enabled method calibrates independently for every observation date
+
+Any combination of deterministic inversion, Simplex/FUQ, and MH can be enabled.
+An older temporal YAML without `run` still executes MH only. Deterministic and
+Simplex/FUQ outputs receive explicit method subdirectories; temporal MH files
+remain directly in the LPM directory for backward compatibility.
 
 ### Output Structure
 

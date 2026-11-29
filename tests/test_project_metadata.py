@@ -169,6 +169,8 @@ def test_repository_scripts_are_grouped_by_responsibility():
         "common": {
             "example_case_utils.py",
             "example_single_date_utils.py",
+            "io.py",
+            "mcmc_descriptive.py",
             "provenance.py",
             "publication_plotting.py",
             "reporting.py",
@@ -178,6 +180,8 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "audit_ploemeur_article_nonregression.py",
             "build_article_non_ploemeur_report.py",
             "build_final_scientific_audit.py",
+            "campaign_comparison.py",
+            "non_ploemeur_cases.py",
             "postprocess_existing.py",
             "postprocess_holten_prior_sensitivity.py",
             "postprocess_shifted_exponential_mtt_uncertainty.py",
@@ -240,9 +244,15 @@ def test_repository_scripts_are_grouped_by_responsibility():
 def test_script_tests_mirror_entrypoint_families():
     tests = ROOT / "tests" / "scripts"
     expected_tests = {
-        "common": {"test_structured_data.py"},
+        "common": {
+            "test_io.py",
+            "test_mcmc_descriptive.py",
+            "test_structured_data.py",
+        },
         "article": {
             "test_article_campaign.py",
+            "test_article_campaign_comparison.py",
+            "test_article_helpers.py",
             "test_article_support.py",
             "test_holten_prior_robustness.py",
             "test_ploemeur_shifted_exponential_final.py",

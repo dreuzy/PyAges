@@ -18,14 +18,14 @@ technical gate for the fresh evidence:
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0
-python -m scripts.article.reproduce_article resume --output C:\pyages-runs\article-1.0 --workers 6
-python -m scripts.article.reproduce_article status --output C:\pyages-runs\article-1.0
-python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0
+python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0.2
+python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.0.2 --workers 6
+python -m scripts.article.reproduce_article status --output C:\pyages-runs\article-1.0.2
+python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0.2
 ```
 
 The canonical launch is accepted only from the qualified direct environment,
-a clean worktree, and a commit carrying the exact annotated tag `1.0`. The
+a clean worktree, and a commit carrying the exact annotated tag `1.0.2`. The
 preflight checks the direct versions in `install/environment.yml`, the source
 and installed PyAges versions, the tag at `HEAD`, versioned inputs, and the
 hash-qualified TracerLPM dependencies. It also refuses a Python process whose
@@ -34,7 +34,7 @@ qualified environment. `--allow-dirty` and `--allow-untagged` exist for
 development diagnostics only and invalidate the final-release route.
 
 On Windows, the equivalent wrapper is
-`scripts\windows\reproduce_article.bat C:\pyages-runs\article-1.0`. The wrapper
+`scripts\windows\reproduce_article.bat C:\pyages-runs\article-1.0.2`. The wrapper
 sets `PYTHONNOUSERSITE=1` automatically. The default
 sequence recalculates the independent forward benchmark, the paired
 PyAges/TracerLPM robustness campaign, the stabilized shifted-exponential,

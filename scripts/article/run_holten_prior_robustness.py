@@ -52,9 +52,7 @@ from examples.natural.holten.holten_reproduction import (  # noqa: E402
 )
 from pyages._scalar_conversion import scalar_float  # noqa: E402
 from pyages.calibration.methods.mh import diagnostics as mcmc_diagnostics  # noqa: E402
-from scripts.article.run_final_shifted_exponential import (  # noqa: E402
-    _summary,
-)
+from scripts.common.mcmc_descriptive import summarize_draws  # noqa: E402
 from scripts.common.provenance import (  # noqa: E402
     repository_provenance,
 )
@@ -76,6 +74,9 @@ RIDGE = 1.0e-6
 DIMENSION = 3
 PROPOSAL_MULTIPLIER = 2.38 / math.sqrt(DIMENSION)
 NCHAINS = 5
+MAX_RHAT = 1.01
+MIN_BULK_ESS = 300.0
+MIN_TAIL_ESS = 300.0
 Z_BOUNDS = (-8.0, 8.0)
 REFRESH_PROBABILITY = {"73-29": 0.20, "85-34": 0.10}
 FINAL_STEPS = {
@@ -474,9 +475,9 @@ def collect_diagnostics(
                 "mcse_mean": mcmc_diagnostics.mcse_mean(chain_matrix),
             }
             row["converged"] = bool(
-                row["split_rhat"] < 1.01
-                and row["bulk_ess"] >= 300.0
-                and row["tail_ess"] >= 300.0
+                row["split_rhat"] < MAX_RHAT
+                and row["bulk_ess"] >= MIN_BULK_ESS
+                and row["tail_ess"] >= MIN_TAIL_ESS
             )
             well_diagnostics.append(row)
         convergence_rows.extend(well_diagnostics)
@@ -502,7 +503,7 @@ def collect_diagnostics(
                 bulk_ess = diagnostic["bulk_ess"]
                 tail_ess = diagnostic["tail_ess"]
                 mean_mcse = diagnostic["mcse_mean"]
-            stats = _summary(values)
+            stats = summarize_draws(values)
             summary_rows.append(
                 {
                     "prior": "dirichlet_1",
@@ -1005,10 +1006,12 @@ def _manifest_sources() -> tuple[Path, ...]:
 
     return (
         Path(__file__).resolve(),
+        ROOT / "scripts/common/mcmc_descriptive.py",
+        ROOT / "scripts/common/provenance.py",
+        ROOT / "scripts/common/publication_plotting.py",
         ROOT / "examples/natural/holten/holten_reproduction.py",
         ROOT / "examples/natural/holten/holten_prepare.py",
         ROOT / "examples/natural/holten/holten_four_bin.py",
-        ROOT / "scripts/article/run_final_shifted_exponential.py",
         ROOT / "pyages/calibration/methods/mh/diagnostics.py",
     )
 
@@ -1077,6 +1080,11 @@ def write_manifest(
                 "central rank-normalized folded split-R-hat with bulk/tail ESS "
                 "from pyages.calibration.methods.mh.diagnostics"
             ),
+            "convergence_thresholds": {
+                "split_rhat": {"operator": "<", "value": MAX_RHAT},
+                "bulk_ess": {"operator": ">=", "value": MIN_BULK_ESS},
+                "tail_ess": {"operator": ">=", "value": MIN_TAIL_ESS},
+            },
         },
         "validation": {
             "jacobian_points": len(jacobian),

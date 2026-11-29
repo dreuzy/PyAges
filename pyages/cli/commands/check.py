@@ -151,15 +151,20 @@ def _check_lpm_registry(verbose: bool) -> CheckResult:
 def _check_tracers(verbose: bool) -> CheckResult:
     try:
         from pyages.config.paths import DIRECTORY_TRACER_DATA
+        from pyages.tracer.registry import list_available_tracers, list_tracer_catalog
 
-        names = sorted(
-            path.name
-            for path in DIRECTORY_TRACER_DATA.iterdir()
-            if path.is_dir() and not path.name.startswith(".")
-        )
+        names = list_available_tracers()
+        problems = [
+            item for item in list_tracer_catalog() if item.status != "available"
+        ]
     except Exception as exc:
-        _fail(f"Tracer data: {exc}")
+        _fail(f"Tracer registry: {exc}")
         return CheckResult(failed=1)
+    if problems:
+        for item in problems:
+            providers = ", ".join(item.providers)
+            _fail(f"Tracer registry {item.status}: {item.name} ({providers})")
+        return CheckResult(failed=len(problems))
     _ok(f"Tracers: {len(names)} found")
     if verbose:
         click.echo(f"       Location: {DIRECTORY_TRACER_DATA}")
@@ -287,3 +292,36 @@ def check_lpm_command(name: str, directory: str | None) -> None:
         )
     else:
         _ok("The model satisfies the PyAges integration contract.")
+
+
+@check.command(name="tracer")
+@click.argument("name")
+@click.option(
+    "--directory",
+    type=click.Path(file_okay=False, path_type=str),
+    default=None,
+    help="Use only this tracer root containing NAME/NAME.yaml.",
+)
+def check_tracer_command(name: str, directory: str | None) -> None:
+    """Check one built-in, external, or explicitly sourced tracer."""
+    from pyages.tracer.checks import check_tracer
+
+    click.echo(f"PyAges Tracer Check: {name}")
+    click.echo("=" * 40)
+    report = check_tracer(name, directory=directory)
+    for finding in report.findings:
+        message = f"{finding.check}: {finding.message}"
+        if finding.level == "OK":
+            _ok(message)
+        elif finding.level == "WARNING":
+            _warning(message)
+        else:
+            _fail(message)
+    click.echo()
+    if report.failed:
+        _fail("The tracer does not satisfy the PyAges integration contract.")
+        raise click.exceptions.Exit(1)
+    if report.warnings:
+        _warning(f"The tracer passed with {report.warnings} advisory check(s).")
+    else:
+        _ok("The tracer satisfies the PyAges integration contract.")

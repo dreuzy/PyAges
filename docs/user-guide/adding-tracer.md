@@ -6,21 +6,23 @@ The default paths below are relative to the current working directory. Run the
 commands from the root of a PyAges source checkout when contributing a tracer
 to the packaged catalogue. For a project-specific tracer, use `--output` to
 select a separate tracer root, then set `tracers.data_directory` to that same
-root in the workflow YAML. `pyages list tracers` and `pyages check` inspect the
-packaged tracer root; they do not apply a workflow-specific override.
+root in the workflow YAML. A separately installed data package is described in
+{doc}`external-tracers`.
 
 ## Quick Method: Use the Template Generator
 
 The easiest way to create a new tracer is with the template generator:
 
 ```bash
-pyages new tracer <name> [--with-decay] [--no-chronicle] [-o <output_dir>]
+pyages new tracer <name> [--layout source|plugin] [--with-decay] [--no-chronicle] [-o <output_dir>]
 ```
 
 **Options:**
 - `--with-decay`: Include radioactive decay configuration
 - `--no-chronicle`: Use constant recharge instead of a chronicle template
-- `--output`, `-o`: Select the tracer root under which `<name>/` is generated
+- `--layout plugin`: Create a complete separately installable package
+- `--output`, `-o`: Select the tracer root for `--layout source`, or the complete
+  standalone project destination for `--layout plugin`
 
 **Examples:**
 
@@ -36,6 +38,12 @@ pyages new tracer synthetic --no-chronicle
 
 # Project-specific tracer root
 pyages new tracer krypton85 --output project-data/tracers
+
+# Separately installed data-only plugin
+pyages new tracer krypton85 --layout plugin
+
+# Plugin project at an explicit destination (the name is not appended)
+pyages new tracer krypton85 --layout plugin --output ../krypton85-provider
 ```
 
 With the default output, this creates:
@@ -49,6 +57,10 @@ the workflow:
 tracers:
   data_directory: project-data/tracers
 ```
+
+For plugin layout, `--output` instead names the complete project directory.
+The generated README then covers installation, testing, data provenance, and
+the single-date smoke workflow.
 
 ---
 
@@ -106,15 +118,11 @@ date,concentration
 ### Step 4: Test the Tracer
 
 ```python
-from pathlib import Path
+from pyages.tracer import build_tracer
 
-from pyages.config.paths import DIRECTORY_TRACER_DATA
-from pyages.tracer.tracer_root import Tracer
-
-tracer_root = DIRECTORY_TRACER_DATA
-# For a project-specific tracer, use its root instead:
-# tracer_root = Path("project-data/tracers")
-tracer = Tracer(tracer_root, name="mytracer")
+tracer = build_tracer("mytracer")
+# For a project-specific root:
+# tracer = build_tracer("mytracer", directory="project-data/tracers")
 print(f"Name: {tracer.name}")
 print(f"Unit: {tracer.unit}")
 print(f"Date range: {tracer.datemin} - {tracer.datemax}")
@@ -400,7 +408,8 @@ C_prod = (production_rate / β) × (1 - exp(-βτ))  (with decay)
 
 - Check directory name matches tracer name
 - Verify YAML file is named `<tracer>/<tracer>.yaml`
-- For a packaged tracer, run `pyages check` and `pyages list tracers`.
+- For a packaged tracer, run `pyages check tracer <name>` and
+  `pyages list tracers`.
 - For a project-specific tracer, verify that `tracers.data_directory` points to
   the root containing the tracer directory.
 

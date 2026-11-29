@@ -30,6 +30,7 @@ TRACERLPM_TO_PYAGES = {
     "CFC-113": "cfc113",
     "SF6": "sf6",
 }
+SUMMARY_SCHEMA_VERSION = 2
 
 
 def _statistics(values: list[float], truth: float) -> dict:
@@ -136,11 +137,18 @@ def _case_row(phase: str, case: dict, run_output: Path) -> dict:
     tracer_calculated = _best_calculated_concentrations(fit)
     pyages_l1, pyages_l2 = _relative_objectives(pyages_observed, pyages_calculated)
     tracer_l1, tracer_l2 = _relative_objectives(fit["observations"], tracer_calculated)
+    pyages_metrics = pyages.get("metrics", {})
+    pyages_l1 = float(pyages_metrics.get("relative_l1", pyages_l1))
+    pyages_l2 = float(pyages_metrics.get("relative_l2_squared", pyages_l2))
+    pyages_chi_square = float(
+        pyages_metrics.get("chi_square", pyages["objective_chi_square"])
+    )
     pyages_tau = float(pyages["estimated_parameters"]["tau"])
     pyages_secondary = float(pyages["estimated_parameters"][secondary_key]) - offset
     tracer_tau = float(fit["estimatedAge"])
     tracer_secondary = float(fit["estimatedModelParameter"])
     return {
+        "schema_version": SUMMARY_SCHEMA_VERSION,
         "phase": phase,
         "case_id": case["case_id"],
         "model": case["model"],
@@ -163,7 +171,13 @@ def _case_row(phase: str, case: dict, run_output: Path) -> dict:
         "pyages_maximum_concentration_relative_error": float(
             pyages["maximum_recalculated_relative_error"]
         ),
-        "pyages_native_weighted_l2_objective": float(pyages["objective_chi_square"]),
+        "pyages_selected_objective_name": pyages.get(
+            "objective_name", "uncertainty_l2"
+        ),
+        "pyages_selected_objective_value": float(
+            pyages.get("objective_value", pyages["objective_chi_square"])
+        ),
+        "pyages_native_weighted_l2_objective": pyages_chi_square,
         "pyages_recalculated_relative_l1_objective": pyages_l1,
         "pyages_recalculated_relative_l2_objective": pyages_l2,
         "pyages_calculated_concentrations_json": json.dumps(
@@ -274,6 +288,7 @@ def summarize(run_output: Path = RUN_OUTPUT, output: Path = OUTPUT) -> dict:
     rows, campaign_ids = _collect_rows(run_output)
     groups = _summarize_groups(rows)
     summary = {
+        "schema_version": SUMMARY_SCHEMA_VERSION,
         "campaign_ids": campaign_ids,
         "tracers": ["CFC-11", "CFC-12", "CFC-113", "SF6"],
         "case_count": len(rows),

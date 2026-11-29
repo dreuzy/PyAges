@@ -41,6 +41,9 @@ files on 27 November 2026. The dependency declarations in `pyproject.toml`,
 | `setuptools` | `84.1.0` | MIT |
 | `wheel` | `0.48.0` | MIT |
 | `YamlDotNet` | `16.3.0` | MIT |
+| `Microsoft.NET.Test.Sdk` | `17.11.1` | MIT |
+| `xunit` | `2.9.2` | Apache-2.0 |
+| `xunit.runner.visualstudio` | `2.8.2` | Apache-2.0 |
 
 The direct dependencies use permissive terms and are consumed as external
 modules. No incompatible copied or vendored source was identified in the PyAges

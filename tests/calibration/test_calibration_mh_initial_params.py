@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.methods.mh._sampler_target import MHTarget
+from pyages.calibration.posterior import PosteriorTarget
 
 
 class _FakeLpm:
@@ -51,7 +51,11 @@ def _initialize(initial_params):
     )
     problem = SimpleNamespace(lpm=_FakeLpm(), ensure_prepared=lambda: None)
     mh._binding.bind(problem)  # noqa: SLF001
-    mh._target = MHTarget(problem, mh.prior, likelihood=False)  # noqa: SLF001
+    mh._target = PosteriorTarget(  # noqa: SLF001
+        problem,
+        likelihood=None,
+        prior=mh.prior,
+    )
     state = mh._initialize_state(  # noqa: SLF001
         np.array([]), np.array([])
     )

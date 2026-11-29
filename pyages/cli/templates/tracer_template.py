@@ -16,12 +16,17 @@ tracer is suitable for convolution or calibration.
 
 from __future__ import annotations
 
+import os
+import shutil
+import tempfile
+import textwrap
 from datetime import datetime
 from pathlib import Path
 
 import click
 
 from pyages.cli._atomic import atomic_write_text
+from pyages.tracer.registry import _validate_tracer_name
 
 TRACER_CONFIG_TEMPLATE = """\
 # {name_upper} Tracer Configuration
@@ -106,10 +111,354 @@ date,concentration
 """
 
 
-def generate_tracer_template(
-    name: str, output: str | None, with_chronicle: bool, with_decay: bool
+def _plugin_module_name(name: str) -> str:
+    normalized = "".join(
+        character.lower() if character.isalnum() else "_" for character in name
+    ).strip("_")
+    return f"pyages_tracer_{normalized}"
+
+
+def _plugin_pyproject(name: str, module_name: str) -> str:
+    distribution_name = f"pyages-tracer-{name.lower().replace('_', '-')}"
+    return textwrap.dedent(
+        f'''\
+        [build-system]
+        requires = ["setuptools>=77", "wheel"]
+        build-backend = "setuptools.build_meta"
+
+        [project]
+        name = "{distribution_name}"
+        version = "0.1.0"
+        description = "External {name} tracer data for PyAges"
+        readme = "README.md"
+        license = "CECILL-2.1"
+        authors = [{{name = "Replace with your name"}}]
+        requires-python = ">=3.12,<3.15"
+        dependencies = ["pyages>=1.0.2,<2"]
+
+        [project.optional-dependencies]
+        test = ["pytest>=9,<10"]
+
+        [project.urls]
+        Documentation = "https://pyage-gw.readthedocs.io/en/latest/user-guide/external-tracers.html"
+        Source = "https://example.invalid/replace-me"
+
+        [project.entry-points."pyages.tracers"]
+        "{name}" = "{module_name}.definition:definition"
+
+        [tool.setuptools.packages.find]
+        where = ["src"]
+
+        [tool.setuptools.package-data]
+        {module_name} = ["data_tracer/*/*.yaml", "data_tracer/*/*.csv"]
+
+        [tool.pytest.ini_options]
+        testpaths = ["tests"]
+        '''
+    )
+
+
+def _plugin_definition_source() -> str:
+    return textwrap.dedent(
+        '''\
+        """Data-only PyAges tracer plugin definition."""
+
+        from importlib.resources import files
+        from pathlib import Path
+
+        from pyages.tracer import TracerDefinition
+
+        DATA_DIRECTORY = Path(str(files(__package__) / "data_tracer"))
+        definition = TracerDefinition(data_directory=DATA_DIRECTORY, api_version=1)
+
+        __all__ = ["definition"]
+        '''
+    )
+
+
+def _plugin_readme(name: str) -> str:
+    return textwrap.dedent(
+        f"""\
+        # External `{name}` tracer plugin
+
+        This standalone package supplies data for the `{name}` tracer through
+        the `pyages.tracers` entry-point group. It does not replace or subclass
+        PyAges' scientific `Tracer` implementation.
+
+        ## Start here
+
+        Replace the generated YAML and recharge values with cited scientific
+        data before research use. Then install the test extra and exercise the
+        packaging, numerical-response, workflow, and provenance boundaries:
+
+        ```console
+        python -m pip install -e ".[test]"
+        pyages list tracers
+        pyages check tracer {name}
+        python -m pytest
+        pyages run examples/smoke.yaml
+        ```
+
+        PyAges loads the entry point only when `{name}` is selected or checked.
+        The smoke workflow discovers the installed provider from the tracer name
+        in `examples/observations.tsv`; it must not declare
+        `tracers.data_directory`.
+
+        ## Read the files in this order
+
+        1. `src/{_plugin_module_name(name)}/data_tracer/{name}/{name}.yaml`
+           selects the unit, recharge mode, decay, and optional production.
+        2. `src/{_plugin_module_name(name)}/data_tracer/{name}/recharge.csv`
+           contains the dated recharge history when `recharge: true`.
+        3. `pyproject.toml` advertises `{name}` and includes YAML/CSV resources
+           in built distributions. Replace the author and URL placeholders.
+        4. `DATA_PROVENANCE.md` records the source, transformations, units, and
+           scientific review of the packaged values.
+        5. `tests/test_tracer.py` exercises installed discovery, a numerical
+           response, and provenance; replace its illustrative expectation with
+           cited scientific reference values.
+        6. `examples/` shows the observation-table and workflow boundary. Its
+           smoke enables a small forward calculation but is not a calibration.
+
+        ## Before publishing
+
+        Complete `DATA_PROVENANCE.md`, retain an appropriate license, run
+        `python -m build`, inspect the wheel contents, install that wheel in a
+        clean environment, and repeat the check and tests. Passing
+        `pyages check tracer` establishes technical compatibility, not the
+        scientific validity of the recharge history.
+        """
+    )
+
+
+def _plugin_license_notice() -> str:
+    return textwrap.dedent(
+        """\
+        CeCILL FREE SOFTWARE LICENSE AGREEMENT, version 2.1
+
+        This generated starter is licensed under the CeCILL Free Software
+        License Agreement version 2.1 unless its author replaces this notice.
+        The complete license text is available from https://cecill.info/.
+
+        SPDX-License-Identifier: CECILL-2.1
+        """
+    )
+
+
+def _plugin_data_provenance(name: str) -> str:
+    return textwrap.dedent(
+        f"""\
+        # Data provenance for `{name}`
+
+        Replace every placeholder below before research use or publication.
+
+        - Original data source and persistent citation: TODO
+        - Retrieved or received on: TODO
+        - Spatial and temporal scope: TODO
+        - Original unit and packaged unit: TODO
+        - Transformations, interpolation, and gap handling: TODO
+        - Decay or production assumptions: TODO
+        - Independent numerical reference used by the tests: TODO
+        - Scientific reviewer and review date: TODO
+
+        Generated recharge values are illustrative and are not scientific
+        evidence.
+        """
+    )
+
+
+def _plugin_test_source(name: str, *, with_chronicle: bool) -> str:
+    expected_response = "0.8" if with_chronicle else "1.0"
+    return textwrap.dedent(
+        f'''\
+        """Installed-boundary smoke test for the generated tracer plugin."""
+
+        import numpy as np
+
+        from pyages.tracer import build_tracer
+
+
+        def test_plugin_builds_with_provenance():
+            tracer = build_tracer("{name}")
+            response = tracer.get_concentration(
+                np.asarray([2010.0]),
+                np.asarray([0.0]),
+            )
+
+            assert tracer.name == "{name}"
+            assert tracer.unit == "pptv"
+            np.testing.assert_allclose(response, np.asarray([{expected_response}]))
+            assert tracer.provenance is not None
+            assert tracer.provenance.origin == "plugin"
+            assert len(tracer.provenance.scientific_sha256) == 64
+        '''
+    )
+
+
+def _plugin_observations(name: str) -> str:
+    return textwrap.dedent(
+        f"""\
+        element\tconcentration\terror\tunit\tdate
+        {name}\t0.5\t0.05\tpptv\t2010
+        """
+    )
+
+
+def _plugin_smoke_config(name: str) -> str:
+    return textwrap.dedent(
+        f"""\
+        # Packaging and workflow smoke test; this is not a scientific study.
+        schema_version: 3
+
+        workflow:
+          kind: single_date
+
+        data:
+          name: observations.tsv
+          year: 2010
+          data_dir: .
+          verbose: false
+          missing_error_rel: 0.01
+
+        lpm:
+          models: [exp]
+
+        run:
+          # Exercise one inexpensive forward calculation without calibration.
+          reachable_concentrations: true
+          objective_function: false
+          deterministic_inversion: false
+          metropolis_hastings: false
+          simplex: false
+
+        output:
+          use_default: false
+          directory: results
+          study_name: {name}_smoke
+        """
+    )
+
+
+def _render_data_files(
+    name: str,
+    *,
+    with_chronicle: bool,
+    with_decay: bool,
+) -> dict[Path, str]:
+    today = datetime.now().strftime("%Y-%m-%d")
+    unit = "pptv"
+    config = TRACER_CONFIG_TEMPLATE.format(
+        name=name,
+        name_upper=name.upper(),
+        date=today,
+        unit=unit,
+        has_chronicle="true" if with_chronicle else "false",
+        constant_line=(
+            "# recharge_constant: 1.0" if with_chronicle else "recharge_constant: 1.0"
+        ),
+        decay_line=(
+            "half_life: 12.32  # Replace with a published value"
+            if with_decay
+            else "# half_life: 12.32"
+        ),
+        date_range=(
+            "# datemin: 1940.0\n# datemax: 2025.0"
+            if with_chronicle
+            else "datemin: 1940.0\ndatemax: 2025.0"
+        ),
+    )
+    files = {Path(name) / f"{name}.yaml": config}
+    if with_chronicle:
+        files[Path(name) / "recharge.csv"] = RECHARGE_CSV_TEMPLATE.format(
+            name=name,
+            name_upper=name.upper(),
+            unit=unit,
+            date=today,
+            datemin="1950.0",
+            middate1="1970.0",
+            middate2="1990.0",
+            middate3="2010.0",
+            datemax="2025.0",
+        )
+    return files
+
+
+def _plugin_files(
+    name: str,
+    *,
+    with_chronicle: bool,
+    with_decay: bool,
+) -> dict[Path, str]:
+    module_name = _plugin_module_name(name)
+    files = {
+        Path("pyproject.toml"): _plugin_pyproject(name, module_name),
+        Path("README.md"): _plugin_readme(name),
+        Path("LICENSE"): _plugin_license_notice(),
+        Path("DATA_PROVENANCE.md"): _plugin_data_provenance(name),
+        Path("src") / module_name / "__init__.py": (
+            '"""Public package for the generated PyAges tracer plugin."""\n\n'
+            "from .definition import definition\n\n"
+            '__all__ = ["definition"]\n'
+        ),
+        Path("src") / module_name / "definition.py": _plugin_definition_source(),
+        Path("tests") / "test_tracer.py": _plugin_test_source(
+            name, with_chronicle=with_chronicle
+        ),
+        Path("examples") / "observations.tsv": _plugin_observations(name),
+        Path("examples") / "smoke.yaml": _plugin_smoke_config(name),
+    }
+    for relative_path, content in _render_data_files(
+        name,
+        with_chronicle=with_chronicle,
+        with_decay=with_decay,
+    ).items():
+        files[Path("src") / module_name / "data_tracer" / relative_path] = content
+    return files
+
+
+def _generate_plugin_layout(
+    name: str,
+    output: str | None,
+    *,
+    with_chronicle: bool,
+    with_decay: bool,
 ) -> None:
-    """Generate tracer template files.
+    destination = (
+        Path.cwd() / f"pyages-tracer-{name.lower().replace('_', '-')}"
+        if output is None
+        else Path(output).resolve()
+    )
+    if destination.exists():
+        raise FileExistsError(f"Destination already exists: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staged = Path(
+        tempfile.mkdtemp(prefix=f".{destination.name}.", dir=destination.parent)
+    )
+    try:
+        for relative_path, content in _plugin_files(
+            name,
+            with_chronicle=with_chronicle,
+            with_decay=with_decay,
+        ).items():
+            target = staged / relative_path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_text(target, content)
+        os.rename(staged, destination)
+    except BaseException:
+        shutil.rmtree(staged, ignore_errors=True)
+        raise
+    click.echo(click.style("Created plugin project:", fg="green") + f" {destination}")
+    click.echo(f'Install: python -m pip install -e "{destination}[test]"')
+    click.echo(f"Verify:  pyages check tracer {name}")
+
+
+def _generate_source_layout(
+    name: str,
+    output: str | None,
+    with_chronicle: bool,
+    with_decay: bool,
+) -> None:
+    """Generate tracer data files inside an existing source tree.
 
     Parameters
     ----------
@@ -212,3 +561,26 @@ def generate_tracer_template(
         click.echo("     - Add data source and citation")
     click.echo(f"  3. In workflow YAML, set tracers.data_directory to {tracer_output}")
     click.echo(f"  4. Verify by running a workflow that loads '{name}'")
+
+
+def generate_tracer_template(
+    name: str,
+    output: str | None,
+    with_chronicle: bool,
+    with_decay: bool,
+    layout: str = "source",
+) -> None:
+    """Generate tracer data or a complete installable plugin project."""
+    _validate_tracer_name(name)
+    if layout == "source":
+        _generate_source_layout(name, output, with_chronicle, with_decay)
+        return
+    if layout == "plugin":
+        _generate_plugin_layout(
+            name,
+            output,
+            with_chronicle=with_chronicle,
+            with_decay=with_decay,
+        )
+        return
+    raise ValueError("layout must be 'source' or 'plugin'")

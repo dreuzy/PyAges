@@ -101,7 +101,7 @@ It complements the generated module-by-module {doc}`test-inventory`.
 | Installed interfaces and workflows | Exercise validated configuration, CLI behavior, plotting runtime, installed single-date execution, and wheel use outside the checkout | `tests/config/`, `tests/cli/`, `tests/workflows/`; package smoke test | Standard suite plus Conda and package CI jobs | CLI contract, quickstart configuration, result-manifest schema | The Linux runner does not cover every operating system or interactive backend |
 | Examples and field cases | Detect changes in runnable examples and qualify known-truth recovery or field-data coherence where possible | `tests/examples/`, `tests/ploemeur/` | Standard suite; synthetic recovery and selected single-date, prior-active, and temporal Ploemeur cases require `--run-extensive` | Reviewed golden fixtures, the maintained multi-chain qualifications, published or internally consistent case data, {doc}`../science/case-studies` | Known-truth recovery applies only to the versioned synthetic realization; a converged field posterior is not a ground-truth parameter validation |
 | Reproducibility orchestration | Verify article registries, campaign preparation, qualification helpers, paths, and resumable execution contracts | `tests/scripts/` | Standard suite; complete campaigns run through documented reproduction commands | {doc}`../science/reproducibility`, case manifests, checksums, and expected artifacts | Unit tests cannot replace absent raw chains, external archives, or independent review |
-| TracerLPM cross-software validation | Verify parameter mappings, inputs, observations, reference outputs, pilots, comparisons, and robustness summaries | `validation/tracerlpm/benchmark/tests/` | Dedicated `TracerLPM validation` CI job; .NET build is separate | Benchmark README, reference fixtures, mapped synthetic cases | CI does not run the proprietary Excel/XLL integration or rank optimizer quality |
+| TracerLPM cross-software validation | Verify parameter mappings, inputs, observations, reference outputs, pilots, comparisons, and robustness summaries | `validation/tracerlpm/benchmark/tests/`; `validation/tracerlpm/tests/` | Dedicated `TracerLPM validation` Python job; .NET build and tests run in a separate CI job | Benchmark README, reference fixtures, mapped synthetic cases | CI does not run the proprietary Excel/XLL integration or rank optimizer quality |
 
 ### External LPM extension evidence
 
@@ -120,6 +120,26 @@ changes:
 Passing these tests establishes technical integration. Scientific acceptance
 still requires analytical identities, limiting regimes, and trusted reference
 values owned by each external model package.
+
+### External tracer extension evidence
+
+External tracer packages cross the registry, packaged-data, convolution, and
+workflow boundaries. Review these complementary modules when that public
+contract changes:
+
+| Module | Purpose |
+| --- | --- |
+| `tests/tracer/test_tracer_plugins.py` | Public author API, lazy entry-point loading, successful multi-tracer packages, conflicts, invalid providers, explicit-directory overrides, and portable provenance |
+| `tests/tracer/test_tracer_checks.py` | Canonical data validation and scalar/vector numerical response checks |
+| `tests/tracer/test_tracer_template.py` | Source/plugin CLI semantics, generated variants, publication metadata, test dependencies, provenance scaffold, and numerical starter tests |
+| `tests/tracer/test_external_tracer_plugin.py` | Temporary package installation, CLI discovery/checking, provider tests, and installed single-date plus temporal workflow provenance |
+| `tests/tracer/test_external_tracer_documentation.py` | Guide, maintained example, packaging, and runnable-smoke synchronization |
+| `tests/workflows/test_temporal_tracer_sources.py` | Temporal path resolution and propagation of explicit tracer roots |
+
+Passing these tests establishes technical integration. The provider remains
+responsible for citations, representative recharge histories, units,
+transformations, decay or production assumptions, and independent scientific
+reference values.
 
 See {doc}`../science/validation` for what each scientific qualification layer
 does and does not establish. Repository-only research entry points are listed

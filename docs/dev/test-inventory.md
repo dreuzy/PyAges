@@ -11,30 +11,30 @@ the complete core node-ID list.
 
 | Scope | Collected cases | Modules |
 |---|---|---|
-| Standard selection | 1786 | 137 |
+| Standard selection | 1857 | 149 |
 | Extensive opt-in | 16 | 9 |
-| Core including extensive | 1802 | 137 |
-| TracerLPM validation | 65 | 9 |
-| All documented pytest scopes | 1867 | 146 |
+| Core including extensive | 1873 | 149 |
+| TracerLPM validation | 67 | 9 |
+| All documented pytest scopes | 1940 | 158 |
 
 ## Cases by area
 
 | Area | Location | Primary type | Contract | CI scope | Modules | Cases |
 |---|---|---|---|---|---|---|
-| Repository-wide contracts | `tests/(root)/` | Contract / integration | Public API, metadata, manifests, paths, and repository documentation | Standard CI | 10 | 147 |
+| Repository-wide contracts | `tests/(root)/` | Contract / integration | Public API, metadata, manifests, paths, and repository documentation | Standard CI | 10 | 149 |
 | Calibration and inference | `tests/calibration/` | Unit / scientific | Objectives, priors, proposals, parameter grids, and calibration APIs | Standard CI; selected extensive cases | 28 | 416 |
 | Command-line interface | `tests/cli/` | Contract / integration | Installed command behavior, validation, discovery, and user-facing errors | Standard CI and package smoke test | 6 | 67 |
 | Concentration handling | `tests/concentrations/` | Unit / data contract | Chronicle loading and concentration-series behavior | Standard CI | 3 | 56 |
-| Configuration | `tests/config/` | Unit / contract | Validated models, runtime options, and portable path resolution | Standard CI | 4 | 107 |
+| Configuration | `tests/config/` | Unit / contract | Validated models, runtime options, and portable path resolution | Standard CI | 4 | 118 |
 | Convolution | `tests/convolution/` | Analytical / scientific | Concentration convolution, numerical identities, settings, and tracer coupling | Standard CI | 6 | 268 |
 | Input/output | `tests/data_io/` | Unit / data contract | LPM parameter parsing and serialization | Standard CI | 3 | 67 |
 | Examples and case studies | `tests/examples/` | Integration / golden | Runnable examples, helper contracts, reproduction modes, and accepted outputs | Standard CI | 16 | 55 |
 | Lumped-parameter models | `tests/lpm/` | Analytical / unit / golden | Distributions, moments, mixtures, registries, parameters, and generated values | Standard CI | 18 | 297 |
 | Ploemeur field case | `tests/ploemeur/` | Field integration / golden | Preparation, configuration, reference convolution, paths, and workflow outputs | Standard CI; selected extensive cases | 8 | 61 |
-| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 21 | 146 |
-| Environmental tracers | `tests/tracer/` | Scientific unit / contract | Decay, distributed inputs, tracer configuration, and public tracer behavior | Standard CI | 5 | 54 |
-| Installed workflows | `tests/workflows/` | Integration / contract | Plotting runtime and single-date workflow behavior | Standard CI and package smoke test | 9 | 61 |
-| TracerLPM cross-software validation | `validation/tracerlpm/` | Cross-software validation | Mappings, reference inputs, observations, pilots, comparisons, and summaries | TracerLPM validation job | 9 | 65 |
+| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 25 | 160 |
+| Environmental tracers | `tests/tracer/` | Scientific unit / contract | Decay, distributed inputs, tracer configuration, and public tracer behavior | Standard CI | 10 | 77 |
+| Installed workflows | `tests/workflows/` | Integration / contract | Plotting runtime and single-date workflow behavior | Standard CI and package smoke test | 12 | 82 |
+| TracerLPM cross-software validation | `validation/tracerlpm/` | Cross-software validation | Mappings, reference inputs, observations, pilots, comparisons, and summaries | TracerLPM validation job | 9 | 67 |
 
 ## Modules
 
@@ -77,7 +77,7 @@ the complete core node-ID list.
 | `tests/concentrations/test_concentration_chronicles_smoke.py` | Unit / data contract | Concentration chronicles smoke within concentration handling. | 1 | 0 |
 | `tests/concentrations/test_concentration_contracts.py` | Unit / data contract | Concentration contracts within concentration handling. | 43 | 0 |
 | `tests/concentrations/test_temporal_prediction_validation.py` | Unit / data contract | Temporal prediction validation within concentration handling. | 12 | 0 |
-| `tests/config/test_config_models.py` | Unit / contract | Config models within configuration. | 89 | 0 |
+| `tests/config/test_config_models.py` | Unit / contract | Config models within configuration. | 100 | 0 |
 | `tests/config/test_configuration_schema.py` | Unit / contract | Configuration schema within configuration. | 11 | 0 |
 | `tests/config/test_paths.py` | Unit / contract | Paths within configuration. | 2 | 0 |
 | `tests/config/test_runtime.py` | Unit / contract | Runtime within configuration. | 5 | 0 |
@@ -133,6 +133,8 @@ the complete core node-ID list.
 | `tests/ploemeur/test_ploemeur_workflow_paths.py` | Field integration / golden | Ploemeur workflow paths within ploemeur field case. | 4 | 0 |
 | `tests/ploemeur/test_prepare_observations.py` | Field integration / golden | Prepare observations within ploemeur field case. | 4 | 0 |
 | `tests/scripts/article/test_article_campaign.py` | Integration / reproducibility | Article campaign within scientific orchestration. | 25 | 0 |
+| `tests/scripts/article/test_article_campaign_comparison.py` | Integration / reproducibility | Article campaign comparison within scientific orchestration. | 7 | 0 |
+| `tests/scripts/article/test_article_helpers.py` | Integration / reproducibility | Article helpers within scientific orchestration. | 2 | 0 |
 | `tests/scripts/article/test_article_support.py` | Integration / reproducibility | Article support within scientific orchestration. | 21 | 0 |
 | `tests/scripts/article/test_holten_prior_robustness.py` | Integration / reproducibility | Holten prior robustness within scientific orchestration. | 3 | 0 |
 | `tests/scripts/article/test_ploemeur_shifted_exponential_final.py` | Integration / reproducibility | Ploemeur shifted exponential final within scientific orchestration. | 1 | 0 |
@@ -140,6 +142,8 @@ the complete core node-ID list.
 | `tests/scripts/article/test_publication_figures.py` | Integration / reproducibility | Publication figures within scientific orchestration. | 10 | 0 |
 | `tests/scripts/article/test_remaining_non_ploemeur_simulations.py` | Integration / reproducibility | Remaining non ploemeur simulations within scientific orchestration. | 3 | 0 |
 | `tests/scripts/article/test_reproduce_manuscript_figure2.py` | Integration / reproducibility | Reproduce manuscript figure2 within scientific orchestration. | 2 | 0 |
+| `tests/scripts/common/test_io.py` | Integration / reproducibility | Io within scientific orchestration. | 2 | 0 |
+| `tests/scripts/common/test_mcmc_descriptive.py` | Integration / reproducibility | MCMC descriptive within scientific orchestration. | 3 | 0 |
 | `tests/scripts/common/test_structured_data.py` | Integration / reproducibility | Structured data within scientific orchestration. | 6 | 0 |
 | `tests/scripts/maintenance/test_benchmark_model_space.py` | Integration / reproducibility | Benchmark model space within scientific orchestration. | 6 | 0 |
 | `tests/scripts/maintenance/test_check_architecture.py` | Integration / reproducibility | Check architecture within scientific orchestration. | 4 | 0 |
@@ -155,7 +159,7 @@ the complete core node-ID list.
 | `tests/scripts/release/test_zenodo_bundle.py` | Integration / reproducibility | Zenodo bundle within scientific orchestration. | 4 | 0 |
 | `tests/test_article_reproducibility_layer.py` | Contract / integration | Article reproducibility layer within repository-wide contracts. | 6 | 0 |
 | `tests/test_clean_release_artifacts.py` | Contract / integration | Clean release artifacts within repository-wide contracts. | 3 | 0 |
-| `tests/test_documentation_contracts.py` | Contract / integration | Documentation contracts within repository-wide contracts. | 21 | 0 |
+| `tests/test_documentation_contracts.py` | Contract / integration | Documentation contracts within repository-wide contracts. | 23 | 0 |
 | `tests/test_plotting_helpers.py` | Contract / integration | Plotting helpers within repository-wide contracts. | 12 | 0 |
 | `tests/test_project_metadata.py` | Contract / integration | Project metadata within repository-wide contracts. | 13 | 0 |
 | `tests/test_public_api.py` | Contract / integration | Public API within repository-wide contracts. | 10 | 0 |
@@ -165,29 +169,37 @@ the complete core node-ID list.
 | `tests/test_workflow_paths.py` | Contract / integration | Workflow paths within repository-wide contracts. | 9 | 0 |
 | `tests/tracer/test_decay_contract.py` | Scientific unit / contract | Decay contract within environmental tracers. | 7 | 0 |
 | `tests/tracer/test_distributed_tracer_contracts.py` | Scientific unit / contract | Distributed tracer contracts within environmental tracers. | 9 | 0 |
+| `tests/tracer/test_external_tracer_documentation.py` | Scientific unit / contract | External tracer documentation within environmental tracers. | 2 | 0 |
+| `tests/tracer/test_external_tracer_plugin.py` | Scientific unit / contract | External tracer plugin within environmental tracers. | 2 | 0 |
+| `tests/tracer/test_tracer_checks.py` | Scientific unit / contract | Tracer checks within environmental tracers. | 3 | 0 |
 | `tests/tracer/test_tracer_config.py` | Scientific unit / contract | Tracer config within environmental tracers. | 9 | 0 |
+| `tests/tracer/test_tracer_plugins.py` | Scientific unit / contract | Tracer plugins within environmental tracers. | 12 | 0 |
 | `tests/tracer/test_tracer_protocols.py` | Scientific unit / contract | Tracer protocols within environmental tracers. | 2 | 0 |
 | `tests/tracer/test_tracer_root.py` | Scientific unit / contract | Tracer root within environmental tracers. | 27 | 0 |
+| `tests/tracer/test_tracer_template.py` | Scientific unit / contract | Tracer template within environmental tracers. | 4 | 0 |
 | `tests/workflows/test_reporting_chronicles.py` | Integration / contract | Reporting chronicles within installed workflows. | 1 | 0 |
+| `tests/workflows/test_runtime_calibration.py` | Integration / contract | Runtime calibration within installed workflows. | 8 | 0 |
 | `tests/workflows/test_runtime_mh.py` | Integration / contract | Runtime Metropolis-Hastings within installed workflows. | 13 | 0 |
 | `tests/workflows/test_runtime_plotting.py` | Integration / contract | Runtime plotting within installed workflows. | 1 | 0 |
 | `tests/workflows/test_runtime_plotting_additional.py` | Integration / contract | Runtime plotting additional within installed workflows. | 5 | 0 |
-| `tests/workflows/test_single_date_components.py` | Integration / contract | Single date components within installed workflows. | 16 | 0 |
+| `tests/workflows/test_single_date_components.py` | Integration / contract | Single date components within installed workflows. | 17 | 0 |
 | `tests/workflows/test_single_date_workflow.py` | Integration / contract | Single date workflow within installed workflows. | 5 | 0 |
-| `tests/workflows/test_temporal_components.py` | Integration / contract | Temporal components within installed workflows. | 12 | 0 |
+| `tests/workflows/test_temporal_components.py` | Integration / contract | Temporal components within installed workflows. | 14 | 0 |
+| `tests/workflows/test_temporal_methods_e2e.py` | Integration / contract | Temporal methods e2e within installed workflows. | 7 | 0 |
 | `tests/workflows/test_temporal_multichain_e2e.py` | Integration / contract | Temporal multichain e2e within installed workflows. | 1 | 0 |
 | `tests/workflows/test_temporal_plotting.py` | Integration / contract | Temporal plotting within installed workflows. | 7 | 0 |
+| `tests/workflows/test_temporal_tracer_sources.py` | Integration / contract | Temporal tracer sources within installed workflows. | 3 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_compare_pyages.py` | Cross-software validation | Compare pyages within tracerlpm cross-software validation. | 14 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_generate_inputs.py` | Cross-software validation | Generate inputs within tracerlpm cross-software validation. | 2 | 0 |
-| `validation/tracerlpm/benchmark/tests/test_inversion_pilot.py` | Cross-software validation | Inversion pilot within tracerlpm cross-software validation. | 8 | 0 |
+| `validation/tracerlpm/benchmark/tests/test_inversion_pilot.py` | Cross-software validation | Inversion pilot within tracerlpm cross-software validation. | 9 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_mappings.py` | Cross-software validation | Mappings within tracerlpm cross-software validation. | 24 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_observations.py` | Cross-software validation | Observations within tracerlpm cross-software validation. | 1 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_reference.py` | Cross-software validation | Reference within tracerlpm cross-software validation. | 9 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_remaining_shards.py` | Cross-software validation | Remaining shards within tracerlpm cross-software validation. | 4 | 0 |
-| `validation/tracerlpm/benchmark/tests/test_robustness_summary.py` | Cross-software validation | Robustness summary within tracerlpm cross-software validation. | 2 | 0 |
+| `validation/tracerlpm/benchmark/tests/test_robustness_summary.py` | Cross-software validation | Robustness summary within tracerlpm cross-software validation. | 3 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_tracerlpm_pilot.py` | Cross-software validation | Tracerlpm pilot within tracerlpm cross-software validation. | 1 | 0 |
 
 The standard pytest run skips the extensive cases through the repository
 hook unless `--run-extensive` is supplied. Non-pytest CI checks such as
-Ruff, Sphinx, Conda, package smoke tests, and the .NET build are documented
+Ruff, Sphinx, Conda, package smoke tests, and the .NET build-and-test job are documented
 in {doc}`ci` and intentionally excluded from these counts.

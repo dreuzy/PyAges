@@ -15,7 +15,11 @@ The following interfaces are intended for users:
   packages must import their authoring contracts from this stable facade;
 - `pyages.lpm.checks.check_lpm` for programmatic integration checks;
 - `pyages.lpm.samples.LpmSampleTable`;
-- `pyages.tracer.tracer_root.Tracer`;
+- `Tracer`, `TracerDefinition`, `TracerProvenance`, `build_tracer()`,
+  `list_available_tracers()`, and `describe_tracer_provenance()` exported by
+  `pyages.tracer`; external packages must import their data-only authoring
+  contract from this stable facade;
+- `pyages.tracer.checks.check_tracer` for programmatic integration checks;
 - `pyages.concentrations.Concentrations`, constructed with `from_file()` or
   `from_dataframe()`, and `pyages.concentrations.ConcentrationChronicle`;
 - the validated models exported by `pyages.config`;

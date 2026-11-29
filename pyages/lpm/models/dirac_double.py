@@ -49,8 +49,8 @@ class DiracDoubleLpm(LpmBase):
         """
         parameter_values = {"mu1": mu1, "mu2": mu2, "rate": rate}
         parameter_units = {"mu1": "year", "mu2": "year", "rate": "-"}
-        LpmBase.__init__(
-            self, "dirac_double", parameter_values, parameter_units, directory_lpm
+        super().__init__(
+            "dirac_double", parameter_values, parameter_units, directory_lpm
         )
 
     def get_dirac_double_time(self):

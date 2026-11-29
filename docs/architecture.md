@@ -59,22 +59,26 @@ A single-date or temporal workflow performs the same common sequence:
    models. Older layouts and former names are rejected.
 2. Resolve every relative path from the configuration file's directory.
 3. Load observations with `Concentrations.from_file()`.
-4. Prepare one `CalibrationProblem` containing the LPM, tracer convolutions,
-   immutable tracer grids, and objective function.
-5. For MH, clone that prepared template into one fresh mutable problem per
-   stage and chain. Each clone owns its LPM and diagnostic state, while the
-   expensive immutable grids and loaded tracer histories are reused. Build the
-   versioned `CalibrationTargetSignature` and verify that every clone still
-   represents the same scientific target.
-6. Run Simplex or the common MH orchestrator with one or more chains.
-7. Initialize the requested chains, optionally run pilots, freeze a common
+4. Build one method-neutral calibration request and prepare one
+   `CalibrationProblem` containing the LPM, tracer convolutions, immutable
+   tracer grids, and objective function.
+5. Clone that prepared template into one fresh mutable problem per selected
+   deterministic/Simplex method and per MH stage or chain. Each clone owns its
+   LPM and diagnostic state, while the expensive immutable grids and loaded
+   tracer histories are reused. Build the versioned
+   `CalibrationTargetSignature` and verify that every clone still represents
+   the same scientific target.
+6. Run deterministic inversion, Simplex/FUQ, and/or the common MH runner
+   according to the workflow selection.
+7. For MH, initialize the requested chains, optionally run pilots, freeze a common
    proposal covariance, and run production. With at least two chains, diagnose
    them before pooling; with one chain, record that inter-chain diagnostics are
    not applicable.
 8. Store each chain in its own `LpmSampleTable.frame`; expose the sole chain as
    the posterior, or create a pooled table only when the multi-chain
    qualification policy permits it.
-9. Write standard result tables, audit artifacts, and optional figures.
+9. Write standard result tables and audit artifacts, then render optional
+   workflow reports from the completed typed method results.
 
 The workflow modules own orchestration only. Their immutable context objects
 make resolved paths and runtime options explicit. Cross-domain exports and plot
@@ -259,9 +263,9 @@ growth:
 ```text
 pyages/
   workflows/
-    single_date/   calibration, config, context, paths, reporting glue, runner
-    temporal/      calibration, cases, context, runner
-    runtime/       result manifest, Matplotlib session, and MH workflow adapter
+    single_date/   calibration adapter, config loader, context, paths, reporting, runner
+    temporal/      calibration adapter, cases, context, reporting, runner
+    runtime/       shared calibration execution, result lifecycle, plotting session, MH execution
   reporting/
     chronicles.py
     plots/         figures split by output product
@@ -278,14 +282,30 @@ from `pyages.reporting`, and the synthetic experiment from
 `pyages.workflows.plots` and `pyages.workflows.synthetic_recovery` paths are
 intentionally removed.
 
-Workflow contexts and runners use composition; none inherits from a
-calibration, reporting, or configuration object. The shared Pydantic base
-classes only centralize validation policy. Site schemas, including Holten,
-compose the generic workflow schema instead of subclassing it. The internal
-qualification object is named `SyntheticRecoveryExperiment`; no historical
-`SyntheticRecoveryWorkflow` symbol is retained.
+### Inheritance policy
 
-Ploemeur does not own a second MH orchestrator. Its `single_run.py` builds a
+Workflow contexts, adapters, and runners use composition; none inherits from a
+calibration, reporting, or configuration object. Remaining inheritance has a
+current technical role rather than preserving an old execution path:
+
+| Relation | Current role | Why composition is not clearer here |
+| --- | --- | --- |
+| configuration models → `BaseConfigModel` | applies strict Pydantic validation and rejects unknown fields uniformly | wrapping every model would duplicate validation configuration |
+| LPM implementations → `LpmBase` or `LpmScipy` | provides the substitutable model contract used by the registry and convolution | the registry must treat built-in and external models through one interface; `LpmScipy` also implements shared distribution operations |
+| domain errors → standard exception classes | lets callers catch one precise failure category | error categorization is the purpose of Python exception inheritance |
+| typing interfaces → `Protocol` | checks structural contracts without adding runtime behavior | this is static typing, not inherited implementation |
+| `FrozenMapping` → `Mapping` | supplies a real immutable mapping interface | callers need the standard mapping protocol, not a project-specific wrapper API |
+
+Site schemas, including Holten, compose the generic workflow schema instead of
+subclassing it. The internal qualification object is named
+`SyntheticRecoveryExperiment`; no historical `SyntheticRecoveryWorkflow`
+symbol is retained. Compatibility aliases and single-method relay functions
+are not used inside workflow execution. MH likewise consumes the common
+`PosteriorTarget` directly instead of wrapping it in a method-specific adapter;
+the LPM registry exposes one definition resolver rather than a parallel
+class-only lookup.
+
+Ploemeur does not own a second MH execution path. Its `single_run.py` builds a
 prepared calibration problem and delegates stage paths, managed execution,
 serialization, and convergence failure handling to
 `pyages.workflows.runtime.mh.execute_mh_run`.

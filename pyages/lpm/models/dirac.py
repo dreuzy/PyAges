@@ -46,9 +46,7 @@ class DiracLpm(LpmBase):
         """
         parameter_values = {"mu": mu}
         parameter_units = {"mu": "year"}
-        LpmBase.__init__(
-            self, "dirac", parameter_values, parameter_units, directory_lpm
-        )
+        super().__init__("dirac", parameter_values, parameter_units, directory_lpm)
 
     def get_dirac_time(self):
         """Return the Dirac spike time."""

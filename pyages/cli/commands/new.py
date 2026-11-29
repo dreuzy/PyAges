@@ -129,6 +129,13 @@ def new_lpm(name: str, base: str, layout: str, output: str):
 @new_group.command(name="tracer")
 @click.argument("name")
 @click.option(
+    "--layout",
+    type=click.Choice(["source", "plugin"]),
+    default="source",
+    show_default=True,
+    help="Generate tracer data or a complete installable plugin project.",
+)
+@click.option(
     "--with-decay",
     is_flag=True,
     help="Include radioactive decay configuration.",
@@ -144,26 +151,42 @@ def new_lpm(name: str, base: str, layout: str, output: str):
     type=click.Path(),
     default=None,
     help=(
-        "Tracer root directory; configure tracers.data_directory when custom "
-        "(default: ./data_core/data_tracer/)."
+        "Tracer root for source layout (default: ./data_core/data_tracer/), "
+        "or complete project destination for plugin layout."
     ),
 )
-def new_tracer(name: str, with_decay: bool, no_chronicle: bool, output: str):
-    """Generate a template for a new tracer.
+def new_tracer(
+    name: str,
+    layout: str,
+    with_decay: bool,
+    no_chronicle: bool,
+    output: str,
+):
+    """Generate tracer data or a complete external plugin project.
 
     NAME is the identifier for the new tracer (e.g., 'he4', 'ar39').
 
     \b
     Creates:
-      - data_core/data_tracer/<name>/<name>.yaml
-      - data_core/data_tracer/<name>/recharge.csv (unless --no-chronicle)
+      source: data_core/data_tracer/<name>/<name>.yaml and recharge.csv
+      plugin: pyproject.toml, packaged data, README, tests and examples
 
     \b
     Examples:
         pyages new tracer he4
         pyages new tracer ar39 --with-decay
         pyages new tracer custom --no-chronicle
+        pyages new tracer custom --layout plugin
     """
     from pyages.cli.templates.tracer_template import generate_tracer_template
 
-    generate_tracer_template(name, output, not no_chronicle, with_decay)
+    try:
+        generate_tracer_template(
+            name,
+            output,
+            not no_chronicle,
+            with_decay,
+            layout=layout,
+        )
+    except (FileExistsError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc

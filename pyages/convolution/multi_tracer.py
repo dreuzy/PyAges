@@ -23,11 +23,11 @@ import pandas as pd
 
 from pyages.concentrations import Concentrations
 from pyages.concentrations.schema import tracer_date_key
-from pyages.config.paths import DIRECTORY_TRACER_DATA
 from pyages.config.runtime import DisplayOptions
 from pyages.convolution.convolution import Convolution
 from pyages.convolution.settings import ConvolutionSettings
 from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
+from pyages.tracer.factory import build_tracer
 from pyages.tracer.tracer_root import Tracer
 
 if TYPE_CHECKING:
@@ -57,11 +57,6 @@ class ConvolutionTracers:
         """
         names = list(names) if names is not None else ["cfc11", "kr85"]
         dates = self._normalize_dates(date, len(names))
-        resolved_tracer_dir = (
-            Path(tracer_data_dir)
-            if tracer_data_dir is not None
-            else DIRECTORY_TRACER_DATA
-        )
         # Temporal datasets commonly repeat one tracer at many observation
         # dates. Its recharge history is date-independent, so load each named
         # tracer once and bind that same read-only input to the dated
@@ -71,7 +66,7 @@ class ConvolutionTracers:
         for name in names:
             tracer = tracers_by_name.get(name)
             if tracer is None:
-                tracer = Tracer(resolved_tracer_dir, name)
+                tracer = build_tracer(name, directory=tracer_data_dir)
                 tracers_by_name[name] = tracer
             self._tracers.append(tracer)
         self.convolutions: list[Convolution] = [

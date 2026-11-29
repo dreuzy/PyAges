@@ -418,6 +418,51 @@ def test_calibration_guide_covers_operational_and_scientific_gates() -> None:
     assert "only residual scoring changes" in document
 
 
+def test_temporal_documentation_describes_shared_calibration_execution() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    cli = (ROOT / "docs/user-guide/cli-flags.md").read_text(encoding="utf-8")
+    configuration = (ROOT / "docs/user-guide/configuration.md").read_text(
+        encoding="utf-8"
+    )
+    outputs = (ROOT / "docs/reference/outputs.md").read_text(encoding="utf-8")
+    code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
+    extending = (ROOT / "docs/dev/extending-calibration-workflows.md").read_text(
+        encoding="utf-8"
+    )
+
+    combined = "\n".join((readme, cli, configuration, outputs, code_tour, extending))
+    assert "Temporal calibration launcher" in readme
+    assert "deterministic inversion" in combined
+    assert "Simplex/FUQ" in combined
+    assert "ResultLayout" in combined
+    assert "run_calibration_methods()" in combined
+    assert "Workflow execution vocabulary" in code_tour
+    assert "common method dispatcher" not in combined
+    assert "temporal/reporting.py" in code_tour
+    assert "historical MH calibration tables remain" in readme
+    assert "directly in `<case>/<lpm>/`" in outputs
+    assert "temporal inference remains MH" not in combined
+    assert "canonical multi-date MH workflow" not in combined
+    assert "Temporal MH launcher" not in combined
+
+
+def test_architecture_explains_remaining_inheritance_and_workflow_roles() -> None:
+    architecture = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
+    code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
+
+    assert "### Inheritance policy" in architecture
+    for contract in ("BaseConfigModel", "LpmBase", "Protocol", "FrozenMapping"):
+        assert contract in architecture
+    for role in (
+        "**runner**",
+        "**workflow calibration adapter**",
+        "**`run_calibration_methods()`**",
+        "**`ResultLayout`**",
+        "**reporting**",
+    ):
+        assert role in code_tour
+
+
 def test_deterministic_inversion_is_navigable_for_contributors() -> None:
     code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
     architecture = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")

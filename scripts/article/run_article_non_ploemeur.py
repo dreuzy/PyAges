@@ -38,48 +38,34 @@ from numpy.polynomial.legendre import leggauss
 from scipy import integrate, stats
 
 from pyages._scalar_conversion import scalar_float, scalar_int
-from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.problem import CalibrationProblem
 from pyages.concentrations import Concentrations
-from pyages.config.paths import DIRECTORY_LPM_DATA, DIRECTORY_TRACER_DATA
-from pyages.config.runtime import DisplayOptions
+from pyages.config.paths import DIRECTORY_TRACER_DATA
 from pyages.convolution import (
     DEFAULT_CONVOLUTION_SETTINGS,
     Convolution,
     ConvolutionSettings,
     ConvolutionTracers,
 )
-from pyages.lpm import build_lpm
 from pyages.tracer.simple_tracers import ConstantTracer, SyntheticTracer
 from pyages.tracer.tracer_root import Tracer
+from scripts.article.non_ploemeur_cases import (
+    TABLE3_DATE,
+    TABLE3_TRACERS,
+    build_table3_model,
+    run_table3_chain,
+)
 from scripts.common.provenance import sha256_file as _sha256
+from scripts.common.reporting import markdown_table
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / "results" / "article_non_ploemeur_final"
 TRACERS = ("cfc11", "cfc12", "cfc113", "sf6", "3H", "39Ar", "kr85")
-TABLE3_TRACERS = ("cfc11", "cfc12", "cfc113", "sf6")
-DATE = 2010.0
 TABLE3_PAIRS = tuple(
     (1.0 if mu == 0 else float(mu), 1.0 if shift == 0 else float(shift))
     for mu in range(0, 50, 10)
     for shift in range(0, 50, 10)
     if mu + shift <= 50
 )
-
-
-def _markdown(frame: pd.DataFrame) -> str:
-    """Render a compact GFM table without the optional ``tabulate`` package."""
-    values = frame.copy().replace({np.nan: ""})
-    headers = [str(column).replace("|", "\\|") for column in values.columns]
-    lines = [
-        "| " + " | ".join(headers) + " |",
-        "| " + " | ".join("---" for _ in headers) + " |",
-    ]
-    for row in values.itertuples(index=False, name=None):
-        lines.append(
-            "| " + " | ".join(str(value).replace("|", "\\|") for value in row) + " |"
-        )
-    return "\n".join(lines)
 
 
 def _guard_output(path: Path) -> Path:
@@ -250,12 +236,6 @@ class InvariantValues(TypedDict):
     mean_expected: float
     std_expected: float
     support_consistent: bool
-
-
-def _model(name: str, parameters: dict[str, float]):
-    model = build_lpm(name, directory_lpm=str(DIRECTORY_LPM_DATA))
-    model.p.update(parameters)
-    return model
 
 
 def _independent_distribution(name: str, p: dict[str, float]):
@@ -618,7 +598,7 @@ def _analytical_rows() -> list[dict[str, object]]:
     )
     constant = ConstantTracer(concentration=3.25, datemin=1700.0)
     for name, parameters, regime in MODEL_CASES:
-        model = _model(name, parameters)
+        model = build_table3_model(name, parameters)
         row: dict[str, object] = {
             "LPM": name,
             "regime": regime,
@@ -715,11 +695,11 @@ def _validation_matrix(settings: ConvolutionSettings) -> pd.DataFrame:
     rows: list[dict[str, object]] = []
     for tracer_name in TRACERS:
         tracer = Tracer(DIRECTORY_TRACER_DATA, tracer_name)
-        conv = Convolution(tracer, DATE, grid_settings=settings)
+        conv = Convolution(tracer, TABLE3_DATE, grid_settings=settings)
         for name, parameters, regime in MODEL_CASES:
-            model = _model(name, parameters)
+            model = build_table3_model(name, parameters)
             value = float(conv.convolve(model))
-            reference = independent_reference(tracer, model, DATE)
+            reference = independent_reference(tracer, model, TABLE3_DATE)
             abs_error = abs(value - reference)
             rows.append(
                 {
@@ -760,9 +740,9 @@ def _error_summary(frame: pd.DataFrame, label: str) -> dict[str, object]:
 
 def _tolerance_timing(settings: ConvolutionSettings) -> dict[str, float]:
     """Time one four-tracer preparation and 1,000 cached convolutions."""
-    model = _model("exp_shifted", {"mu": 10.0, "shift": 20.0})
+    model = build_table3_model("exp_shifted", {"mu": 10.0, "shift": 20.0})
     group = ConvolutionTracers(
-        names=list(TABLE3_TRACERS), date=DATE, grid_settings=settings
+        names=list(TABLE3_TRACERS), date=TABLE3_DATE, grid_settings=settings
     )
     start = time.perf_counter()
     group.prepare(model)
@@ -790,8 +770,8 @@ def _performance(output: Path) -> pd.DataFrame:
     rows = []
     for name, parameters in definitions:
         for tracer_names in (("cfc11",), TABLE3_TRACERS):
-            model = _model(name, parameters)
-            group = ConvolutionTracers(names=list(tracer_names), date=DATE)
+            model = build_table3_model(name, parameters)
+            group = ConvolutionTracers(names=list(tracer_names), date=TABLE3_DATE)
             start = time.perf_counter()
             group.prepare(model)
             prepare_seconds = time.perf_counter() - start
@@ -891,7 +871,7 @@ Les moments partiels $M(t)=E[T\\,1(T\\leq t)]$ utilis\u00e9s par le moteur sont 
 | Dirac–exponential | somme du moment de l'atome et du moment exponentiel continu pondérés |
 | Dirac / double Dirac | somme des âges des atomes atteints, pondérés |
 
-{_markdown(analytical)}
+{markdown_table(analytical)}
 
 ## Matrice indépendante
 
@@ -899,11 +879,11 @@ Référence : Gauss–Legendre segmentée d'ordre 48 en espace des quantiles,
 32 segments, avec lois SciPy construites directement à partir des paramètres
 physiques et sans appel au moteur de convolution PyAges.
 
-{_markdown(pd.DataFrame([_error_summary(default_matrix, "1x")]))}
+{markdown_table(pd.DataFrame([_error_summary(default_matrix, "1x")]))}
 
 ## Sensibilité numérique
 
-{_markdown(sensitivity)}
+{markdown_table(sensitivity)}
 
 ## Performance
 
@@ -911,7 +891,7 @@ Les temps muraux ont ete mesures sur un poste partage charge a 100 % par une
 campagne Ploemeur preexistante et independante. Ils documentent ce run mais ne
 doivent pas etre interpretes comme des benchmarks absolus sur machine isolee.
 
-{_markdown(performance)}
+{markdown_table(performance)}
 """
     report = (
         report.replace("\u00c3\u00a9", "\u00e9")
@@ -920,48 +900,6 @@ doivent pas etre interpretes comme des benchmarks absolus sur machine isolee.
     )
     (output / "supplement_s1.md").write_text(report, encoding="utf-8", newline="\n")
     return {"comparisons": len(default_matrix), "output": str(output)}
-
-
-def _display(output: Path) -> DisplayOptions:
-    display = DisplayOptions()
-    display.text = False
-    display.figure = False
-    display.figure_save = False
-    display.figure_close = True
-    display.directory = output
-    return display
-
-
-def _run_table3_chain(
-    observations,
-    output: Path,
-    seed: int,
-    steps: int,
-    skip: int,
-):
-    problem = CalibrationProblem(
-        observations,
-        "exp_shifted",
-        display_options=_display(output),
-        sample_count=10000,
-        explore_objective=False,
-        explore_reachable=False,
-    ).prepare()
-    mh = MetropolisHastings(
-        config=MHConfig(
-            nsteps=steps,
-            thinning=skip,
-            prior_option=False,
-            likelihood=True,
-            record_trajectory=False,
-            display_traj=False,
-            display_text=False,
-            seed=seed,
-            initial_params={"mu": 10.0, "shift": 10.0},
-            componentwise_source="model",
-        )
-    )
-    return mh, mh.run(problem)
 
 
 def _historical_tracers(output: Path) -> list[Tracer]:
@@ -981,10 +919,10 @@ def _historical_tracers(output: Path) -> list[Tracer]:
 
 
 def _old_simpson_kernel(tracer: Tracer, resolution: int = 1000):
-    dates = tracer.datemin + (DATE - tracer.datemin) * np.arange(
+    dates = tracer.datemin + (TABLE3_DATE - tracer.datemin) * np.arange(
         0.0, 1.0, 1.0 / resolution
     )
-    ages = DATE - dates
+    ages = TABLE3_DATE - dates
     response = np.asarray(tracer.get_concentration(dates, ages), dtype=float)
     return ages, response
 
@@ -1041,7 +979,7 @@ def _historical_chain(
             }
             record.update(
                 {
-                    f"{name}_{DATE:g}": value
+                    f"{name}_{TABLE3_DATE:g}": value
                     for name, value in zip(TABLE3_TRACERS, concentrations, strict=False)
                 }
             )
@@ -1098,20 +1036,26 @@ def run_table3(output: Path, steps: int = 10_000, skip: int = 5) -> dict[str, ob
     output = _guard_output(output) / "table3"
     chains = output / "chains"
     chains.mkdir(parents=True, exist_ok=True)
-    tracers = ConvolutionTracers(names=list(TABLE3_TRACERS), date=DATE)
+    tracers = ConvolutionTracers(names=list(TABLE3_TRACERS), date=TABLE3_DATE)
     rows: list[dict[str, object]] = []
     old_rows: list[dict[str, object]] = []
     old_tracers = _historical_tracers(output)
     old_kernels = [_old_simpson_kernel(tracer) for tracer in old_tracers]
     for index, (mu, shift) in enumerate(TABLE3_PAIRS, start=1):
-        target = _model("exp_shifted", {"mu": mu, "shift": shift})
+        target = build_table3_model("exp_shifted", {"mu": mu, "shift": shift})
         observations = tracers.convolve(target, return_type="concentrations")
         observations.set_relative_errors(0.08)
         final_chain_path = chains / f"case_{index:02d}_mu{mu:g}_t0{shift:g}.csv"
         if final_chain_path.exists():
             frame = pd.read_csv(final_chain_path)
         else:
-            _, posterior = _run_table3_chain(observations, output, 12345, steps, skip)
+            _, posterior = run_table3_chain(
+                observations,
+                output,
+                seed=12_345,
+                steps=steps,
+                thinning=skip,
+            )
             frame = posterior.frame.copy()
             frame.to_csv(final_chain_path, index=False)
         rows.append(
@@ -1172,7 +1116,7 @@ def run_table3(output: Path, steps: int = 10_000, skip: int = 5) -> dict[str, ob
     (output / "table3_final.md").write_text(
         "# Table 3 — shifted exponential\n\n"
         "`mu` is the exponential timescale, `t0` is the shift, and mean transit time is `mu+t0`.\n\n"
-        + _markdown(table),
+        + markdown_table(table),
         encoding="utf-8",
         newline="\n",
     )

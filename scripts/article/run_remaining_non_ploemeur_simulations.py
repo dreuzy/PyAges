@@ -42,11 +42,11 @@ from examples.natural.holten.holten_four_bin import (  # noqa: E402
 from examples.natural.holten.holten_prepare import prepare_holten_inputs  # noqa: E402
 from pyages._scalar_conversion import scalar_float  # noqa: E402
 from pyages.convolution import ConvolutionTracers  # noqa: E402
-from scripts.article.run_article_non_ploemeur import (  # noqa: E402
-    DATE,
+from scripts.article.non_ploemeur_cases import (  # noqa: E402
+    TABLE3_DATE,
     TABLE3_TRACERS,
-    _model,
-    _run_table3_chain,
+    build_table3_model,
+    run_table3_chain,
 )
 from scripts.common.provenance import sha256_file as _sha256  # noqa: E402
 
@@ -526,19 +526,23 @@ def _comparison_metrics(summary: pd.DataFrame) -> pd.DataFrame:
 def run_mcmc(output: Path) -> dict[str, Path]:
     target = _guard_output(output / "mcmc")
     chain_dir = _guard_output(target / "chains")
-    tracers = ConvolutionTracers(names=list(TABLE3_TRACERS), date=DATE)
+    tracers = ConvolutionTracers(names=list(TABLE3_TRACERS), date=TABLE3_DATE)
     summary_rows = []
     run_rows = []
     for case_name, mu, t0 in MCMC_CASES:
-        target_model = _model("exp_shifted", {"mu": mu, "shift": t0})
+        target_model = build_table3_model("exp_shifted", {"mu": mu, "shift": t0})
         observations = tracers.convolve(target_model, return_type="concentrations")
         observations.set_relative_errors(0.08)
         for steps in MCMC_LENGTHS:
             seeds = (REFERENCE_SEED,) if steps == 10_000 else SHORT_SEEDS
             for seed in seeds:
                 wall_start = time.perf_counter()
-                mh, posterior = _run_table3_chain(
-                    observations, target, seed, steps, MCMC_SKIP
+                mh, posterior = run_table3_chain(
+                    observations,
+                    target,
+                    seed=seed,
+                    steps=steps,
+                    thinning=MCMC_SKIP,
                 )
                 wall_seconds = time.perf_counter() - wall_start
                 frame = posterior.frame.copy()
@@ -657,20 +661,8 @@ def run_mcmc(output: Path) -> dict[str, Path]:
     return paths
 
 
-def write_reports(output: Path) -> dict[str, Path]:
-    holten_metrics = pd.read_csv(output / "holten" / "holten_h3_h4_metrics.csv")
-    holten_comparison = pd.read_csv(
-        output / "holten" / "holten_h3_h4_fraction_comparison.csv"
-    )
-    audit = pd.read_csv(output / "holten" / "holten_helium_observable_audit.csv")
-    diagnostics = pd.read_csv(
-        output / "holten" / "holten_observable_fit_diagnostics.csv"
-    )
-    summaries = pd.read_csv(output / "mcmc" / "mcmc_posterior_summaries.csv")
-    runs = pd.read_csv(output / "mcmc" / "mcmc_runs.csv")
-    run_pass = pd.read_csv(output / "mcmc" / "mcmc_run_comparability.csv")
-    pass_summary = pd.read_csv(output / "mcmc" / "mcmc_comparability_summary.csv")
-    runtime = pd.read_csv(output / "mcmc" / "mcmc_runtime_summary.csv")
+def _targeted_test_summary(output: Path) -> pd.DataFrame:
+    """Collect targeted JUnit results and write their standalone summary."""
     test_rows = []
     for label, filename in (
         ("Holten targeted", "holten-junit.xml"),
@@ -699,33 +691,38 @@ def write_reports(output: Path) -> dict[str, Path]:
             }
         )
     test_summary = pd.DataFrame(test_rows)
-    if not test_summary.empty:
-        totals = {
-            "suite": "TOTAL",
-            **{
-                column: test_summary[column].sum()
-                for column in (
-                    "passed",
-                    "skipped",
-                    "failed",
-                    "errors",
-                    "total",
-                    "seconds",
-                )
-            },
-        }
-        test_summary = pd.concat(
-            [test_summary, pd.DataFrame([totals])], ignore_index=True
-        )
-        tests_report = (
-            "# Tests finaux ciblés hors Ploemeur\n\n"
-            + _markdown(test_summary)
-            + "\n\nLes quatre skips sont les variantes `--run-extensive` de "
-            "`test_calibration_mh.py`; aucun test Ploemeur et aucun golden Ploemeur n'a été exécuté.\n"
-        )
-        (output / "tests" / "tests_summary.md").write_text(
-            tests_report, encoding="utf-8", newline="\n"
-        )
+    if test_summary.empty:
+        return test_summary
+
+    totals = {
+        "suite": "TOTAL",
+        **{
+            column: test_summary[column].sum()
+            for column in (
+                "passed",
+                "skipped",
+                "failed",
+                "errors",
+                "total",
+                "seconds",
+            )
+        },
+    }
+    test_summary = pd.concat([test_summary, pd.DataFrame([totals])], ignore_index=True)
+    tests_report = (
+        "# Tests finaux ciblés hors Ploemeur\n\n"
+        + _markdown(test_summary)
+        + "\n\nLes quatre skips sont les variantes `--run-extensive` de "
+        "`test_calibration_mh.py`; aucun test Ploemeur et aucun golden Ploemeur n'a été exécuté.\n"
+    )
+    (output / "tests" / "tests_summary.md").write_text(
+        tests_report, encoding="utf-8", newline="\n"
+    )
+    return test_summary
+
+
+def _interseed_variability(summaries: pd.DataFrame) -> pd.DataFrame:
+    """Summarize short-chain variability against the reference chains."""
     reference_summaries = summaries.loc[
         summaries["is_reference"], ["case", "parameter", "median", "sd", "q10", "q90"]
     ].rename(
@@ -765,11 +762,13 @@ def write_reports(output: Path) -> dict[str, Path]:
     interseed["variance_direction"] = np.where(
         interseed["posterior_sd_ratio"] < 1.0, "underestimated", "overestimated"
     )
-    interseed_path = output / "mcmc" / "mcmc_interseed_variability.csv"
-    interseed.to_csv(interseed_path, index=False)
-    h3 = holten_metrics.set_index("configuration").loc["H3"]
-    h4 = holten_metrics.set_index("configuration").loc["H4"]
-    h4_better = bool(h4["mae"] < h3["mae"])
+    return interseed
+
+
+def _mcmc_report_tables(
+    runs: pd.DataFrame, summaries: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Build the compact diagnostics displayed by the MCMC report."""
     run_diagnostics = _require_frame(
         runs.groupby("steps", as_index=False).agg(
             runs=("seed", "size"),
@@ -808,7 +807,22 @@ def write_reports(output: Path) -> dict[str, Path]:
         ],
         "MCMC posterior display selection",
     )
+    return run_diagnostics, posterior_display
 
+
+def _write_holten_report(
+    output: Path,
+    *,
+    holten_metrics: pd.DataFrame,
+    holten_comparison: pd.DataFrame,
+    audit: pd.DataFrame,
+    diagnostics: pd.DataFrame,
+    test_summary: pd.DataFrame,
+) -> tuple[Path, bool]:
+    """Write the Holten helium requalification and return its decision."""
+    h3 = holten_metrics.set_index("configuration").loc["H3"]
+    h4 = holten_metrics.set_index("configuration").loc["H4"]
+    h4_better = bool(h4["mae"] < h3["mae"])
     audit_display = _require_frame(
         audit.loc[
             :,
@@ -832,60 +846,75 @@ def write_reports(output: Path) -> dict[str, Path]:
     )
     holten_report = f"""# Requalification du ³He tritiogénique dans le benchmark Holten
 
-## Décision
+    ## Décision
 
-Visser et al. (2013) et l'ancienne implémentation PyAges utilisent la même observable : la concentration de **³He tritiogénique corrigée**, en TU équivalentes. Ce n'est ni le rapport ³H/³He ni l'âge apparent. H4 est donc scientifiquement recevable. Pour `59-05`, le sigma source est absent; H4 emploie 0,5 TU, médiane préenregistrée des six sigmas publiés, et cette imputation fait partie du modèle d'erreur.
+    Visser et al. (2013) et l'ancienne implémentation PyAges utilisent la même observable : la concentration de **³He tritiogénique corrigée**, en TU équivalentes. Ce n'est ni le rapport ³H/³He ni l'âge apparent. H4 est donc scientifiquement recevable. Pour `59-05`, le sigma source est absent; H4 emploie 0,5 TU, médiane préenregistrée des six sigmas publiés, et cette imputation fait partie du modèle d'erreur.
 
-Dans le PDF Visser, les paragraphes 23–26 décrivent le calcul corrigé du ³He tritiogénique puis son emploi comme traceur transitoire indépendant; les paragraphes 49–54 décrivent les end-members et la minimisation des écarts de concentrations. Dans PyAges historique (commit `235f3a5c`), `holten_prepare.py` lisait `3He_trit_TU`/`3He_err`, `holten_four_bin.py` ajoutait `3He_trit` à l'ordre des observations, puis calculait le même résidu standardisé. L'âge apparent `H3_He_age` restait un diagnostic et n'entrait pas dans l'objectif.
+    Dans le PDF Visser, les paragraphes 23–26 décrivent le calcul corrigé du ³He tritiogénique puis son emploi comme traceur transitoire indépendant; les paragraphes 49–54 décrivent les end-members et la minimisation des écarts de concentrations. Dans PyAges historique (commit `235f3a5c`), `holten_prepare.py` lisait `3He_trit_TU`/`3He_err`, `holten_four_bin.py` ajoutait `3He_trit` à l'ordre des observations, puis calculait le même résidu standardisé. L'âge apparent `H3_He_age` restait un diagnostic et n'entrait pas dans l'objectif.
 
-Le forward local applique `lambda = ln(2) / 12.32 an`, `³H=H0 exp(-lambda tau)` et `³He_trit=H0(1-exp(-lambda tau))`. Les données `3He_trit_TU` ont déjà subi les corrections gaz nobles, dégazage et séparation radiogénique décrites par Visser; aucune correction atmosphérique ou terrigène n'est réappliquée. La chronique locale est utilisée comme entrée effective du benchmark : ajouter une seconde correction de deux ans détériore le χ² total, alors que la convention retenue donne 13,65 à l'optimum contre 14,2 publié.
+    Le forward local applique `lambda = ln(2) / 12.32 an`, `³H=H0 exp(-lambda tau)` et `³He_trit=H0(1-exp(-lambda tau))`. Les données `3He_trit_TU` ont déjà subi les corrections gaz nobles, dégazage et séparation radiogénique décrites par Visser; aucune correction atmosphérique ou terrigène n'est réappliquée. La chronique locale est utilisée comme entrée effective du benchmark : ajouter une seconde correction de deux ans détériore le χ² total, alors que la convention retenue donne 13,65 à l'optimum contre 14,2 publié.
 
-Les tests analytiques vérifient `tau=0`, une demi-vie, la limite vieille (`tau=12 320 ans`), la conservation `³H+³He=H0`, l'emploi de `ln(2)/12.32` plutôt que `1/12.32`, et le rejet des âges/constantes non physiques.
+    Les tests analytiques vérifient `tau=0`, une demi-vie, la limite vieille (`tau=12 320 ans`), la conservation `³H+³He=H0`, l'emploi de `ln(2)/12.32` plutôt que `1/12.32`, et le rejet des âges/constantes non physiques.
 
-## Audit puits par puits
+    ## Audit puits par puits
 
-{_markdown(audit_display)}
+    {_markdown(audit_display)}
 
-Chaîne de traçabilité : `visser_data.xlsx` / feuille `sampling_data` / champ `3He_trit_TU` → `sampling_data.txt` → `build_helium_diagnostics` → `_local_4bin_observations(include_helium=True)` → résidu `(observed-modeled)/uncertainty`.
+    Chaîne de traçabilité : `visser_data.xlsx` / feuille `sampling_data` / champ `3He_trit_TU` → `sampling_data.txt` → `build_helium_diagnostics` → `_local_4bin_observations(include_helium=True)` → résidu `(observed-modeled)/uncertainty`.
 
-## Protocole H3/H4
+    ## Protocole H3/H4
 
-Les deux configurations utilisent les classes 0–20, 20–40, 40–60 et >60 ans, le même paramétrage stick-breaking, les mêmes contraintes, la même mesure implicite dans l'espace `z` sans prior paramétrique additionnel, `nsteps={HOLTEN_STEPS}`, burn-in {HOLTEN_BURN_IN:.0%}, proposal scale {HOLTEN_PROPOSAL_SCALE}, seed de base {HOLTEN_SEED} et décalage de seed +101 par puits. Les erreurs des observables communes sont strictement identiques. H3 ajuste ³H, ⁸⁵Kr, ³⁹Ar; H4 ajuste ³H, ³He tritiogénique, ⁸⁵Kr, ³⁹Ar.
+    Les deux configurations utilisent les classes 0–20, 20–40, 40–60 et >60 ans, le même paramétrage stick-breaking, les mêmes contraintes, la même mesure implicite dans l'espace `z` sans prior paramétrique additionnel, `nsteps={HOLTEN_STEPS}`, burn-in {HOLTEN_BURN_IN:.0%}, proposal scale {HOLTEN_PROPOSAL_SCALE}, seed de base {HOLTEN_SEED} et décalage de seed +101 par puits. Les erreurs des observables communes sont strictement identiques. H3 ajuste ³H, ⁸⁵Kr, ³⁹Ar; H4 ajuste ³H, ³He tritiogénique, ⁸⁵Kr, ³⁹Ar.
 
-## Comparaison aux 28 fractions Visser
+    ## Comparaison aux 28 fractions Visser
 
-{_markdown(holten_metrics)}
+    {_markdown(holten_metrics)}
 
-Table détaillée avec q10–q90 et `delta_error` : `results/remaining_non_ploemeur_simulations/holten/holten_h3_h4_fraction_comparison.csv`.
+    Table détaillée avec q10–q90 et `delta_error` : `results/remaining_non_ploemeur_simulations/holten/holten_h3_h4_fraction_comparison.csv`.
 
-{_markdown(holten_comparison)}
+    {_markdown(holten_comparison)}
 
-## Qualité de fit des observables
+    ## Qualité de fit des observables
 
-La solution représentative est, pour chaque puits, le tirage posterior réellement échantillonné le plus proche des quatre médianes marginales. Le CSV complet contient observation, sigma, valeur modélisée, résidu, résidu standardisé, contribution et objectif total.
+    La solution représentative est, pour chaque puits, le tirage posterior réellement échantillonné le plus proche des quatre médianes marginales. Le CSV complet contient observation, sigma, valeur modélisée, résidu, résidu standardisé, contribution et objectif total.
 
-{_markdown(objective)}
+    {_markdown(objective)}
 
-{_markdown(diagnostics)}
+    {_markdown(diagnostics)}
 
-CSV : `results/remaining_non_ploemeur_simulations/holten/holten_observable_fit_diagnostics.csv`.
+    CSV : `results/remaining_non_ploemeur_simulations/holten/holten_observable_fit_diagnostics.csv`.
 
-## Réponses explicites
+    ## Réponses explicites
 
-1. **Oui**, Visser utilise une concentration de ³He tritiogénique compatible avec `3He_trit_TU`.
-2. **Oui**, l'ancienne implémentation PyAges utilisait la même grandeur; son ancien calcul confondait toutefois demi-vie et durée de vie moyenne.
-3. **Oui**, H4 reproduit mieux le problème inverse de Visser parce qu'il ajuste les quatre concentrations indépendantes publiées.
-4. **{"Oui" if h4_better else "Non"}**, la MAE passe de {h3["mae"]:.5f} à {h4["mae"]:.5f}.
-5. **{"Oui" if h4_better else "Non"}**, H4 doit {"devenir" if h4_better else "ne pas devenir"} le benchmark Holten final, avec l'imputation de `59-05` explicitement déclarée.
-6. Conserver la nouvelle Figure 3 H4 : `results/remaining_non_ploemeur_simulations/holten/figure3_holten_h4.png`.
+    1. **Oui**, Visser utilise une concentration de ³He tritiogénique compatible avec `3He_trit_TU`.
+    2. **Oui**, l'ancienne implémentation PyAges utilisait la même grandeur; son ancien calcul confondait toutefois demi-vie et durée de vie moyenne.
+    3. **Oui**, H4 reproduit mieux le problème inverse de Visser parce qu'il ajuste les quatre concentrations indépendantes publiées.
+    4. **{"Oui" if h4_better else "Non"}**, la MAE passe de {h3["mae"]:.5f} à {h4["mae"]:.5f}.
+    5. **{"Oui" if h4_better else "Non"}**, H4 doit {"devenir" if h4_better else "ne pas devenir"} le benchmark Holten final, avec l'imputation de `59-05` explicitement déclarée.
+    6. Conserver la nouvelle Figure 3 H4 : `results/remaining_non_ploemeur_simulations/holten/figure3_holten_h4.png`.
 
-## Tests Holten ciblés
+    ## Tests Holten ciblés
 
-{_markdown(test_summary.loc[test_summary["suite"].isin(["Holten targeted", "TOTAL"])]) if not test_summary.empty else "_Non encore exécutés._"}
-"""
+    {_markdown(test_summary.loc[test_summary["suite"].isin(["Holten targeted", "TOTAL"])]) if not test_summary.empty else "_Non encore exécutés._"}
+    """
     holten_path = output / "holten_helium_requalification.md"
     holten_path.write_text(holten_report, encoding="utf-8", newline="\n")
+    return holten_path, h4_better
 
+
+def _write_mcmc_report(
+    output: Path,
+    *,
+    summaries: pd.DataFrame,
+    runs: pd.DataFrame,
+    run_pass: pd.DataFrame,
+    pass_summary: pd.DataFrame,
+    runtime: pd.DataFrame,
+    interseed: pd.DataFrame,
+    test_summary: pd.DataFrame,
+) -> tuple[Path, str, str]:
+    """Write the MCMC chain-length sensitivity report and its decision."""
+    run_diagnostics, posterior_display = _mcmc_report_tables(runs, summaries)
     by_length = pass_summary.set_index("steps")
     pass1000 = int(by_length.loc[1000, "passes"])
     runs1000 = int(by_length.loc[1000, "runs"])
@@ -928,107 +957,166 @@ CSV : `results/remaining_non_ploemeur_simulations/holten/holten_observable_fit_d
     )
     mcmc_report = f"""# Sensibilité du benchmark shifted-exponential à la longueur MCMC
 
-## Critères figés avant analyse
+    ## Critères figés avant analyse
 
-Pour `mu` et `t0`, l'écart absolu de médiane doit être strictement inférieur au maximum de 5 % de la vraie valeur et 0,1 SD de référence. Pour `mu`, `t0` et `mu+t0`, la SD et la largeur q10–q90 doivent chacune rester à ±10 % de la référence. La médiane de `mu+t0` doit en plus rester à ±5 %. Une chaîne est comparable seulement si tous ces tests passent; les seuils n'ont pas été modifiés après inspection.
+    Pour `mu` et `t0`, l'écart absolu de médiane doit être strictement inférieur au maximum de 5 % de la vraie valeur et 0,1 SD de référence. Pour `mu`, `t0` et `mu+t0`, la SD et la largeur q10–q90 doivent chacune rester à ±10 % de la référence. La médiane de `mu+t0` doit en plus rester à ±5 %. Une chaîne est comparable seulement si tous ces tests passent; les seuils n'ont pas été modifiés après inspection.
 
-## Protocole
+    ## Protocole
 
-- Cas : `mu,t0` = (1,1), (10,10), (10,30), (30,10), (40,10).
-- Traceurs : CFC-11, CFC-12, CFC-113 et SF₆; concentrations synthétiques non bruitées; erreur relative 8 %.
-- Forward : moteur final CDF–partial-first-moment; mêmes likelihood, bornes [0.1,70] × [0,70], initialisation (10,10), proposal (1.5,1.5), sans prior.
-- Référence : 10 000 pas, seed {REFERENCE_SEED}. Chaînes courtes : seeds {", ".join(map(str, SHORT_SEEDS))}.
-- Burn-in : 20 %; stockage tous les {MCMC_SKIP} pas sans thinning accru.
+    - Cas : `mu,t0` = (1,1), (10,10), (10,30), (30,10), (40,10).
+    - Traceurs : CFC-11, CFC-12, CFC-113 et SF₆; concentrations synthétiques non bruitées; erreur relative 8 %.
+    - Forward : moteur final CDF–partial-first-moment; mêmes likelihood, bornes [0.1,70] × [0,70], initialisation (10,10), proposal (1.5,1.5), sans prior.
+    - Référence : 10 000 pas, seed {REFERENCE_SEED}. Chaînes courtes : seeds {", ".join(map(str, SHORT_SEEDS))}.
+    - Burn-in : 20 %; stockage tous les {MCMC_SKIP} pas sans thinning accru.
 
-## Comparabilité par longueur
+    ## Comparabilité par longueur
 
-{_markdown(pass_summary)}
+    {_markdown(pass_summary)}
 
-{_markdown(pass_by_case)}
+    {_markdown(pass_by_case)}
 
-À 1 000 pas (×10), **{pass1000}/{runs1000}** combinaisons cas/seed passent tous les critères. À 100 pas (×100), **{pass100}/{runs100}** passent.
+    À 1 000 pas (×10), **{pass1000}/{runs1000}** combinaisons cas/seed passent tous les critères. À 100 pas (×100), **{pass100}/{runs100}** passent.
 
-## Temps de calcul
+    ## Temps de calcul
 
-{_markdown(runtime)}
+    {_markdown(runtime)}
 
-Les ratios sont approximativement proportionnels au nombre de pas (0,513 pour 5 000; 0,092 pour 1 000; 0,0496 pour 500). À 100 pas, le ratio 0,0131 est légèrement supérieur à 0,01 à cause du coût fixe de préparation.
+    Les ratios sont approximativement proportionnels au nombre de pas (0,513 pour 5 000; 0,092 pour 1 000; 0,0496 pour 500). À 100 pas, le ratio 0,0131 est légèrement supérieur à 0,01 à cause du coût fixe de préparation.
 
-## Acceptation et meilleur objectif
+    ## Acceptation et meilleur objectif
 
-{_markdown(run_diagnostics)}
+    {_markdown(run_diagnostics)}
 
-## Cas 100 pas
+    ## Cas 100 pas
 
-Une chaîne de 100 pas ne fournit que {int(hundred_runs["stored_samples"].min())} échantillons post-burn-in stockés. Les biais de médiane et distorsions de variance par seed sont fournis sans agrégation masquante dans `mcmc_reference_differences.csv`.
+    Une chaîne de 100 pas ne fournit que {int(hundred_runs["stored_samples"].min())} échantillons post-burn-in stockés. Les biais de médiane et distorsions de variance par seed sont fournis sans agrégation masquante dans `mcmc_reference_differences.csv`.
 
-{_markdown(hundred_variability)}
+    {_markdown(hundred_variability)}
 
-Les 75 résumés bruts (5 cas × 5 seeds × 3 paramètres) à 100 pas restent reproduits ci-dessous.
+    Les 75 résumés bruts (5 cas × 5 seeds × 3 paramètres) à 100 pas restent reproduits ci-dessous.
 
-{_markdown(hundred_summaries)}
+    {_markdown(hundred_summaries)}
 
-## Résultats bruts
+    ## Résultats bruts
 
-- `mcmc_posterior_summaries.csv` : mean, median, SD, q10, q25, q75, q90, q025, q975, ACF(1) et ESS approximatif pour chaque paramètre.
-- `mcmc_runs.csv` : meilleur `sqrt(J_data/m)`, taux d'acceptation, temps et nombre stocké.
-- `mcmc_reference_differences.csv` : écarts et tests élémentaires.
-- `mcmc_run_comparability.csv` : verdict par cas/seed.
-- `mcmc_interseed_variability.csv` : étendue et SD inter-seed des médianes, biais et ratio de SD posterior.
+    - `mcmc_posterior_summaries.csv` : mean, median, SD, q10, q25, q75, q90, q025, q975, ACF(1) et ESS approximatif pour chaque paramètre.
+    - `mcmc_runs.csv` : meilleur `sqrt(J_data/m)`, taux d'acceptation, temps et nombre stocké.
+    - `mcmc_reference_differences.csv` : écarts et tests élémentaires.
+    - `mcmc_run_comparability.csv` : verdict par cas/seed.
+    - `mcmc_interseed_variability.csv` : étendue et SD inter-seed des médianes, biais et ratio de SD posterior.
 
-## Posterior summaries complets
+    ## Posterior summaries complets
 
-{_markdown(posterior_display)}
+    {_markdown(posterior_display)}
 
-## Décision manuscrit
+    ## Décision manuscrit
 
-1. « one to two orders of magnitude » : **{"oui" if decision == "one_to_two" else "non"}**.
-2. « approximately one order of magnitude » : **{"oui" if decision in {"one_to_two", "one_order"} else "non"}**.
-3. Suppression entière de l'affirmation générale : **{"oui" if decision == "remove" else "non"}**.
-4. Formulation recommandée : “{sentence}”
+    1. « one to two orders of magnitude » : **{"oui" if decision == "one_to_two" else "non"}**.
+    2. « approximately one order of magnitude » : **{"oui" if decision in {"one_to_two", "one_order"} else "non"}**.
+    3. Suppression entière de l'affirmation générale : **{"oui" if decision == "remove" else "non"}**.
+    4. Formulation recommandée : “{sentence}”
 
-## Tests shifted-exponential/MCMC ciblés
+    ## Tests shifted-exponential/MCMC ciblés
 
-{_markdown(test_summary.loc[test_summary["suite"] != "Holten targeted"]) if not test_summary.empty else "_Non encore exécutés._"}
-"""
+    {_markdown(test_summary.loc[test_summary["suite"] != "Holten targeted"]) if not test_summary.empty else "_Non encore exécutés._"}
+    """
     mcmc_path = output / "mcmc_chain_length_sensitivity.md"
     mcmc_path.write_text(mcmc_report, encoding="utf-8", newline="\n")
+    return mcmc_path, decision, sentence
 
+
+def _write_global_report(
+    output: Path,
+    *,
+    h4_better: bool,
+    decision: str,
+    sentence: str,
+    test_summary: pd.DataFrame,
+) -> Path:
+    """Write the campaign-level summary from both scientific decisions."""
     global_report = f"""# Simulations complémentaires restantes hors Ploemeur
 
-## Décisions
+    ## Décisions
 
-- Holten : **{"H4 (quatre observables)" if h4_better else "H3 (trois observables)"}**; observable ajoutée = ³He tritiogénique corrigé en TU équivalentes.
-- Figure 3 : **{"nouvelle figure H4" if h4_better else "figure H3 existante"}**.
-- Sensibilité MCMC : décision **{decision}**; formulation anglaise recommandée : “{sentence}”
-- Ploemeur : aucun workflow, test ou golden Ploemeur n'a été lancé par cette campagne. **Exception de workspace concurrente** : vers 23:31, une autre activité dans le dépôt a modifié des sources Ploemeur après le snapshot propre initial; le contrôle SHA-256 l'a détecté et échoue donc au niveau du workspace partagé. Ces changements externes ont été préservés et ne sont pas attribués à la présente campagne.
+    - Holten : **{"H4 (quatre observables)" if h4_better else "H3 (trois observables)"}**; observable ajoutée = ³He tritiogénique corrigé en TU équivalentes.
+    - Figure 3 : **{"nouvelle figure H4" if h4_better else "figure H3 existante"}**.
+    - Sensibilité MCMC : décision **{decision}**; formulation anglaise recommandée : “{sentence}”
+    - Ploemeur : aucun workflow, test ou golden Ploemeur n'a été lancé par cette campagne. **Exception de workspace concurrente** : vers 23:31, une autre activité dans le dépôt a modifié des sources Ploemeur après le snapshot propre initial; le contrôle SHA-256 l'a détecté et échoue donc au niveau du workspace partagé. Ces changements externes ont été préservés et ne sont pas attribués à la présente campagne.
 
-## État du workspace
+    ## État du workspace
 
-Au début de cette tâche : branche `refactor/release-0.1`, `git status --porcelain=v2` vide, `git diff --check` et `git diff --cached --check` à zéro. L'état final contient les fichiers de cette campagne et de nombreuses modifications concurrentes apparues après 23:31; aucune n'a été réinitialisée. Le détail d'intégrité Ploemeur est dans `results/remaining_non_ploemeur_simulations/ploemeur_integrity.csv`.
+    Au début de cette tâche : branche `refactor/release-0.1`, `git status --porcelain=v2` vide, `git diff --check` et `git diff --cached --check` à zéro. L'état final contient les fichiers de cette campagne et de nombreuses modifications concurrentes apparues après 23:31; aucune n'a été réinitialisée. Le détail d'intégrité Ploemeur est dans `results/remaining_non_ploemeur_simulations/ploemeur_integrity.csv`.
 
-## Modifications exactes à imposer au manuscrit
+    ## Modifications exactes à imposer au manuscrit
 
-1. Décrire Holten avec les quatre observables exactes : ³H, tritiogenic ³He, ⁸⁵Kr, and ³⁹Ar.
-2. Déclarer l'erreur ³He : sigma analytique publié de 0,5 TU pour six puits; 0,5 TU imputé pour `59-05` car le sigma source manque.
-3. Remplacer les valeurs de comparaison Holten par les médianes et q10–q90 H4 du CSV détaillé.
-4. Remplacer la Figure 3 par `figure3_holten_h4.png` si H4 est retenu.
-5. Remplacer l'affirmation actuelle sur les longueurs MCMC par la phrase anglaise ci-dessus.
-6. Ajouter au supplément les cinq cas, les six longueurs, les cinq seeds courts, le critère préenregistré, les taux d'acceptation, ESS et ratios de temps.
+    1. Décrire Holten avec les quatre observables exactes : ³H, tritiogenic ³He, ⁸⁵Kr, and ³⁹Ar.
+    2. Déclarer l'erreur ³He : sigma analytique publié de 0,5 TU pour six puits; 0,5 TU imputé pour `59-05` car le sigma source manque.
+    3. Remplacer les valeurs de comparaison Holten par les médianes et q10–q90 H4 du CSV détaillé.
+    4. Remplacer la Figure 3 par `figure3_holten_h4.png` si H4 est retenu.
+    5. Remplacer l'affirmation actuelle sur les longueurs MCMC par la phrase anglaise ci-dessus.
+    6. Ajouter au supplément les cinq cas, les six longueurs, les cinq seeds courts, le critère préenregistré, les taux d'acceptation, ESS et ratios de temps.
 
-## Rapports détaillés
+    ## Rapports détaillés
 
-- `holten_helium_requalification.md`
-- `mcmc_chain_length_sensitivity.md`
+    - `holten_helium_requalification.md`
+    - `mcmc_chain_length_sensitivity.md`
 
-## Tests finaux ciblés
+    ## Tests finaux ciblés
 
-{_markdown(test_summary) if not test_summary.empty else "_Non encore exécutés._"}
+    {_markdown(test_summary) if not test_summary.empty else "_Non encore exécutés._"}
 
-Les quatre skips sont les variantes extensives explicitement désactivées; échecs et erreurs : zéro. Aucun test Ploemeur ni golden Ploemeur n'a été lancé ou mis à jour.
-"""
+    Les quatre skips sont les variantes extensives explicitement désactivées; échecs et erreurs : zéro. Aucun test Ploemeur ni golden Ploemeur n'a été lancé ou mis à jour.
+    """
     global_path = output / "remaining_non_ploemeur_simulations.md"
     global_path.write_text(global_report, encoding="utf-8", newline="\n")
+    return global_path
+
+
+def write_reports(output: Path) -> dict[str, Path]:
+    holten_metrics = pd.read_csv(output / "holten" / "holten_h3_h4_metrics.csv")
+    holten_comparison = pd.read_csv(
+        output / "holten" / "holten_h3_h4_fraction_comparison.csv"
+    )
+    audit = pd.read_csv(output / "holten" / "holten_helium_observable_audit.csv")
+    diagnostics = pd.read_csv(
+        output / "holten" / "holten_observable_fit_diagnostics.csv"
+    )
+    summaries = pd.read_csv(output / "mcmc" / "mcmc_posterior_summaries.csv")
+    runs = pd.read_csv(output / "mcmc" / "mcmc_runs.csv")
+    run_pass = pd.read_csv(output / "mcmc" / "mcmc_run_comparability.csv")
+    pass_summary = pd.read_csv(output / "mcmc" / "mcmc_comparability_summary.csv")
+    runtime = pd.read_csv(output / "mcmc" / "mcmc_runtime_summary.csv")
+    test_summary = _targeted_test_summary(output)
+    interseed = _interseed_variability(summaries)
+    interseed_path = output / "mcmc" / "mcmc_interseed_variability.csv"
+    interseed.to_csv(interseed_path, index=False)
+    holten_path, h4_better = _write_holten_report(
+        output,
+        holten_metrics=holten_metrics,
+        holten_comparison=holten_comparison,
+        audit=audit,
+        diagnostics=diagnostics,
+        test_summary=test_summary,
+    )
+
+    mcmc_path, decision, sentence = _write_mcmc_report(
+        output,
+        summaries=summaries,
+        runs=runs,
+        run_pass=run_pass,
+        pass_summary=pass_summary,
+        runtime=runtime,
+        interseed=interseed,
+        test_summary=test_summary,
+    )
+
+    global_path = _write_global_report(
+        output,
+        h4_better=h4_better,
+        decision=decision,
+        sentence=sentence,
+        test_summary=test_summary,
+    )
     return {"holten": holten_path, "mcmc": mcmc_path, "global": global_path}
 
 

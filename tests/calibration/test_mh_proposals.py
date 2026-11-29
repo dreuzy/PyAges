@@ -14,7 +14,6 @@ import pytest
 from scipy.stats import multivariate_normal
 
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.methods.mh._sampler_target import MHTarget
 from pyages.calibration.methods.mh.ig_coordinates import (
     physical_to_scipy_coordinates,
     scipy_to_physical_coordinates,
@@ -29,6 +28,7 @@ from pyages.calibration.methods.mh.proposals import (
     sum_difference_to_native,
 )
 from pyages.calibration.methods.mh.sampler import _MHState
+from pyages.calibration.posterior import PosteriorTarget
 
 
 class _BoundedTarget:
@@ -165,10 +165,10 @@ def test_target_and_bounds_do_not_depend_on_proposal_choice():
             ensure_prepared=lambda: None,
         )
         sampler._binding.bind(problem)  # noqa: SLF001
-        sampler._target = MHTarget(  # noqa: SLF001
+        sampler._target = PosteriorTarget(  # noqa: SLF001
             problem,
-            sampler.prior,
-            likelihood=True,
+            likelihood=sampler.likelihood_spec,
+            prior=sampler.prior,
         )
     args = ([10.0, 30.0], np.array([1.0]), np.array([1.0]))
     componentwise_target = componentwise._log_posterior_eval(*args)  # noqa: SLF001

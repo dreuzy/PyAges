@@ -510,17 +510,6 @@ def get_lpm_definition(name: str) -> ResolvedLpmDefinition:
     return resolved
 
 
-def get_lpm_class(name: str) -> type[LpmBase]:
-    """Return the implementation class selected by normal registry rules.
-
-    This compatibility helper has the same discovery, conflict, loading, and
-    validation behavior as :func:`get_lpm_definition`, but discards provider
-    metadata. New construction code should generally consume the full resolved
-    definition through the factory.
-    """
-    return cast("type[LpmBase]", get_lpm_definition(name).definition.model_class)
-
-
 def is_registered(name: str) -> bool:
     """Return whether ``name`` currently has exactly one usable provider.
 
@@ -553,7 +542,6 @@ __all__ = [
     "ResolvedLpmDefinition",
     "UnknownLPMType",
     "discover_lpms",
-    "get_lpm_class",
     "get_lpm_definition",
     "is_registered",
     "list_available_lpms",

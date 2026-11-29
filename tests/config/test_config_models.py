@@ -11,10 +11,12 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+import pyages.config.models as config_models
 from pyages.config.models import (
     DeterministicInversionCfg,
     MetropolisHastingsCfg,
     MHPilotCfg,
+    SimplexCfg,
     SingleDateConfig,
     SingleDateDataCfg,
     SingleDateLpmCfg,
@@ -22,19 +24,24 @@ from pyages.config.models import (
     SingleDateOutputCfg,
     SingleDateReachableCfg,
     SingleDateRunCfg,
-    SingleDateSimplexCfg,
     TemporalCalibrationCfg,
     TemporalConfig,
     TemporalDataCfg,
     TemporalLpmCfg,
     TemporalOutputCfg,
     TemporalReportingCfg,
+    TemporalRunCfg,
 )
 from pyages.lpm import list_available_lpms
 from pyages.workflows.single_date.config import load_config_payload
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIGURATION_DOC = ROOT / "docs" / "user-guide" / "configuration.md"
+
+
+def test_workflow_neutral_config_names_have_no_single_date_aliases() -> None:
+    assert not hasattr(config_models, "SingleDateSimplexCfg")
+    assert not hasattr(config_models, "SingleDateTracerCfg")
 
 
 def _yaml_after_heading(document: str, heading: str) -> dict:
@@ -230,6 +237,7 @@ def test_documented_temporal_yaml_sections_form_a_valid_configuration():
         "### Data Section",
         "### LPM Section",
         "### Workflow Section",
+        "### Run Section",
         "### Calibration Section",
         "### Reporting Section",
         "### Output Section",
@@ -265,8 +273,9 @@ def test_documented_lpm_table_matches_runtime_registry():
         ("### Objective Function Section", SingleDateObjectiveCfg, False),
         ("### Deterministic Inversion Section", DeterministicInversionCfg, False),
         ("### Metropolis-Hastings Section", MetropolisHastingsCfg, False),
-        ("### Simplex Section", SingleDateSimplexCfg, False),
+        ("### Simplex Section", SimplexCfg, False),
         ("### Output Section", SingleDateOutputCfg, False),
+        ("### Run Section", TemporalRunCfg, True),
         ("### Calibration Section", TemporalCalibrationCfg, True),
         ("### Reporting Section", TemporalReportingCfg, True),
         ("### Output Section", TemporalOutputCfg, True),
@@ -316,6 +325,85 @@ def test_deterministic_inversion_is_opt_in_for_old_single_date_yaml():
     assert parsed.calibration.deterministic_inversion.relative_floor == pytest.approx(
         1.0e-12
     )
+
+
+def test_old_temporal_yaml_keeps_mh_only_defaults() -> None:
+    parsed = TemporalConfig.model_validate(
+        {
+            "schema_version": 3,
+            "workflow": {"kind": "temporal"},
+            "data": {"file": "observations.txt"},
+        }
+    )
+
+    assert parsed.run == TemporalRunCfg(
+        deterministic_inversion=False,
+        simplex=False,
+        metropolis_hastings=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "enabled_method",
+    ["deterministic_inversion", "simplex", "metropolis_hastings"],
+)
+def test_temporal_accepts_each_calibration_method_independently(
+    enabled_method: str,
+) -> None:
+    run = {
+        "deterministic_inversion": False,
+        "simplex": False,
+        "metropolis_hastings": False,
+    }
+    run[enabled_method] = True
+
+    parsed = TemporalConfig.model_validate(
+        {
+            "schema_version": 3,
+            "workflow": {"kind": "temporal"},
+            "data": {"file": "observations.txt"},
+            "run": run,
+        }
+    )
+
+    assert getattr(parsed.run, enabled_method) is True
+
+
+def test_temporal_rejects_a_run_without_any_calibration_method() -> None:
+    with pytest.raises(ValidationError, match="at least one calibration method"):
+        TemporalConfig.model_validate(
+            {
+                "schema_version": 3,
+                "workflow": {"kind": "temporal"},
+                "data": {"file": "observations.txt"},
+                "run": {
+                    "deterministic_inversion": False,
+                    "simplex": False,
+                    "metropolis_hastings": False,
+                },
+            }
+        )
+
+
+@pytest.mark.parametrize(
+    "calibration",
+    [
+        {"deterministic_inversion": {"loss": "unsupported"}},
+        {"simplex": {"init_multiples_n": 0}},
+        {"simplex": {"fuq_n": 0}},
+        {"metropolis_hastings": {"nsteps": 0}},
+    ],
+)
+def test_temporal_rejects_invalid_method_parameters(calibration: dict) -> None:
+    with pytest.raises(ValidationError):
+        TemporalConfig.model_validate(
+            {
+                "schema_version": 3,
+                "workflow": {"kind": "temporal"},
+                "data": {"file": "observations.txt"},
+                "calibration": calibration,
+            }
+        )
 
 
 @pytest.mark.parametrize(

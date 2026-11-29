@@ -140,8 +140,8 @@ Read these files in order when changing a single-date run:
 2. `pyages/workflows/single_date/context.py` turns the checked configuration
    into objects needed while the run is active, including loaded observations
    and output paths.
-3. `pyages/workflows/single_date/calibration.py` selects reachability, Simplex,
-   or Metropolis--Hastings (MH) calibration and calls the corresponding engine.
+3. `pyages/workflows/single_date/calibration.py` selects reachability and turns
+   workflow settings into one request for the shared calibration function.
 4. `pyages/workflows/single_date/reporting.py` turns completed calculations into
    concise tables and plots.
 
@@ -150,9 +150,9 @@ fitting it. “Simplex” is a numerical optimization method. “MH” is a samp
 method described further below. You only need to enter the implementation of a
 method when your change affects that method itself.
 
-The runner is intentionally an **orchestrator**: it decides when steps happen
-and how failures are handled, but delegates numerical details to calibration
-objects and presentation details to reporting functions. Therefore:
+The runner has one concrete role: it decides when steps happen, records
+failures, and publishes a completed run. It delegates numerical details to
+calibration objects and presentation details to reporting functions. Therefore:
 
 - change the runner when a step must be added, removed, or reordered;
 - change `context.py` when inputs must be loaded or prepared differently;
@@ -175,14 +175,45 @@ The temporal workflow uses a parallel structure:
    include sampling dates.
 3. `pyages/workflows/temporal/cases.py` groups observations into `span` or
    `successive` cases according to the configuration.
-4. `pyages/workflows/temporal/calibration.py` calibrates one LPM for one case.
+4. `pyages/workflows/temporal/calibration.py` maps one case/LPM target and its
+   result layout into one request for the shared calibration function.
+5. `pyages/workflows/temporal/reporting.py` renders chronicles, parameter
+   summaries, and concentration diagnostics from completed typed method results.
 
-Both routes call `pyages/workflows/runtime/mh.py` for MH runs. This module is an
-**adapter**: it translates workflow configuration into the objects expected by
-the calibration package. It passes the requested number of chains to the same
-1..N-chain runner; one chain is not a separate execution path. Keeping that
-translation in one place prevents the two workflows from implementing subtly
-different versions of the same policy.
+Both routes call `run_calibration_methods()` in
+`pyages/workflows/runtime/calibration.py`. One typed `CalibrationRequest`
+combines the target, selected methods, validated numerical settings, and a
+complete `ResultLayout`. The function prepares one `CalibrationProblem`,
+verifies one target signature, then gives deterministic inversion,
+Simplex/FUQ, and MH independent prepared clones. The single/multiple-date
+branch therefore ends when temporal cases are built; it does not continue into
+the scientific methods.
+
+### Workflow execution vocabulary
+
+These names describe distinct responsibilities:
+
+- **runner**: orders cases and steps, handles terminal failure, writes the
+  manifest, and publishes the staged result;
+- **workflow calibration adapter**: converts one workflow context or temporal
+  case into a `CalibrationRequest`; it contains no numerical algorithm;
+- **`run_calibration_methods()`**: prepares the common target once, runs the
+  selected methods in a stable order, and returns `CalibrationRunResults`;
+- **`ResultLayout`**: maps each method to its physical output directory and
+  provenance policy; this is why the historical mono-date and temporal MH
+  paths can differ without creating two calibration implementations;
+- **reporting**: consumes completed results to create tables and figures; it
+  never starts a calibration.
+
+The deliberately vague word *dispatcher* is not used for this boundary: the
+shared function does more than route a call, and its concrete name makes that
+work visible.
+
+`run_calibration_methods()` delegates only the MH-specific execution to
+`pyages/workflows/runtime/mh.py`. That adapter passes the requested number of
+chains to the same 1..N-chain runner; one chain is not a separate execution
+path. Keeping both translations in one place prevents the workflows from
+implementing subtly different versions of the same policy.
 
 An adapter generally should not reimplement the algorithm it calls. Its input
 uses the vocabulary of one layer (workflow configuration), and its output uses
@@ -365,6 +396,9 @@ input contract was violated.
 - `pyages/calibration/methods/mh/sampler.py` performs the repeated propose-and-
   accept loop for one chain. A **chain** is the ordered sequence of samples
   produced by that loop.
+- `pyages/calibration/posterior.py` owns the sampler-independent posterior
+  target and its private candidate-LPM copy. The sampler consumes that target
+  directly; no MH-specific target adapter duplicates this boundary.
 - `pyages/calibration/methods/mh/prior.py` and `_prior_marginals.py` evaluate the
   configured prior distributions.
 - `pyages/calibration/methods/mh/runner.py` coordinates initialization,
@@ -377,6 +411,9 @@ input contract was violated.
 - `pyages/workflows/runtime/mh.py` is the single integration service that maps
   stages to result directories, invokes the runner, writes the complete run,
   and raises a convergence error only after preserving diagnostic artifacts.
+- `pyages/workflows/runtime/calibration.py` owns cross-method ordering and
+  target reuse. It prepares once, clones per method or MH stage, and leaves
+  physical output placement to the calling workflow's compatibility policy.
 
 Site workflows reuse that integration service. For example,
 `sites/ploemeur/workflows/single_run.py` prepares one Ploemeur scientific

@@ -15,15 +15,16 @@ outputs, and interpretation limits. The equations are normative in
 | Simplex/FUQ | repeated optimization after drawing observations from their error distributions | a Bayesian posterior or convergence |
 | Metropolis--Hastings (MH) | sampling the configured posterior while preserving joint parameter states | model adequacy or identifiability by itself |
 
-The installed single-date workflow runs deterministic inversion, FUQ, and MH
-routes selected independently in its configuration. The temporal workflow runs
-MH either once over the complete span or independently for each observation
-date.
+Both installed workflows select deterministic inversion, FUQ, and MH routes
+independently in their configuration. In the temporal workflow, `span` gives
+each selected method the complete dated observation target, while `successive`
+builds one independent target per observation date and runs every selected
+method on each target. The algorithms themselves do not branch on the workflow:
+dates are part of `CalibrationProblem` and its tracer convolutions.
 
 ## Run a deterministic inversion
 
-For a configured single-date workflow, enable the route and choose its
-objective explicitly:
+For a configured workflow, enable the route and choose its objective explicitly:
 
 ```yaml
 run:
@@ -36,7 +37,8 @@ calibration:
     optimizer: powell
 ```
 
-The same one-run selection is available without editing the YAML:
+For the single-date workflow, the same one-run selection is available without
+editing the YAML:
 
 ```bash
 pyages run config.yaml --deterministic-inversion \
@@ -149,6 +151,17 @@ Before a production run, confirm that:
    mathematical domains encode formula validity;
 4. observation errors describe known standard deviations under the independent
    Gaussian likelihood assumed by PyAges.
+
+The shared calibration function validates and fingerprints the prepared target
+before a method starts. Missing tracer data, invalid model bounds, unsupported
+parameters, or non-finite effective errors therefore fail with their existing
+explicit preparation/calibration exception; later methods are not attempted on
+a target that already failed. A Simplex optimizer termination that is
+unsuccessful or out of bounds is likewise rejected. Deterministic inversion
+retains its documented best-attempt evidence, including `success: false` when
+no attempted optimizer run succeeds. These outcomes diagnose execution; they
+do not by themselves establish that a scientifically underconstrained model is
+identifiable.
 
 ## Configure a single-date run
 

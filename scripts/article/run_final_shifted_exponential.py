@@ -15,13 +15,13 @@ random walk scaled by 2.38/sqrt(2).  This driver refuses Ploemeur paths.
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import platform
 import subprocess
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +45,11 @@ from pyages.calibration.problem import CalibrationProblem
 from pyages.config.runtime import DisplayOptions
 from pyages.convolution import ConvolutionTracers
 from pyages.lpm import build_lpm
+from scripts.common.io import write_json_atomic
+from scripts.common.mcmc_descriptive import (
+    autocorrelation_and_integrated_time,
+    summarize_draws,
+)
 from scripts.common.provenance import repository_provenance
 from scripts.common.provenance import sha256_file as _sha256
 from scripts.common.publication_plotting import (
@@ -52,6 +57,7 @@ from scripts.common.publication_plotting import (
     mm_to_in,
     save_pdf_png,
 )
+from scripts.common.reporting import markdown_table
 
 OUTPUT = ROOT / "results" / "final_article_simulations" / "shifted_exponential"
 TRACERS = ("cfc11", "cfc12", "cfc113", "sf6")
@@ -65,6 +71,9 @@ RIDGE = 1.0e-6
 PROPOSAL_MULTIPLIER = 2.38 / math.sqrt(2.0)
 MAX_ACF_LAG = 1_000
 NCHAINS = 5
+MAX_RHAT = 1.01
+MIN_BULK_ESS = 300.0
+MIN_TAIL_ESS = 300.0
 CASES = tuple(
     (index, 1.0 if mu == 0 else float(mu), 1.0 if shift == 0 else float(shift))
     for index, (mu, shift) in enumerate(
@@ -77,6 +86,19 @@ CASES = tuple(
         start=1,
     )
 )
+
+
+@dataclass(frozen=True)
+class ProductionJob:
+    """One deterministic shifted-exponential production chain."""
+
+    output: Path
+    case_index: int
+    mu: float
+    t0: float
+    chain: int
+    steps: int
+    covariance: np.ndarray
 
 
 def _guard_output(path: Path) -> Path:
@@ -217,14 +239,17 @@ def run_pilots(output: Path) -> dict[int, np.ndarray]:
     return covariances
 
 
-def _production_job(job: tuple[Any, ...]) -> str:
-    output_text, case_index, mu, t0, chain, steps, covariance = job
-    output = Path(output_text)
-    path = _chain_path(output, case_index, chain, steps)
+def _production_job(job: ProductionJob) -> str:
+    path = _chain_path(job.output, job.case_index, job.chain, job.steps)
     if path.exists():
         return str(path)
     frame, acceptance, runtime = _run_chain(
-        mu, t0, _seed(case_index, chain), steps, output / "chains", covariance
+        job.mu,
+        job.t0,
+        _seed(job.case_index, job.chain),
+        job.steps,
+        job.output / "chains",
+        job.covariance,
     )
     np.savez_compressed(
         path,
@@ -234,10 +259,37 @@ def _production_job(job: tuple[Any, ...]) -> str:
         objective=frame["obj_function"].to_numpy(float),
         acceptance=acceptance,
         runtime=runtime,
-        seed=_seed(case_index, chain),
-        steps=steps,
+        seed=_seed(job.case_index, job.chain),
+        steps=job.steps,
     )
     return str(path)
+
+
+def _pending_production_jobs(
+    output: Path,
+    covariances: dict[int, np.ndarray],
+    steps: int,
+    case_indices: set[int] | None,
+) -> list[ProductionJob]:
+    jobs: list[ProductionJob] = []
+    for case_index, mu, t0 in CASES:
+        if case_indices is not None and case_index not in case_indices:
+            continue
+        for chain in range(NCHAINS):
+            if _chain_path(output, case_index, chain, steps).exists():
+                continue
+            jobs.append(
+                ProductionJob(
+                    output=output,
+                    case_index=case_index,
+                    mu=mu,
+                    t0=t0,
+                    chain=chain,
+                    steps=steps,
+                    covariance=covariances[case_index],
+                )
+            )
+    return jobs
 
 
 def run_production(
@@ -248,85 +300,22 @@ def run_production(
 ) -> None:
     _guard_output(output / "chains")
     covariances = run_pilots(output)
-    jobs = []
-    for case_index, mu, t0 in CASES:
-        if case_indices is not None and case_index not in case_indices:
-            continue
-        for chain in range(NCHAINS):
-            path = _chain_path(output, case_index, chain, steps)
-            if not path.exists():
-                jobs.append(
-                    (
-                        str(output),
-                        case_index,
-                        mu,
-                        t0,
-                        chain,
-                        steps,
-                        covariances[case_index],
-                    )
-                )
+    jobs = _pending_production_jobs(output, covariances, steps, case_indices)
     if not jobs:
         return
     with ProcessPoolExecutor(max_workers=max(1, workers)) as executor:
         futures = [executor.submit(_production_job, job) for job in jobs]
-        for done, future in enumerate(as_completed(futures), start=1):
+        for completed, future in enumerate(as_completed(futures), start=1):
             future.result()
-            print(f"production {done}/{len(futures)} (n={steps})", flush=True)
+            print(
+                f"production {completed}/{len(futures)} (n={steps})",
+                flush=True,
+            )
 
 
 def _load(path: Path) -> dict[str, Any]:
     with np.load(path) as data:
         return {key: data[key].copy() for key in data.files}
-
-
-def _acf(values: np.ndarray, max_lag: int = MAX_ACF_LAG) -> np.ndarray:
-    values = np.asarray(values, dtype=float)
-    centered = values - values.mean()
-    n = len(values)
-    denominator = float(np.dot(centered, centered))
-    if n < 2 or denominator == 0.0:
-        return np.ones(1)
-    fft_size = 1 << (2 * n - 1).bit_length()
-    spectrum = np.fft.rfft(centered, n=fft_size)
-    covariance = np.fft.irfft(spectrum * np.conjugate(spectrum), n=fft_size)[:n]
-    covariance /= np.arange(n, 0, -1)
-    result = covariance / covariance[0]
-    return result[: min(max_lag, n - 1) + 1]
-
-
-def _acf_iact(values: np.ndarray) -> tuple[np.ndarray, float]:
-    """Return descriptive per-chain ACF and IACT values.
-
-    These series are retained for trace inspection only. Qualification uses
-    the central multi-chain R-hat, bulk/tail ESS, and MCSE implementation.
-    """
-
-    acf = _acf(values)
-    pairs = []
-    for start in range(1, len(acf) - 1, 2):
-        value = float(acf[start] + acf[start + 1])
-        if value <= 0.0:
-            break
-        pairs.append(value)
-    tau = 1.0
-    if pairs:
-        tau = max(1.0, 1.0 + 2.0 * float(np.minimum.accumulate(pairs).sum()))
-    return acf, tau
-
-
-def _summary(values: np.ndarray) -> dict[str, float]:
-    return {
-        "mean": float(np.mean(values)),
-        "median": float(np.median(values)),
-        "sd": float(np.std(values, ddof=1)),
-        "q025": float(np.quantile(values, 0.025)),
-        "q10": float(np.quantile(values, 0.10)),
-        "q25": float(np.quantile(values, 0.25)),
-        "q75": float(np.quantile(values, 0.75)),
-        "q90": float(np.quantile(values, 0.90)),
-        "q975": float(np.quantile(values, 0.975)),
-    }
 
 
 def collect_diagnostics(
@@ -372,9 +361,13 @@ def collect_diagnostics(
             bulk_ess = mcmc_diagnostics.bulk_ess(chain_matrix)
             tail_ess = mcmc_diagnostics.tail_ess(chain_matrix)
             iact_values = []
+            acf1_values = []
             for chain, values in enumerate(chains):
-                acf, iact = _acf_iact(values)
+                acf, iact = autocorrelation_and_integrated_time(
+                    values, max_lag=MAX_ACF_LAG
+                )
                 iact_values.append(iact)
+                acf1_values.append(float(acf[1]) if len(acf) > 1 else np.nan)
                 acf_rows.extend(
                     {
                         "case": case_index,
@@ -387,7 +380,9 @@ def collect_diagnostics(
                 )
             pooled = np.concatenate(chains)
             mean_mcse = mcmc_diagnostics.mcse_mean(chain_matrix)
-            converged = bool(rh < 1.01 and bulk_ess >= 300.0 and tail_ess >= 300.0)
+            converged = bool(
+                rh < MAX_RHAT and bulk_ess >= MIN_BULK_ESS and tail_ess >= MIN_TAIL_ESS
+            )
             local.append(
                 {
                     "parameter": parameter,
@@ -398,14 +393,7 @@ def collect_diagnostics(
                     "tail_ess": tail_ess,
                     "mcse_mean": mean_mcse,
                     "iact": float(max(iact_values)),
-                    "acf1": float(
-                        np.nanmedian(
-                            [
-                                acf[1] if len(acf := _acf(values)) > 1 else np.nan
-                                for values in chains
-                            ]
-                        )
-                    ),
+                    "acf1": float(np.nanmedian(acf1_values)),
                     "converged": converged,
                 }
             )
@@ -426,7 +414,7 @@ def collect_diagnostics(
         for item in local:
             pooled = item["pooled"]
             pooled_summary = (
-                _summary(pooled)
+                summarize_draws(pooled)
                 if case_converged
                 else {
                     name: np.nan
@@ -470,20 +458,6 @@ def collect_diagnostics(
         "runs": pd.DataFrame(run_rows),
         "acf": pd.DataFrame(acf_rows),
     }
-
-
-def _markdown(frame: pd.DataFrame) -> str:
-    values = frame.copy().round(5).replace({np.nan: ""})
-    columns = [str(column) for column in values.columns]
-    lines = [
-        "| " + " | ".join(columns) + " |",
-        "| " + " | ".join("---" for _ in columns) + " |",
-    ]
-    lines.extend(
-        "| " + " | ".join(str(value).replace("|", "\\|") for value in row) + " |"
-        for row in values.itertuples(index=False, name=None)
-    )
-    return "\n".join(lines)
 
 
 def _table4(
@@ -539,7 +513,8 @@ def _table4(
     table.to_csv(output / "table4_final.csv", index=False)
     (output / "table4_final.md").write_text(
         "# Table 4 — shifted exponential\n\n"
-        "Production corrélée finale; `MTT = mu + t0`.\n\n" + _markdown(table),
+        "Production corrélée finale; `MTT = mu + t0`.\n\n"
+        + markdown_table(table, numeric_round=5),
         encoding="utf-8",
         newline="\n",
     )
@@ -661,6 +636,11 @@ def _manifest_sources() -> tuple[Path, ...]:
 
     return (
         Path(__file__).resolve(),
+        ROOT / "scripts" / "common" / "io.py",
+        ROOT / "scripts" / "common" / "mcmc_descriptive.py",
+        ROOT / "scripts" / "common" / "provenance.py",
+        ROOT / "scripts" / "common" / "publication_plotting.py",
+        ROOT / "scripts" / "common" / "reporting.py",
         ROOT / "pyages" / "calibration" / "methods" / "mh" / "diagnostics.py",
         ROOT / "pyages" / "calibration" / "methods" / "mh" / "proposals.py",
         ROOT / "pyages" / "calibration" / "methods" / "mh" / "sampler.py",
@@ -713,22 +693,27 @@ def _manifest(output: Path, lengths: dict[int, int]) -> None:
             "ridge": RIDGE,
             "proposal_scale": "2.38/sqrt(2)",
             "chains": NCHAINS,
-            "seed_rule": "pilot=410000+case; production=420000+100*case+zero_based_chain",
+            "seed_rule": (
+                "pilot=410000+case; production=420000+100*case+zero_based_chain"
+            ),
             "final_steps_by_case": lengths,
             "thinning_for_diagnostics": 1,
             "diagnostics": (
                 "central rank-normalized folded split-R-hat with bulk/tail ESS "
                 "from pyages.calibration.methods.mh.diagnostics"
             ),
+            "convergence_thresholds": {
+                "split_rhat": {"operator": "<", "value": MAX_RHAT},
+                "bulk_ess": {"operator": ">=", "value": MIN_BULK_ESS},
+                "tail_ess": {"operator": ">=", "value": MIN_TAIL_ESS},
+            },
         },
         "source_sha256": {_path_label(path): _sha256(path) for path in sources},
         "artifact_sha256": {
             _path_label(path, output): _sha256(path) for path in artifacts
         },
     }
-    (output / "manifest.json").write_text(
-        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    write_json_atomic(output / "manifest.json", payload)
 
 
 def analyze_and_extend(output: Path, workers: int) -> dict[str, pd.DataFrame]:
@@ -737,9 +722,9 @@ def analyze_and_extend(output: Path, workers: int) -> dict[str, pd.DataFrame]:
     failing = set(
         initial["convergence"]
         .loc[
-            (initial["convergence"]["bulk_ess"] < 300.0)
-            | (initial["convergence"]["tail_ess"] < 300.0)
-            | (initial["convergence"]["split_rhat"] >= 1.01),
+            (initial["convergence"]["bulk_ess"] < MIN_BULK_ESS)
+            | (initial["convergence"]["tail_ess"] < MIN_TAIL_ESS)
+            | (initial["convergence"]["split_rhat"] >= MAX_RHAT),
             "case",
         ]
         .astype(int)
@@ -778,8 +763,8 @@ def analyze_and_extend(output: Path, workers: int) -> dict[str, pd.DataFrame]:
         raise TypeError("Convergence aggregation must produce a DataFrame")
     (output / "shifted_exponential_final.md").write_text(
         "# Production finale shifted-exponential\n\n"
-        + _markdown(report_table)
-        + "\n\nLes chaînes ne sont poolées dans Table 4 que si tous les diagnostics finaux du cas satisfont split-Rhat < 1.01 et ESS bulk/tail ≥ 300.\n",
+        + markdown_table(report_table, numeric_round=5)
+        + f"\n\nLes chaînes ne sont poolées dans Table 4 que si tous les diagnostics finaux du cas satisfont split-Rhat < {MAX_RHAT} et ESS bulk/tail ≥ {MIN_BULK_ESS:.0f}.\n",
         encoding="utf-8",
         newline="\n",
     )

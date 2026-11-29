@@ -25,6 +25,8 @@ Use this guide by task:
 - {doc}`adding-tracer` and {doc}`adding-lpm` cover scientific extensions.
 - {doc}`external-lpm-quickstart` creates and verifies a separately installed
   LPM package; {doc}`external-lpm-models` is the complete plugin reference.
+- {doc}`external-tracers` documents separately installed, data-only tracer
+  packages.
 
 The installed `pyages` command is the supported entry point. Discover the
 models and tracers present in your installation rather than relying on a static
@@ -55,4 +57,5 @@ adding-lpm
 external-lpm-quickstart
 external-lpm-models
 adding-tracer
+external-tracers
 ```

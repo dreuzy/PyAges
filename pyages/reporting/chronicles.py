@@ -170,6 +170,7 @@ def export_calibrated_chronicles(
     method: str,
     display: DisplayOptions,
     posterior_draw_count: int,
+    tracer_data_dir: str | Path | None = None,
 ) -> None:
     """
     Display tracer chronologies (data + model realizations) and export tables.
@@ -186,6 +187,9 @@ def export_calibrated_chronicles(
         Display options (save/close behavior).
     posterior_draw_count : int
         Number of LPM realizations to sample.
+    tracer_data_dir : str or pathlib.Path, optional
+        Explicit tracer-data root. When omitted, normal built-in/plugin
+        resolution is used.
 
     Figures
     -------
@@ -207,6 +211,7 @@ def export_calibrated_chronicles(
     tracers = ConvolutionTracers(
         names=tracer_names,
         date=max(observations.frame["date"]),
+        tracer_data_dir=tracer_data_dir,
     )
     tracers.validate_observation_units(observations)
 

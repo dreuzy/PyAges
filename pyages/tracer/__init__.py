@@ -7,3 +7,30 @@
 # and simple in-memory tracers used in tests or analytical examples.
 
 """Environmental tracer configuration and forward-model interfaces."""
+
+from pyages.tracer.extensions import (
+    TRACER_ENTRY_POINT_GROUP,
+    TRACER_PLUGIN_API_VERSION,
+    TracerDefinition,
+    TracerProvenance,
+)
+from pyages.tracer.factory import (
+    build_tracer,
+    describe_tracer_provenance,
+    list_available_tracers,
+    resolve_tracer_data_directory,
+)
+from pyages.tracer.tracer_root import Tracer, TracerScientificSignature
+
+__all__ = [
+    "TRACER_ENTRY_POINT_GROUP",
+    "TRACER_PLUGIN_API_VERSION",
+    "Tracer",
+    "TracerDefinition",
+    "TracerProvenance",
+    "TracerScientificSignature",
+    "build_tracer",
+    "describe_tracer_provenance",
+    "list_available_tracers",
+    "resolve_tracer_data_directory",
+]

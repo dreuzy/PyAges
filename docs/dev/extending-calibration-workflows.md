@@ -166,7 +166,8 @@ inherited method of the numerical algorithm.
 - test the returned joint-sample schema and objective convention;
 - test deterministic behavior for fixed seeds;
 - add numerical or golden qualification appropriate to the algorithm;
-- wire the method explicitly into each workflow that supports it;
+- wire the method once into `run_calibration_methods()`, then map its
+  selection, configuration, and result destination in each supporting workflow;
 - update the configuration, output, scientific-method, and compatibility pages
   if the method becomes user-facing.
 
@@ -183,9 +184,13 @@ inherit from them. Follow the sequence below:
    {py:func}`pyages.workflows.runtime.begin_staged_result_run`, then
    place its identity and resolved working/output paths in an explicit,
    preferably immutable context;
-5. construct and prepare `CalibrationProblem`;
-6. call `method.run(problem)` and write standard calibration outputs;
-7. write workflow-specific tables and optional figures;
+5. build a typed calibration request with one scientific target, method
+   selection, validated configurations, and a complete `ResultLayout`;
+6. call `run_calibration_methods()` so it prepares `CalibrationProblem` once,
+   clones it per method or MH stage, runs the selected methods, and writes
+   their standard calibration outputs;
+7. pass the completed typed method results to workflow-specific reporting for tables
+   and optional figures;
 8. write {py:func}`pyages.workflows.runtime.write_result_manifest`
    **last**, passing the run identity;
 9. call {py:func}`pyages.workflows.runtime.promote_result_run` and

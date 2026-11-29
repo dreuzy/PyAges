@@ -1,0 +1,6 @@
+# Illustrative values only; replace with reviewed scientific data.
+unit: pptv
+recharge: true
+# Optional response terms:
+# half_life: 12.32
+# production_rate: 0.0

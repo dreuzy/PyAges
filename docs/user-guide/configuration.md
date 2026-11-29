@@ -105,7 +105,9 @@ project, not in the Python installation.
 ### Tracer Data Override
 
 The optional section below selects a site-specific tracer root. Omit it, or
-leave the value null, to use the packaged `data_core/data_tracer` directory.
+leave the value null, to resolve installed tracer plugins and the packaged
+`data_core/data_tracer` catalogue. An explicit path is authoritative: PyAges
+does not consult plugins or fall back to packaged data.
 
 ```yaml
 tracers:
@@ -463,12 +465,41 @@ workflow:
 | `kind` | string | Yes | Fixed discriminator `temporal` used by `pyages run` |
 | `mode` | string | No (`span`) | Exactly `span` (one joint calibration) or `successive` (one calibration per distinct date) |
 
+### Run Section
+
+```yaml
+run:
+  deterministic_inversion: false   # Deterministic point estimate
+  simplex: false                   # Simplex + forward uncertainty
+  metropolis_hastings: true        # MH posterior sampling
+```
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `deterministic_inversion` | boolean | false | Run the configured deterministic inversion for every date case and LPM |
+| `simplex` | boolean | false | Run Simplex calibration and forward-uncertainty sampling for every date case and LPM |
+| `metropolis_hastings` | boolean | true | Run Metropolis--Hastings for every date case and LPM |
+
+At least one method must be enabled. Omitting the complete `run` section keeps
+the historical temporal behavior exactly: MH is enabled and the two newly
+available methods are disabled. Methods operate on independent clones of one
+prepared tracer/date target, so enabling one cannot alter another method's
+initial state.
+
 ### Calibration Section
 
 ```yaml
 calibration:
   exploration_resolution: 20       # Forward-model preparation sample count
   posterior_draw_count: 10         # Draws used in temporal plots; 0 = automatic
+  deterministic_inversion:         # Same objective as the single-date workflow
+    loss: l2
+    scale: uncertainty
+    relative_floor: 1.0e-12
+    optimizer: powell
+  simplex:
+    init_multiples_n: 3
+    fuq_n: 30
   metropolis_hastings:
     nsteps: 5000                    # Production transitions per chain
     burn_in: 0.2                    # Burn-in fraction
@@ -484,7 +515,9 @@ calibration:
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `exploration_resolution` | integer | 20 | Sample count used while preparing the temporal forward problem; at least 1 |
-| `posterior_draw_count` | integer | 10 | Posterior draws used for temporal outputs; 0 derives a bounded count from `nsteps` |
+| `posterior_draw_count` | integer | 10 | Draws used for temporal outputs; 0 preserves the historical bounded `nsteps` rule when MH ran, otherwise derives a bounded count from the completed sample table |
+| `deterministic_inversion` | object | `{}` | The exact same deterministic objective and optimizer model documented for the single-date workflow above |
+| `simplex` | object | `{}` | The exact same Simplex/FUQ model documented for the single-date workflow above |
 | `metropolis_hastings` | object | `{}` | The exact same MH model documented for the single-date workflow above |
 
 The retention rule is zero-based and strict: a state is retained when
@@ -492,12 +525,12 @@ The retention rule is zero-based and strict: a state is retained when
 proposals retain the repeated current state, as required for a valid Markov
 chain.
 
-Every field nested below `metropolis_hastings` has exactly the same meaning and
-default in both workflows. A one-chain run is therefore only `chains: 1`, not a
-different execution mode. Temporal studies that use the priors declared in each
-LPM's `params.yaml` must say `prior_option: true`; this scientific choice is
-no longer injected silently by the workflow. LPM calibration ranges remain active
-and restrict the target independently of that option.
+Every method field has exactly the same meaning and default in both workflows.
+A one-chain run is therefore only `chains: 1`, not a different execution mode.
+Temporal studies that use the priors declared in each LPM's `params.yaml` must say `prior_option: true`;
+this scientific choice is no longer injected silently by the workflow. LPM
+calibration ranges remain active and restrict the target independently of that
+option.
 
 ### Reporting Section
 

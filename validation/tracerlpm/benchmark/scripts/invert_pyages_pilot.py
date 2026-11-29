@@ -7,16 +7,16 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from pathlib import Path
-from typing import Callable
+from typing import Literal
 
 import numpy as np
 import yaml
-from scipy.optimize import OptimizeResult, minimize
 
-from pyages.convolution.convolution import Convolution
-from pyages.lpm import build_lpm
+from pyages import __version__
+from pyages.calibration import InversionResult, ObjectiveSpec, invert_lpm
 from pyages.tracer.tracer_root import Tracer
 
 from .generate_inputs import BENCHMARK_ROOT
@@ -26,10 +26,11 @@ from .generate_inversion_pilot import (
     SOURCE_REPOSITORY_ROOT,
     expanded_cases,
 )
+from .pyages_inversion_adapter import PARAMETER_NAMES, prepare_problem
 
 RESULT_DIR = BENCHMARK_ROOT / "generated" / "inversion"
-MODEL_NAMES = {"EMM": "exp", "EPM": "exp_shifted", "DM": "ig"}
-PARAMETER_NAMES = {"EMM": ["tau"], "EPM": ["tau", "eta"], "DM": ["tau", "DP"]}
+RESULT_SCHEMA_VERSION = 2
+OBJECTIVE_NAMES = ("relative_l1", "relative_l2", "uncertainty_l2")
 
 
 def invert(
@@ -37,40 +38,91 @@ def invert(
     observation_dir: Path = OUTPUT_DIR,
     result_dir: Path = RESULT_DIR,
     case_ids: set[str] | None = None,
+    objective_name: str | None = None,
 ) -> dict:
     """Run every selected inversion case and write its detailed result."""
-    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config_bytes = config_path.read_bytes()
+    config = yaml.safe_load(config_bytes)
+    objective = _objective_spec(config, objective_name)
+    config_sha256 = hashlib.sha256(config_bytes).hexdigest()
     summaries = []
     for case in expanded_cases(config):
         if case_ids is not None and case["case_id"] not in case_ids:
             continue
-        if case["model"] not in MODEL_NAMES:
+        if case["model"] not in PARAMETER_NAMES:
             raise ValueError("Le pilote PyAges accepte EMM, EPM ou DM")
-        summary = _invert_case(config, case, observation_dir)
+        summary = _invert_case(
+            config,
+            case,
+            observation_dir,
+            objective=objective,
+            config_sha256=config_sha256,
+        )
         _write_case_result(summary, result_dir / case["case_id"])
         summaries.append(summary)
-    return {"cases": summaries}
+    return {"schema_version": RESULT_SCHEMA_VERSION, "cases": summaries}
 
 
-def _invert_case(config: dict, case: dict, observation_dir: Path) -> dict:
+def _objective_spec(config: dict, requested: str | None) -> ObjectiveSpec:
+    """Resolve one explicit public objective for the complete selected run."""
+    name = requested or config["objective"].get("selected", "uncertainty_l2")
+    aliases = {"weighted_l2": "uncertainty_l2"}
+    name = aliases.get(name, name)
+    relative_floor = float(config["objective"].get("relative_floor", 1e-12))
+    if name == "relative_l1":
+        return ObjectiveSpec.relative_l1(relative_floor=relative_floor)
+    if name == "relative_l2":
+        return ObjectiveSpec.relative_l2(relative_floor=relative_floor)
+    if name == "uncertainty_l2":
+        return ObjectiveSpec(
+            loss="l2", scale="uncertainty", relative_floor=relative_floor
+        )
+    raise ValueError(
+        f"Objectif inconnu {name!r}; valeurs attendues: {', '.join(OBJECTIVE_NAMES)}"
+    )
+
+
+def _invert_case(
+    config: dict,
+    case: dict,
+    observation_dir: Path,
+    *,
+    objective: ObjectiveSpec,
+    config_sha256: str,
+) -> dict:
     observations = _load_observations(observation_dir, case["case_id"])
     tracers = _load_tracers(observations, observation_dir)
-    model = build_lpm(MODEL_NAMES[case["model"]])
-    date = float(config["observation_year"])
     observed = np.asarray(
         [float(row["observed_concentration"]) for row in observations]
     )
     scales = _objective_scales(config, case, observations, tracers, observed)
-    predict = _predictor(case, model, tracers, date, observations)
-
-    def objective(values: np.ndarray) -> float:
-        residuals = (predict(values) - observed) / scales
-        return float(np.sum(residuals * residuals))
-
-    parameter_names = PARAMETER_NAMES[case["model"]]
-    best, attempts, initial_values = _optimize(case, parameter_names, objective)
-    rows = _concentration_rows(observations, predict(best.x), scales)
-    return _build_summary(case, parameter_names, best, attempts, initial_values, rows)
+    problem, adapter, starts, bounds = prepare_problem(
+        config,
+        case,
+        observations,
+        scales,
+        tracer_data_directory=SOURCE_REPOSITORY_ROOT / "data_core" / "data_tracer",
+    )
+    optimizer, options = _optimizer_settings(str(case["model"]))
+    result = invert_lpm(
+        problem,
+        objective=objective,
+        optimizer=optimizer,
+        starts=starts,
+        options=options,
+    )
+    rows = _concentration_rows(observations, result.residuals)
+    observation_path = observation_dir / f"{case['case_id']}.csv"
+    return _build_summary(
+        case,
+        result,
+        bounds,
+        starts,
+        rows,
+        config_sha256=config_sha256,
+        observation_sha256=hashlib.sha256(observation_path.read_bytes()).hexdigest(),
+        coordinate_system=adapter.coordinate_provenance(),
+    )
 
 
 def _load_observations(observation_dir: Path, case_id: str) -> list[dict]:
@@ -118,111 +170,26 @@ def _objective_scales(
     )
 
 
-def _predictor(
-    case: dict,
-    model,
-    tracers: dict[str, Tracer],
-    date: float,
-    observations: list[dict],
-) -> Callable[[np.ndarray], np.ndarray]:
-    def predict(values: np.ndarray | list[float]) -> np.ndarray:
-        _configure_model(model, case["model"], values)
-        return np.asarray(
-            [
-                Convolution(tracers[row["tracer"]], date=date).convolve(model)
-                for row in observations
-            ]
-        )
-
-    return predict
-
-
-def _configure_model(model, model_name: str, values: np.ndarray | list[float]) -> None:
-    tau = float(values[0])
-    if model_name == "EMM":
-        model.p["mu"] = tau
-    elif model_name == "EPM":
-        eta = float(values[1])
-        model.p.update({"mu": tau / eta, "shift": tau * (1.0 - 1.0 / eta)})
-    else:
-        dp = float(values[1])
-        model.p.update({"mu": tau, "sigma": tau * np.sqrt(2.0 * dp)})
-
-
-def _parameter_space(
-    case: dict, names: list[str]
-) -> tuple[list[tuple[float, float]], list[list[float]]]:
-    bounds: list[tuple[float, float]] = []
-    for name in names:
-        raw_bounds = case["bounds"][name]
-        if len(raw_bounds) != 2:
-            raise ValueError(f"La borne de {name} doit contenir deux valeurs")
-        lower, upper = raw_bounds
-        bounds.append((float(lower), float(upper)))
-    initial_values = (
-        [[float(value)] for value in case["initial_values"]["tau"]]
-        if case["model"] == "EMM"
-        else [[float(value) for value in pair] for pair in case["initial_values"]]
-    )
-    return bounds, initial_values
-
-
-def _optimize(
-    case: dict, names: list[str], objective: Callable[[np.ndarray], float]
-) -> tuple[OptimizeResult, list[OptimizeResult], list[list[float]]]:
-    bounds, initial_values = _parameter_space(case, names)
-    attempts = [
-        _minimize_one(case["model"], initial, bounds, objective)
-        for initial in initial_values
-    ]
-    minimum = min(float(item.fun) for item in attempts)
-    tolerance = max(1e-10, abs(minimum) * 1e-6)
-    successful = [
-        item
-        for item in attempts
-        if bool(item.success) and float(item.fun) <= minimum + tolerance
-    ]
-    best = min(successful or attempts, key=lambda item: float(item.fun))
-    return best, attempts, initial_values
-
-
-def _minimize_one(
+def _optimizer_settings(
     model_name: str,
-    initial: list[float],
-    bounds: list[tuple[float, float]],
-    objective: Callable[[np.ndarray], float],
-) -> OptimizeResult:
-    initial_objective = objective(np.asarray(initial, dtype=float))
-    method = "Powell" if model_name == "EPM" else "L-BFGS-B"
-    options = (
-        {"xtol": 1e-7, "ftol": 1e-10, "maxiter": 2000}
-        if method == "Powell"
-        else {"ftol": 1e-12, "maxiter": 2000}
-    )
-    result = minimize(objective, initial, method=method, bounds=bounds, options=options)
-    if initial_objective <= float(result.fun):
-        return OptimizeResult(
-            x=np.asarray(initial, dtype=float),
-            fun=initial_objective,
-            success=True,
-            message="Initial point retained because optimization did not improve it",
-        )
-    return result
+) -> tuple[Literal["powell", "l-bfgs-b"], dict[str, float | int]]:
+    """Preserve the pilot's optimizer and numerical controls through the API."""
+    if model_name == "EPM":
+        return "powell", {"xtol": 1e-7, "ftol": 1e-10, "maxiter": 2000}
+    return "l-bfgs-b", {"ftol": 1e-12, "maxiter": 2000}
 
 
-def _concentration_rows(
-    observations: list[dict], calculated: np.ndarray, scales: np.ndarray
-) -> list[dict]:
+def _concentration_rows(observations: list[dict], residuals: tuple) -> list[dict]:
+    """Retain the legacy concentration CSV columns from public residuals."""
     rows = []
-    for source, value, scale in zip(observations, calculated, scales, strict=False):
-        observed = float(source["observed_concentration"])
+    for source, residual in zip(observations, residuals, strict=True):
         rows.append(
             {
                 "tracer": source["tracer"],
-                "observed": observed,
-                "calculated": float(value),
-                "residual": float(value - observed),
-                "normalized_residual": float((value - observed) / scale),
+                "observed": float(residual.observed),
+                "calculated": float(residual.modeled),
+                "residual": float(residual.residual),
+                "normalized_residual": float(residual.standardized_residual),
             }
         )
     return rows
@@ -230,46 +197,90 @@ def _concentration_rows(
 
 def _build_summary(
     case: dict,
-    parameter_names: list[str],
-    best: OptimizeResult,
-    attempts: list[OptimizeResult],
-    initial_values: list[list[float]],
+    result: InversionResult,
+    bounds: dict[str, tuple[float, float]],
+    starts: list[dict[str, float]],
     rows: list[dict],
+    *,
+    config_sha256: str,
+    observation_sha256: str,
+    coordinate_system: dict,
 ) -> dict:
-    estimated = {
-        name: float(value) for name, value in zip(parameter_names, best.x, strict=False)
-    }
+    parameter_names = PARAMETER_NAMES[str(case["model"])]
+    estimated = {name: float(result.parameters[name]) for name in parameter_names}
     truth = {name: float(case["true_parameters"][name]) for name in parameter_names}
     true_tau = float(case["true_parameters"]["tau"])
-    maximum_relative_error = max(
-        abs(row["residual"]) / max(abs(row["observed"]), 1e-300) for row in rows
-    )
+    attempts = []
+    for attempt in result.attempts:
+        serialized = attempt.to_dict()
+        initial = [float(attempt.initial_parameters[name]) for name in parameter_names]
+        candidate = (
+            None
+            if attempt.parameters is None
+            else [float(attempt.parameters[name]) for name in parameter_names]
+        )
+        attempts.append(
+            {
+                "initial": initial,
+                "estimated": candidate,
+                "objective": (
+                    float(attempt.objective_value)
+                    if np.isfinite(attempt.objective_value)
+                    else None
+                ),
+                "success": bool(attempt.success),
+                **serialized,
+            }
+        )
     return {
+        "schema_version": RESULT_SCHEMA_VERSION,
         "case_id": case["case_id"],
         "model": case["model"],
         "true_tau": true_tau,
-        "estimated_tau": float(best.x[0]),
-        "tau_absolute_error": abs(float(best.x[0]) - true_tau),
+        "estimated_tau": estimated["tau"],
+        "tau_absolute_error": abs(estimated["tau"] - true_tau),
         "true_parameters": truth,
+        "parameters": estimated,
         "estimated_parameters": estimated,
+        "parameter_bounds": {
+            name: [float(value) for value in bounds[name]] for name in parameter_names
+        },
+        "initial_values": starts,
         "parameter_absolute_errors": {
             name: abs(estimated[name] - truth[name]) for name in parameter_names
         },
-        "objective_chi_square": float(best.fun),
-        "optimizer_success": bool(best.success),
-        "optimizer_message": str(best.message),
-        "attempt_count": len(attempts),
-        "maximum_recalculated_relative_error": maximum_relative_error,
+        "objective": result.objective.to_dict(),
+        "objective_name": result.objective_name,
+        "objective_value": float(result.objective_value),
+        # Compatibility: this field remains chi-square even when another
+        # deterministic objective selected the fitted state.
+        "objective_chi_square": float(result.metrics["chi_square"]),
+        "metrics": dict(result.metrics),
+        "optimizer_success": bool(result.success),
+        "optimizer_message": str(result.message),
+        "optimizer": result.optimizer,
+        "optimizer_options": dict(result.optimizer_options),
+        "optimizer_status": int(result.status),
+        "iterations": int(result.iterations),
+        "evaluations": int(result.evaluations),
+        "runtime_seconds": float(result.runtime_seconds),
+        "best_attempt_index": int(result.best_attempt_index),
+        "attempt_count": len(result.attempts),
+        "maximum_recalculated_relative_error": float(
+            result.metrics["maximum_absolute_relative_residual"]
+        ),
         "concentrations": rows,
-        "attempts": [
-            {
-                "initial": initial,
-                "estimated": [float(value) for value in result.x],
-                "objective": float(result.fun),
-                "success": bool(result.success),
-            }
-            for initial, result in zip(initial_values, attempts, strict=False)
-        ],
+        "residuals": [record.to_dict() for record in result.residuals],
+        "attempts": attempts,
+        "target_sha256": result.target_sha256,
+        "provenance": {
+            "inversion_api": "pyages.calibration.invert_lpm",
+            "pyages_version": __version__,
+            "config_sha256": config_sha256,
+            "observation_sha256": observation_sha256,
+            "target_sha256": result.target_sha256,
+            "coordinate_system": coordinate_system,
+        },
     }
 
 
@@ -288,4 +299,28 @@ def _write_case_result(summary: dict, target: Path) -> None:
 
 
 if __name__ == "__main__":
-    print(json.dumps(invert(), indent=2))
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--observations", type=Path, default=OUTPUT_DIR)
+    parser.add_argument("--results", type=Path, default=RESULT_DIR)
+    parser.add_argument("--case", action="append", dest="case_ids")
+    parser.add_argument(
+        "--objective",
+        choices=[*OBJECTIVE_NAMES, "weighted_l2"],
+        default=None,
+    )
+    args = parser.parse_args()
+    print(
+        json.dumps(
+            invert(
+                config_path=args.config,
+                observation_dir=args.observations,
+                result_dir=args.results,
+                case_ids=None if args.case_ids is None else set(args.case_ids),
+                objective_name=args.objective,
+            ),
+            indent=2,
+        )
+    )

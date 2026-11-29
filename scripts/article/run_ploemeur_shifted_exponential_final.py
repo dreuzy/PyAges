@@ -1060,6 +1060,8 @@ def _manifest_sources() -> tuple[Path, ...]:
     return (
         Path(__file__),
         ROOT / "pyages/calibration/methods/mh/diagnostics.py",
+        ROOT / "scripts/common/provenance.py",
+        ROOT / "scripts/common/publication_plotting.py",
         ROOT / "scripts/common/reporting.py",
         ROOT / "sites/ploemeur/scripts/prepare_observations.py",
         ROOT / "pyages/lpm/samples/analysis.py",
@@ -1118,6 +1120,11 @@ def _manifest(output: Path, lengths: dict[str, int]) -> None:
                 "central rank-normalized folded split-R-hat with bulk/tail ESS "
                 "from pyages.calibration.methods.mh.diagnostics"
             ),
+            "convergence_thresholds": {
+                "split_rhat": {"operator": "<", "value": MAX_RHAT},
+                "bulk_ess": {"operator": ">=", "value": MIN_ESS},
+                "tail_ess": {"operator": ">=", "value": MIN_ESS},
+            },
             "posterior_pairing": "complete row only",
         },
         "source_sha256": {_path_label(path): _sha256(path) for path in sources},
