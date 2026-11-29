@@ -32,8 +32,9 @@ class LpmDefinition:
     Parameters
     ----------
     model_class : type
-        Concrete ``LpmBase`` subclass. Its constructor must accept the keyword
-        argument ``directory_lpm``.
+        Concrete ``LpmBase`` subclass. Its constructor must be callable with
+        only the keyword argument ``directory_lpm``; all scientific parameters
+        therefore need defaults.
     parameter_directory : str or pathlib.Path
         Root directory containing ``<entry-point-name>/params.yaml``.
     api_version : int, default=1
@@ -55,13 +56,15 @@ class LpmDefinition:
     api_version: int = LPM_PLUGIN_API_VERSION
 
     def __post_init__(self) -> None:
-        """Store ``parameter_directory`` as a :class:`~pathlib.Path`.
+        """Store ``parameter_directory`` as a stable absolute path.
 
         The registry later verifies the API version, model base class, and
-        parameter file after the user selects this plugin. Performing only the
-        lossless path conversion here keeps this public record lightweight.
+        parameter file after the user selects this plugin. Resolving the path
+        here keeps a cached definition stable across later working-directory
+        changes without loading or parsing the parameter file.
         """
-        object.__setattr__(self, "parameter_directory", Path(self.parameter_directory))
+        parameter_directory = Path(self.parameter_directory).expanduser().resolve()
+        object.__setattr__(self, "parameter_directory", parameter_directory)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,8 +91,9 @@ class LpmProvenance:
     Notes
     -----
     The record is immutable and is attached by the factory after successful
-    construction. Workflow manifests serialize it so an explicit parameter
-    override remains distinguishable from the provider's packaged defaults.
+    construction. Workflow manifests serialize it so an override with different
+    parameter bytes remains distinguishable from the packaged defaults. An
+    exact byte-for-byte copy intentionally has the same content identity.
     """
 
     model_name: str

@@ -153,7 +153,7 @@ Move into the generated directory and install it in editable mode:
 
 ```console
 cd pyages-lpm-my-model
-python -m pip install -e .
+python -m pip install -e ".[test]"
 ```
 
 Editable installation records the plugin metadata while leaving the source
@@ -209,6 +209,10 @@ model = build_lpm("my_model", directory_lpm="study_lpm_parameters")
 
 The override directory must contain `my_model/params.yaml`.
 
+The YAML `init` fields are calibration starts. `build_lpm()` preserves the
+constructor defaults; call `model.load_initial_parameters()` before a forward
+calculation when you explicitly want to apply those YAML values.
+
 ## 7. Compare the two maintained examples
 
 The repository includes two complete, independently installable plugins. They
@@ -224,7 +228,7 @@ Try the SciPy-backed gamma example:
 
 ```console
 cd examples/templates/external_lpm_plugin_scipy
-python -m pip install -e .
+python -m pip install -e ".[test]"
 pyages check lpm gamma_mean
 pytest
 ```
@@ -233,7 +237,7 @@ Try the independent bounded-power example:
 
 ```console
 cd examples/templates/external_lpm_plugin
-python -m pip install -e .
+python -m pip install -e ".[test]"
 pyages check lpm bounded_power
 pytest
 ```

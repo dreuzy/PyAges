@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -92,7 +93,12 @@ def isolated_external_catalog(monkeypatch):
     registry._reset_registry_state_for_tests()
 
 
-def _parameter_root(tmp_path: Path, *, initial: float = 10.0) -> Path:
+def _parameter_root(
+    tmp_path: Path,
+    *,
+    initial: float = 10.0,
+    unit: str = "year",
+) -> Path:
     root = tmp_path / f"parameters-{initial:g}"
     model = root / "external_test"
     model.mkdir(parents=True)
@@ -103,7 +109,7 @@ version: 1
 parameters:
   - name: scale
     label: scale
-    unit: year
+    unit: {unit}
     description: Uniform support.
     domain: {{min: 0.0, min_inclusive: false, max: null}}
     calibration_range: [1.0, 100.0]
@@ -170,7 +176,11 @@ def test_build_loads_once_and_uses_packaged_parameters(monkeypatch, tmp_path) ->
     assert first.provenance.provider_distribution == "unknown"
     assert first.provenance.provider_version == "unknown"
     assert first.provenance.entry_point_target == "example.model:definition"
-    assert len(first.provenance.parameters_sha256) == 64
+    parameter_file = parameter_root / "external_test" / "params.yaml"
+    assert (
+        first.provenance.parameters_sha256
+        == hashlib.sha256(parameter_file.read_bytes()).hexdigest()
+    )
 
 
 def test_explicit_parameter_directory_has_priority(monkeypatch, tmp_path) -> None:
@@ -187,6 +197,72 @@ def test_explicit_parameter_directory_has_priority(monkeypatch, tmp_path) -> Non
 
     assert model.lpm_data_directory == override
     assert model.param_init() == [20.0]
+    assert model.p == {"scale": 10.0}
+
+
+def test_declared_parameter_units_must_match_the_model(monkeypatch, tmp_path) -> None:
+    parameter_root = _parameter_root(tmp_path, unit="day")
+    _advertise(
+        monkeypatch,
+        FakeEntryPoint(
+            "external_test",
+            "example.model:definition",
+            LpmDefinition(ExternalTestLpm, parameter_root),
+        ),
+    )
+
+    with pytest.raises(ValueError, match="units do not match the model"):
+        build_lpm("external_test")
+
+
+def test_construction_hashes_the_same_parameter_bytes_it_parses(
+    monkeypatch, tmp_path
+) -> None:
+    parameter_root = _parameter_root(tmp_path)
+    parameter_file = (parameter_root / "external_test" / "params.yaml").resolve()
+    entry_point = FakeEntryPoint(
+        "external_test",
+        "example.model:definition",
+        LpmDefinition(ExternalTestLpm, parameter_root),
+    )
+    _advertise(monkeypatch, entry_point)
+    real_read_bytes = Path.read_bytes
+    reads = 0
+
+    def counted_read_bytes(path: Path) -> bytes:
+        nonlocal reads
+        if path.resolve() == parameter_file:
+            reads += 1
+        return real_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", counted_read_bytes)
+
+    model = build_lpm("external_test")
+
+    assert model.provenance is not None
+    assert reads == 1
+
+
+def test_relative_provider_directory_is_stable_after_chdir(
+    monkeypatch, tmp_path
+) -> None:
+    parameter_root = _parameter_root(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    definition = LpmDefinition(ExternalTestLpm, parameter_root.name)
+    assert definition.parameter_directory == parameter_root.resolve()
+    monkeypatch.chdir(tmp_path.parent)
+    _advertise(
+        monkeypatch,
+        FakeEntryPoint(
+            "external_test",
+            "example.model:definition",
+            definition,
+        ),
+    )
+
+    model = build_lpm("external_test")
+
+    assert model.lpm_data_directory == parameter_root.resolve()
 
 
 def test_conflict_is_reported_without_loading_either_plugin(
@@ -207,15 +283,40 @@ def test_conflict_is_reported_without_loading_either_plugin(
     assert first.load_count == second.load_count == 0
 
 
-def test_incompatible_plugin_api_is_rejected(monkeypatch, tmp_path) -> None:
+@pytest.mark.parametrize("api_version", [999, True, 1.0])
+def test_incompatible_plugin_api_is_rejected(
+    monkeypatch, tmp_path, api_version
+) -> None:
     entry_point = FakeEntryPoint(
         "external_test",
         "example.model:definition",
-        LpmDefinition(ExternalTestLpm, _parameter_root(tmp_path), api_version=999),
+        LpmDefinition(
+            ExternalTestLpm,
+            _parameter_root(tmp_path),
+            api_version=api_version,
+        ),
     )
     _advertise(monkeypatch, entry_point)
 
-    with pytest.raises(registry.InvalidLpmPlugin, match="api_version=999"):
+    with pytest.raises(registry.InvalidLpmPlugin, match="api_version="):
+        build_lpm("external_test")
+
+
+def test_plugin_constructor_must_work_with_only_the_parameter_directory(
+    monkeypatch, tmp_path
+) -> None:
+    class RequiredScientificArgumentLpm(ExternalTestLpm):
+        def __init__(self, required_scale, directory_lpm=None):
+            super().__init__(required_scale, directory_lpm)
+
+    entry_point = FakeEntryPoint(
+        "external_test",
+        "example.model:definition",
+        LpmDefinition(RequiredScientificArgumentLpm, _parameter_root(tmp_path)),
+    )
+    _advertise(monkeypatch, entry_point)
+
+    with pytest.raises(registry.InvalidLpmPlugin, match="constructible with only"):
         build_lpm("external_test")
 
 

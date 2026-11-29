@@ -7,6 +7,19 @@ Before 1.0, incompatible public changes are identified explicitly below.
 
 ## Unreleased
 
+### Fixed
+
+- Hardened the external-LPM boundary by validating declared YAML units against
+  constructor units, rejecting boolean numeric fields, unknown domain keys,
+  non-integral plugin API versions, abstract models, and constructors that
+  require undisclosed scientific arguments.
+- Stabilized LPM parameter roots as absolute paths and derive construction
+  provenance from the exact cached bytes used to parse the parameter schema,
+  avoiding working-directory drift and a parameter-file hashing race.
+- Clarified that YAML `init` values are calibration starts rather than implicit
+  replacements for constructor defaults, and added an installable `test` extra
+  to generated and maintained external-LPM projects.
+
 ## 1.0.2 - 2026-11-29
 
 ### Added

@@ -11,11 +11,11 @@ the complete core node-ID list.
 
 | Scope | Collected cases | Modules |
 |---|---|---|
-| Standard selection | 1857 | 149 |
+| Standard selection | 1881 | 149 |
 | Extensive opt-in | 16 | 9 |
-| Core including extensive | 1873 | 149 |
-| TracerLPM validation | 67 | 9 |
-| All documented pytest scopes | 1940 | 158 |
+| Core including extensive | 1897 | 149 |
+| TracerLPM validation | 71 | 10 |
+| All documented pytest scopes | 1968 | 159 |
 
 ## Cases by area
 
@@ -27,14 +27,14 @@ the complete core node-ID list.
 | Concentration handling | `tests/concentrations/` | Unit / data contract | Chronicle loading and concentration-series behavior | Standard CI | 3 | 56 |
 | Configuration | `tests/config/` | Unit / contract | Validated models, runtime options, and portable path resolution | Standard CI | 4 | 118 |
 | Convolution | `tests/convolution/` | Analytical / scientific | Concentration convolution, numerical identities, settings, and tracer coupling | Standard CI | 6 | 268 |
-| Input/output | `tests/data_io/` | Unit / data contract | LPM parameter parsing and serialization | Standard CI | 3 | 67 |
+| Input/output | `tests/data_io/` | Unit / data contract | LPM parameter parsing and serialization | Standard CI | 3 | 77 |
 | Examples and case studies | `tests/examples/` | Integration / golden | Runnable examples, helper contracts, reproduction modes, and accepted outputs | Standard CI | 16 | 55 |
-| Lumped-parameter models | `tests/lpm/` | Analytical / unit / golden | Distributions, moments, mixtures, registries, parameters, and generated values | Standard CI | 18 | 297 |
+| Lumped-parameter models | `tests/lpm/` | Analytical / unit / golden | Distributions, moments, mixtures, registries, parameters, and generated values | Standard CI | 18 | 303 |
 | Ploemeur field case | `tests/ploemeur/` | Field integration / golden | Preparation, configuration, reference convolution, paths, and workflow outputs | Standard CI; selected extensive cases | 8 | 61 |
-| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 25 | 160 |
+| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 25 | 168 |
 | Environmental tracers | `tests/tracer/` | Scientific unit / contract | Decay, distributed inputs, tracer configuration, and public tracer behavior | Standard CI | 10 | 77 |
 | Installed workflows | `tests/workflows/` | Integration / contract | Plotting runtime and single-date workflow behavior | Standard CI and package smoke test | 12 | 82 |
-| TracerLPM cross-software validation | `validation/tracerlpm/` | Cross-software validation | Mappings, reference inputs, observations, pilots, comparisons, and summaries | TracerLPM validation job | 9 | 67 |
+| TracerLPM cross-software validation | `validation/tracerlpm/` | Cross-software validation | Mappings, reference inputs, observations, pilots, comparisons, and summaries | TracerLPM validation job | 10 | 71 |
 
 ## Modules
 
@@ -87,7 +87,7 @@ the complete core node-ID list.
 | `tests/convolution/test_convolution_scientific.py` | Analytical / scientific | Convolution scientific within convolution. | 75 | 0 |
 | `tests/convolution/test_convolution_settings.py` | Analytical / scientific | Convolution settings within convolution. | 41 | 0 |
 | `tests/convolution/test_piecewise_uniform_basis.py` | Analytical / scientific | Piecewise uniform basis within convolution. | 5 | 0 |
-| `tests/data_io/test_lpm_params.py` | Unit / data contract | LPM params within input/output. | 49 | 0 |
+| `tests/data_io/test_lpm_params.py` | Unit / data contract | LPM params within input/output. | 59 | 0 |
 | `tests/data_io/test_lpm_results.py` | Unit / data contract | LPM results within input/output. | 3 | 0 |
 | `tests/data_io/test_mh_results.py` | Unit / data contract | Metropolis-Hastings results within input/output. | 15 | 0 |
 | `tests/examples/test_albuquerque_helpers.py` | Integration / golden | Albuquerque helpers within examples and case studies. | 2 | 0 |
@@ -118,7 +118,7 @@ the complete core node-ID list.
 | `tests/lpm/test_lpm_models.py` | Analytical / unit / golden | LPM models within lumped-parameter models. | 26 | 0 |
 | `tests/lpm/test_lpm_moments_golden.py` | Golden regression | LPM moments golden within lumped-parameter models. | 11 | 0 |
 | `tests/lpm/test_lpm_params_yaml.py` | Analytical / unit / golden | LPM params YAML within lumped-parameter models. | 27 | 0 |
-| `tests/lpm/test_lpm_plugins.py` | Analytical / unit / golden | LPM plugins within lumped-parameter models. | 13 | 0 |
+| `tests/lpm/test_lpm_plugins.py` | Analytical / unit / golden | LPM plugins within lumped-parameter models. | 19 | 0 |
 | `tests/lpm/test_lpm_sample_table.py` | Analytical / unit / golden | LPM sample table within lumped-parameter models. | 15 | 0 |
 | `tests/lpm/test_model_summary.py` | Analytical / unit / golden | Model summary within lumped-parameter models. | 3 | 0 |
 | `tests/lpm/test_posterior_row_pairing.py` | Analytical / unit / golden | Posterior row pairing within lumped-parameter models. | 1 | 0 |
@@ -132,8 +132,8 @@ the complete core node-ID list.
 | `tests/ploemeur/test_ploemeur_workflow.py` | Extensive scientific | Ploemeur workflow within ploemeur field case. | 6 | 1 |
 | `tests/ploemeur/test_ploemeur_workflow_paths.py` | Field integration / golden | Ploemeur workflow paths within ploemeur field case. | 4 | 0 |
 | `tests/ploemeur/test_prepare_observations.py` | Field integration / golden | Prepare observations within ploemeur field case. | 4 | 0 |
-| `tests/scripts/article/test_article_campaign.py` | Integration / reproducibility | Article campaign within scientific orchestration. | 25 | 0 |
-| `tests/scripts/article/test_article_campaign_comparison.py` | Integration / reproducibility | Article campaign comparison within scientific orchestration. | 7 | 0 |
+| `tests/scripts/article/test_article_campaign.py` | Integration / reproducibility | Article campaign within scientific orchestration. | 30 | 0 |
+| `tests/scripts/article/test_article_campaign_comparison.py` | Integration / reproducibility | Article campaign comparison within scientific orchestration. | 10 | 0 |
 | `tests/scripts/article/test_article_helpers.py` | Integration / reproducibility | Article helpers within scientific orchestration. | 2 | 0 |
 | `tests/scripts/article/test_article_support.py` | Integration / reproducibility | Article support within scientific orchestration. | 21 | 0 |
 | `tests/scripts/article/test_holten_prior_robustness.py` | Integration / reproducibility | Holten prior robustness within scientific orchestration. | 3 | 0 |
@@ -193,6 +193,7 @@ the complete core node-ID list.
 | `validation/tracerlpm/benchmark/tests/test_generate_inputs.py` | Cross-software validation | Generate inputs within tracerlpm cross-software validation. | 2 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_inversion_pilot.py` | Cross-software validation | Inversion pilot within tracerlpm cross-software validation. | 9 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_mappings.py` | Cross-software validation | Mappings within tracerlpm cross-software validation. | 24 | 0 |
+| `validation/tracerlpm/benchmark/tests/test_objective_benchmark.py` | Cross-software validation | Objective benchmark within tracerlpm cross-software validation. | 4 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_observations.py` | Cross-software validation | Observations within tracerlpm cross-software validation. | 1 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_reference.py` | Cross-software validation | Reference within tracerlpm cross-software validation. | 9 | 0 |
 | `validation/tracerlpm/benchmark/tests/test_remaining_shards.py` | Cross-software validation | Remaining shards within tracerlpm cross-software validation. | 4 | 0 |

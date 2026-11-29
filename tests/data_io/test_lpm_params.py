@@ -74,6 +74,7 @@ def test_load_parameter_schema_is_typed_and_immutable(tmp_path) -> None:
     assert schema.names == ("mu",)
     assert schema.parameters[0].calibration_range == (0.1, 100.0)
     assert schema.parameters[0].init == 10.0
+    assert schema.parameters[0].unit is None
     returned_ranges = schema.calibration_ranges
     returned_ranges["mu"] = (1.0, 2.0)
     assert schema.calibration_ranges["mu"] == (0.1, 100.0)
@@ -117,6 +118,82 @@ def test_explicit_domain_is_distinct_from_the_calibration_range() -> None:
     assert not parameter.domain.minimum_inclusive
     assert parameter.domain.maximum is None
     assert parameter.calibration_range == (0.1, 100.0)
+
+
+def test_declared_unit_is_validated_and_retained() -> None:
+    schema = lpm_params.parse_parameter_schema(
+        {
+            "model": "custom",
+            "parameters": [
+                {
+                    "name": "mu",
+                    "unit": "year",
+                    "calibration_range": [0.1, 100.0],
+                    "init": 10.0,
+                }
+            ],
+        }
+    )
+
+    assert schema.parameters[0].unit == "year"
+
+
+@pytest.mark.parametrize("unit", [None, "", "   ", 1, True])
+def test_declared_unit_must_be_a_nonempty_string(unit) -> None:
+    with pytest.raises(lpm_params.LPMParamsError, match="unit.*non-empty string"):
+        lpm_params.parse_parameter_schema(
+            {
+                "model": "custom",
+                "parameters": [
+                    {
+                        "name": "mu",
+                        "unit": unit,
+                        "calibration_range": [0.1, 100.0],
+                        "init": 10.0,
+                    }
+                ],
+            }
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("calibration_range", [True, 2.0]),
+        ("init", True),
+        ("step", True),
+    ],
+)
+def test_numeric_parameter_fields_reject_booleans(field, value) -> None:
+    parameter = {
+        "name": "mu",
+        "calibration_range": [1.0, 2.0],
+        "init": 1.5,
+        "step": 0.1,
+    }
+    parameter[field] = value
+
+    with pytest.raises(lpm_params.LPMParamsError):
+        lpm_params.parse_parameter_schema(
+            {"model": "custom", "parameters": [parameter]}
+        )
+
+
+def test_domain_rejects_unknown_fields_instead_of_weakening_limits() -> None:
+    with pytest.raises(lpm_params.LPMParamsError, match="unsupported fields.*minimum"):
+        lpm_params.parse_parameter_schema(
+            {
+                "model": "custom",
+                "parameters": [
+                    {
+                        "name": "mu",
+                        "domain": {"minimum": 0.0},
+                        "calibration_range": [-1.0, 1.0],
+                        "init": 0.0,
+                    }
+                ],
+            }
+        )
 
 
 @pytest.mark.parametrize("with_calibration_range", [False, True])

@@ -156,6 +156,7 @@ parameter = LPMParameterDefinition(
     init=10.0,
     step=1.0,
     prior=None,
+    unit="year",
 )
 ```
 

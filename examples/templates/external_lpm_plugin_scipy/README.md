@@ -10,7 +10,7 @@ a shape and scale. The example makes that short conversion explicit.
 From this directory, run:
 
 ```console
-python -m pip install -e .
+python -m pip install -e ".[test]"
 pyages list lpms
 pyages check lpm gamma_mean
 pytest
@@ -20,6 +20,10 @@ The editable installation records the `pyages.lpms` entry point from
 `pyproject.toml`. Listing models reads that metadata without importing the
 plugin. PyAges imports `model:definition` only when `gamma_mean` is built or
 checked.
+
+The YAML `init` values are calibration starts. `build_lpm()` preserves the
+constructor defaults until a caller explicitly invokes
+`load_initial_parameters()` or a calibration method selects its start.
 
 ## Read the files in this order
 

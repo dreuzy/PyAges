@@ -225,6 +225,9 @@ def _plugin_pyproject(name: str, module_name: str, base: str) -> str:
         requires-python = ">=3.12,<3.15"
         dependencies = {TEMPLATE_VARIANTS[base].plugin_dependencies}
 
+        [project.optional-dependencies]
+        test = ["pytest>=9,<10"]
+
         # Replace these placeholders before publishing the plugin.
         [project.urls]
         Documentation = "https://example.invalid/{distribution_name}/documentation"
@@ -287,7 +290,7 @@ def _plugin_readme(name: str, module_name: str, base: str) -> str:
         Run these commands from this directory:
 
         ```console
-        python -m pip install -e .
+        python -m pip install -e ".[test]"
         pyages list lpms
         pyages check lpm {name}
         pytest
@@ -296,6 +299,10 @@ def _plugin_readme(name: str, module_name: str, base: str) -> str:
         `pyages check lpm` validates packaging, parameters, probability methods,
         moments, vectorization, and convolution integration. It does not replace
         scientific validation against analytical results or trusted data.
+
+        `init` values are calibration starts. `build_lpm()` initially preserves
+        the model constructor defaults; call `load_initial_parameters()` when a
+        forward calculation should explicitly use the YAML starts.
 
         ## How discovery works
 

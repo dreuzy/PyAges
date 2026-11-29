@@ -367,7 +367,10 @@ def test_cli_new_lpm_plugin_writes_complete_root_project(tmp_path, monkeypatch) 
     assert metadata["project"]["license"] == "CECILL-2.1"
     assert metadata["project"]["authors"] == [{"name": "Replace with your name"}]
     assert "pyages>=1.0.2,<2" in metadata["project"]["dependencies"]
+    assert metadata["project"]["optional-dependencies"]["test"] == ["pytest>=9,<10"]
     assert set(metadata["project"]["urls"]) == {"Documentation", "Source"}
+    assert 'python -m pip install -e ".[test]"' in readme
+    assert "constructor defaults" in readme
     compile(source, str(model), "exec")
     compile(init_source, "generated-plugin:__init__", "exec")
     compile(test_source, "generated-plugin:test_model", "exec")
@@ -394,6 +397,7 @@ def test_cli_new_lpm_plugin_writes_scipy_adapter(tmp_path, monkeypatch) -> None:
     assert "scipy_dist = gamma" in source
     assert '"scipy>=1.14,<1.19"' in pyproject
     assert "pyages>=1.0.2,<2" in metadata["project"]["dependencies"]
+    assert metadata["project"]["optional-dependencies"]["test"] == ["pytest>=9,<10"]
     assert metadata["project"]["readme"] == "README.md"
     assert metadata["project"]["license"] == "CECILL-2.1"
     assert "SciPy supplies the standard probability functions" in readme

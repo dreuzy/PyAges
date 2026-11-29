@@ -94,6 +94,15 @@ réécrivant rétroactivement un manifeste historique.
 Le bilan consolidé de la campagne finale est conservé dans
 [`reports/final_article_simulations_status.md`](reports/final_article_simulations_status.md).
 
+La matrice de rédaction fondée sur la campagne fraîche `1.0.2`, avec chaque
+affirmation reliée à sa preuve quantitative et un squelette de la section
+Résultats, est conservée dans
+[`reports/article_claim_evidence_matrix_1.0.2.md`](reports/article_claim_evidence_matrix_1.0.2.md).
+Les légendes de travail associées sont dans
+[`reports/article_caption_drafts_1.0.2.md`](reports/article_caption_drafts_1.0.2.md).
+Un premier texte anglais de la section Résultats est disponible dans
+[`reports/article_results_draft_1.0.2.md`](reports/article_results_draft_1.0.2.md).
+
 ## Code Git et archive scientifique
 
 Les résultats volumineux ne doivent pas être ajoutés au dépôt Git. En revanche,

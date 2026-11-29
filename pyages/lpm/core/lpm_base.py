@@ -117,6 +117,11 @@ class LpmBase(abc.ABC):
                 "parameter_units must match parameter_values "
                 f"(missing={missing}, extra={extra})"
             )
+        if any(
+            not isinstance(unit, str) or not unit.strip()
+            for unit in parameter_units.values()
+        ):
+            raise ValueError("LPM parameter units must be non-empty strings")
         try:
             finite_parameters = all(
                 np.isfinite(float(value)) for value in parameter_values.values()
@@ -130,12 +135,13 @@ class LpmBase(abc.ABC):
         # Dictionary order is the canonical parameter-vector order.
         self.p = dict(parameter_values)
         self.__u = dict(parameter_units)
-        self._directory_lpm = Path(directory_lpm)
+        self._directory_lpm = Path(directory_lpm).expanduser().resolve()
         self._provenance: LpmProvenance | None = None
         self._param_manager = ParameterManager(
             model_name=name,
             directory_lpm=self._directory_lpm,
             parameter_names=parameter_names,
+            parameter_units=self.__u,
         )
         if not self._param_manager.param_within_domain(self.p):
             raise ValueError(
@@ -228,6 +234,11 @@ class LpmBase(abc.ABC):
         construction deliberately leaves this value unset.
         """
         return self._provenance
+
+    @property
+    def _parameter_document_sha256(self) -> str:
+        """Return the digest captured with this model's validated YAML schema."""
+        return self._param_manager.parameters_sha256
 
     def _attach_provenance(self, provenance: LpmProvenance) -> None:
         """Attach factory-resolved provenance exactly once."""

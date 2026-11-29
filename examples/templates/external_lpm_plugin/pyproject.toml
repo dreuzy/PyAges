@@ -15,6 +15,9 @@ authors = [{name = "Jean-Raynald de Dreuzy"}]
 requires-python = ">=3.12,<3.15"
 dependencies = ["pyages>=1.0.2,<2", "numpy>=2,<3"]
 
+[project.optional-dependencies]
+test = ["pytest>=9,<10"]
+
 [project.urls]
 Documentation = "https://github.com/dreuzy/PyAges/tree/main/docs/user-guide"
 Source = "https://github.com/dreuzy/PyAges/tree/main/examples/templates/external_lpm_plugin"

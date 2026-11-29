@@ -107,6 +107,8 @@ def test_constructor_rejects_inconsistent_or_nonfinite_metadata() -> None:
         _MinimalContinuousLpm({"mu": 10.0}, {})
     with pytest.raises(ValueError, match="finite numeric"):
         _MinimalContinuousLpm({"mu": math.nan}, {"mu": "year"})
+    with pytest.raises(ValueError, match="units must be non-empty strings"):
+        _MinimalContinuousLpm({"mu": 10.0}, {"mu": ""})
 
 
 def test_initial_parameters_are_read_without_mutating_the_model() -> None:

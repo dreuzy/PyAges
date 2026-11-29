@@ -167,8 +167,14 @@ The effective root must contain:
 parameters_for_this_study/my_model/params.yaml
 ```
 
-The override changes parameter metadata, not model code. Parameter names and
-units must still agree with the constructor.
+The override changes parameter metadata, not model code. Parameter names must
+still match the constructor, and every `unit` declared in YAML is checked
+against the corresponding constructor unit.
+
+`init` is a calibration starting value, not an implicit replacement for the
+constructor default. `build_lpm()` initially preserves constructor defaults.
+Call `model.load_initial_parameters()` when a forward calculation should use
+the YAML starts before a calibration method selects them itself.
 
 ## Choosing a model base
 
@@ -313,8 +319,9 @@ Every factory-built model receives immutable provenance containing:
 - the SHA-256 digest of the exact `params.yaml` used.
 
 Single-date and temporal workflow manifests record this information. An
-explicit parameter override therefore changes the recorded YAML digest even
-when the package version remains the same.
+explicit parameter override with different bytes changes the recorded YAML
+digest even when the package version remains the same. A byte-for-byte copy has
+the same digest because provenance identifies content rather than path.
 
 You can inspect provenance directly:
 
@@ -341,7 +348,7 @@ An editable installation uses the same discovery mechanism as a released
 wheel:
 
 ```console
-python -m pip install -e path/to/pyages-lpm-my-model
+python -m pip install -e "path/to/pyages-lpm-my-model[test]"
 pyages check lpm my_model
 ```
 

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CECILL-2.1
 # This file turns a short model name and optional data directory into an LPM.
 # It asks the registry for the matching class, then returns an instance using
-# either its configured initial parameters or draws inside calibration ranges.
+# either its constructor defaults or draws inside calibration ranges.
 
 """
 Factory utilities for LPM model construction and initialization.
@@ -49,8 +49,9 @@ class _LpmConstructor(Protocol):
     """Static constructor shape required from every registered model class.
 
     Concrete classes may expose additional scientific parameters, but the
-    factory always constructs their default state through ``directory_lpm`` so
-    YAML initialization and validation follow one common path.
+    factory constructs their default state through ``directory_lpm`` so YAML
+    metadata validation follows one common path. YAML ``init`` values remain
+    explicit calibration starts exposed by :meth:`LpmBase.param_init`.
     """
 
     def __call__(self, *, directory_lpm: str | Path) -> LpmBase:
@@ -82,7 +83,8 @@ def _resolve_directory(
     This function establishes precedence only. Existence, schema, parameter
     names, and domains are validated during model construction.
     """
-    return Path(directory_lpm) if directory_lpm is not None else default_directory
+    selected = Path(directory_lpm) if directory_lpm is not None else default_directory
+    return selected.expanduser().resolve()
 
 
 def _parameters_sha256(directory: Path, model_name: str) -> str:
@@ -98,13 +100,13 @@ def _parameters_sha256(directory: Path, model_name: str) -> str:
 
 def _provenance_for(
     resolved_definition: ResolvedLpmDefinition,
-    directory: Path,
+    parameters_sha256: str,
 ) -> LpmProvenance:
     """Create immutable provenance for one resolved provider and parameter root.
 
-    The caller must pass the same directory used for construction. This keeps
-    an explicit study override visible through a different parameter-file hash
-    even when provider name and version remain unchanged.
+    The caller must pass the digest captured from the same bytes used for model
+    construction. This keeps schema validation and provenance atomic with
+    respect to changes of the parameter file.
     """
     return LpmProvenance(
         model_name=resolved_definition.name,
@@ -112,7 +114,7 @@ def _provenance_for(
         provider_version=resolved_definition.provider_version,
         entry_point_target=resolved_definition.entry_point_target,
         plugin_api_version=resolved_definition.definition.api_version,
-        parameters_sha256=_parameters_sha256(directory, resolved_definition.name),
+        parameters_sha256=parameters_sha256,
     )
 
 
@@ -183,7 +185,10 @@ def describe_lpm_provenance(
         directory_lpm,
         resolved_definition.definition.parameter_directory,
     )
-    return _provenance_for(resolved_definition, resolved_dir)
+    return _provenance_for(
+        resolved_definition,
+        _parameters_sha256(resolved_dir, resolved_definition.name),
+    )
 
 
 def build_lpm(
@@ -210,8 +215,10 @@ def build_lpm(
     Returns
     -------
     LpmBase
-        Fully initialized model using values from the effective
-        ``<lpm_type>/params.yaml`` file.
+        Model in its constructor-default state, bound to and validated against
+        the effective ``<lpm_type>/params.yaml`` file. YAML calibration starts
+        are available through :meth:`LpmBase.param_init` and can be applied
+        explicitly with :meth:`LpmBase.load_initial_parameters`.
 
     Raises
     ------
@@ -256,7 +263,10 @@ def build_lpm(
             f"LPM plugin name mismatch: entry point '{lpm_type}' constructed "
             f"a model named '{model.name}'"
         )
-    provenance = _provenance_for(resolved_definition, resolved_dir)
+    provenance = _provenance_for(
+        resolved_definition,
+        model._parameter_document_sha256,
+    )
     model._attach_provenance(provenance)
     return model
 
@@ -270,8 +280,8 @@ def build_random_lpm(
 
     Construction, plugin loading, parameter-directory precedence, and
     provenance are identical to :func:`build_lpm`. After construction,
-    :meth:`LpmBase.random_uniform` replaces the YAML initial values with a
-    uniform draw over each declared calibration interval.
+    :meth:`LpmBase.random_uniform` replaces the constructor-default values with
+    a uniform draw over each declared calibration interval.
 
     Parameters
     ----------

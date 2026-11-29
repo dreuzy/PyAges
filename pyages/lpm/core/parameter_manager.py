@@ -47,6 +47,9 @@ class ParameterManager:
     parameter_names : list[str]
         Complete parameter-name sequence declared by the model.  Its order is
         the canonical calibration-vector order.
+    parameter_units : mapping of str to str, optional
+        Constructor-declared units. Every unit present in YAML must agree with
+        this mapping. Omission keeps direct legacy manager use name-only.
 
     Attributes
     ----------
@@ -65,7 +68,11 @@ class ParameterManager:
     """
 
     def __init__(
-        self, model_name: str, directory_lpm: str | Path, parameter_names: list[str]
+        self,
+        model_name: str,
+        directory_lpm: str | Path,
+        parameter_names: list[str],
+        parameter_units: Mapping[str, str] | None = None,
     ) -> None:
         """Load one schema snapshot and bind it to constructor parameter order.
 
@@ -75,8 +82,11 @@ class ParameterManager:
         follow ``parameter_names`` rather than YAML order.
         """
         self._model_name = model_name
-        self._directory_lpm = Path(directory_lpm)
+        self._directory_lpm = Path(directory_lpm).expanduser().resolve()
         self._parameter_names = list(parameter_names)
+        self._parameter_units = (
+            None if parameter_units is None else dict(parameter_units)
+        )
         if not self._parameter_names or any(
             not isinstance(name, str) or not name for name in self._parameter_names
         ):
@@ -87,6 +97,7 @@ class ParameterManager:
         self._calibration_max: dict[str, float] = {}
         self._domains: dict[str, lpm_params.LPMParameterDomain] = {}
         self._schema: lpm_params.LPMParameterSchema
+        self._parameters_sha256: str
         self._load_parameter_metadata()
 
     def _params_file_path(self) -> Path:
@@ -109,7 +120,7 @@ class ParameterManager:
                 f"Missing params.yaml for {self._model_name} "
                 "(required for calibration ranges)."
             )
-        schema = lpm_params.load_parameter_schema(
+        schema, parameters_sha256 = lpm_params._load_parameter_schema_snapshot(
             self._model_name,
             self._directory_lpm,
         )
@@ -122,7 +133,24 @@ class ParameterManager:
                 f"{self._model_name}: params.yaml names do not match the model "
                 f"(missing={missing}, extra={extra})"
             )
+        if self._parameter_units is not None:
+            declared_units = {
+                parameter.name: parameter.unit
+                for parameter in schema.parameters
+                if parameter.unit is not None
+            }
+            mismatched_units = {
+                name: (declared_unit, self._parameter_units[name])
+                for name, declared_unit in declared_units.items()
+                if declared_unit != self._parameter_units[name]
+            }
+            if mismatched_units:
+                raise ValueError(
+                    f"{self._model_name}: params.yaml units do not match the model "
+                    f"(mismatches={mismatched_units})"
+                )
         self._schema = schema
+        self._parameters_sha256 = parameters_sha256
         calibration_ranges = schema.calibration_ranges
         self._calibration_min = {
             name: calibration_range[0]
@@ -133,6 +161,11 @@ class ParameterManager:
             for name, calibration_range in calibration_ranges.items()
         }
         self._domains = schema.domains
+
+    @property
+    def parameters_sha256(self) -> str:
+        """Return the digest of the exact parameter bytes parsed at construction."""
+        return self._parameters_sha256
 
     def initial_values(self) -> dict[str, float]:
         """Return a fresh mapping of YAML starts in constructor-defined order.

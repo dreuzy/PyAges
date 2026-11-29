@@ -13,6 +13,7 @@ and content-keyed caching for validated documents and schemas.
 from __future__ import annotations
 
 import copy
+import hashlib
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +36,7 @@ class _CacheEntry:
     """One parsed file and the exact byte content for which it is valid."""
 
     fingerprint: bytes
+    parameters_sha256: str
     document: dict[str, Any]
     schema: LPMParameterSchema
 
@@ -81,6 +83,7 @@ def _read_cache_entry(model_name: str, data_dir: str | Path) -> _CacheEntry:
 
     entry = _CacheEntry(
         fingerprint=content,
+        parameters_sha256=hashlib.sha256(content).hexdigest(),
         document=document,
         schema=schema,
     )
@@ -122,10 +125,24 @@ def load_parameter_schema(
     """Load one validated immutable schema using content-aware cache reuse.
 
     The expected model name, field types, domains, calibration ranges, starts,
-    steps, priors, and units are validated by the shared parser. Missing,
-    unreadable, malformed, or inconsistent files raise :class:`LPMParamsError`.
+    steps, priors, and declared units are validated by the shared parser.
+    Missing, unreadable, malformed, or inconsistent files raise
+    :class:`LPMParamsError`.
     """
     return _read_cache_entry(model_name, data_dir).schema
+
+
+def _load_parameter_schema_snapshot(
+    model_name: str,
+    data_dir: str | Path,
+) -> tuple[LPMParameterSchema, str]:
+    """Return one schema and the digest of the exact bytes parsed for it.
+
+    Keeping both values in the same cache entry prevents construction
+    provenance from hashing a later revision of ``params.yaml``.
+    """
+    entry = _read_cache_entry(model_name, data_dir)
+    return entry.schema, entry.parameters_sha256
 
 
 def get_steps(

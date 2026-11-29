@@ -71,8 +71,9 @@ class LPMParameterDefinition:
 
     The record separates formula validity (``domain``), the finite search
     interval (``calibration_range``), the initial value, an optional positive
-    proposal step, and an optional immutable prior mapping. Descriptive YAML
-    fields remain documentation and are not required for numerical execution.
+    proposal step, an optional immutable prior mapping, and an optional
+    declared unit. Labels and descriptions remain documentation and are not
+    required for numerical execution.
     """
 
     name: str
@@ -81,6 +82,7 @@ class LPMParameterDefinition:
     init: float
     step: float | None
     prior: Mapping[str, Any] | None
+    unit: str | None = None
 
     def __deepcopy__(self, memo: dict[int, Any]) -> LPMParameterDefinition:
         """Reuse this immutable value in deep-copied LPM instances."""
@@ -169,6 +171,8 @@ def _thaw(value: Any) -> Any:
 
 def _finite_float(value: object, *, message: str) -> float:
     """Convert one value to a finite float or raise a schema error."""
+    if isinstance(value, bool):
+        raise LPMParamsError(message)
     if not isinstance(
         value,
         (str, bytes, bytearray, SupportsFloat, SupportsIndex),
@@ -211,6 +215,13 @@ def _validated_domain(
     if not isinstance(raw_domain, Mapping):
         raise LPMParamsError(
             f"{model_name}: domain for parameter {parameter_name!r} must be a mapping"
+        )
+    supported_keys = {"min", "max", "min_inclusive", "max_inclusive"}
+    unknown_keys = sorted(str(key) for key in set(raw_domain) - supported_keys)
+    if unknown_keys:
+        raise LPMParamsError(
+            f"{model_name}: domain for parameter {parameter_name!r} contains "
+            f"unsupported fields {unknown_keys}"
         )
     minimum = _optional_finite_float(
         raw_domain.get("min"),
@@ -451,6 +462,15 @@ def _parameter_definition(
     if not isinstance(name, str) or not name:
         raise LPMParamsError(f"{model_name}: parameter #{index + 1} has no valid name")
 
+    unit: str | None = None
+    if "unit" in raw_parameter:
+        raw_unit = raw_parameter["unit"]
+        if not isinstance(raw_unit, str) or not raw_unit.strip():
+            raise LPMParamsError(
+                f"{model_name}: unit for parameter {name!r} must be a non-empty string"
+            )
+        unit = raw_unit
+
     # Resolve the nested intervals before values that depend on them: physical
     # domain contains calibration range, which in turn contains the start.
     lower, upper = _validated_calibration_range(
@@ -514,6 +534,7 @@ def _parameter_definition(
         init=initial,
         step=step,
         prior=prior,
+        unit=unit,
     )
 
 

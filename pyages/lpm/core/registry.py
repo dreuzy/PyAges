@@ -17,6 +17,7 @@ models available.
 from __future__ import annotations
 
 import importlib
+import inspect
 import pkgutil
 import re
 from dataclasses import dataclass
@@ -49,8 +50,9 @@ class LpmCatalogItem:
     name : str
         Entry-point or built-in registration name.
     status : {"available", "conflict", "invalid"}
-        Whether the name has one usable provider, several competing providers,
-        or syntax incompatible with the canonical ``snake_case`` convention.
+        Whether the name has one unambiguous advertisement, several competing
+        providers, or syntax incompatible with the canonical ``snake_case``
+        convention. External code is not loaded to prove runtime usability.
     providers : tuple of str
         Human-readable distribution names and versions claiming the name.
     targets : tuple of str
@@ -368,7 +370,7 @@ def list_lpm_catalog() -> list[LpmCatalogItem]:
 
 
 def list_available_lpms() -> list[str]:
-    """Return sorted names that have exactly one usable provider.
+    """Return sorted names that have exactly one valid, unambiguous advertisement.
 
     Reading this list imports built-in modules but does not load external
     entry-point targets. Invalid and conflicting advertisements are omitted and
@@ -409,7 +411,10 @@ def _validate_external_definition(
             f"LPM plugin '{name}' from {candidate.provider_distribution} must expose "
             "an instance of pyages.lpm.extensions.LpmDefinition"
         )
-    if loaded.api_version != LPM_PLUGIN_API_VERSION:
+    if (
+        type(loaded.api_version) is not int
+        or loaded.api_version != LPM_PLUGIN_API_VERSION
+    ):
         raise InvalidLpmPlugin(
             f"LPM plugin '{name}' uses api_version={loaded.api_version}; "
             f"PyAges supports api_version={LPM_PLUGIN_API_VERSION}"
@@ -420,7 +425,16 @@ def _validate_external_definition(
         raise InvalidLpmPlugin(
             f"LPM plugin '{name}' model_class must inherit from LpmBase"
         )
+    if inspect.isabstract(loaded.model_class):
+        raise InvalidLpmPlugin(f"LPM plugin '{name}' model_class must be concrete")
     parameter_directory = Path(loaded.parameter_directory)
+    try:
+        inspect.signature(loaded.model_class).bind(directory_lpm=parameter_directory)
+    except (TypeError, ValueError) as exc:
+        raise InvalidLpmPlugin(
+            f"LPM plugin '{name}' model_class must be constructible with only "
+            "the keyword argument directory_lpm"
+        ) from exc
     parameter_file = parameter_directory / name / "params.yaml"
     if not parameter_file.is_file():
         raise InvalidLpmPlugin(
@@ -457,7 +471,7 @@ def get_lpm_definition(name: str) -> ResolvedLpmDefinition:
     Raises
     ------
     UnknownLPMType
-        If no usable provider advertises ``name`` or its syntax is invalid.
+        If no unambiguous provider advertises ``name`` or its syntax is invalid.
     LpmNameConflict
         If several installed providers claim the same name.
     LpmPluginLoadError
@@ -511,7 +525,7 @@ def get_lpm_definition(name: str) -> ResolvedLpmDefinition:
 
 
 def is_registered(name: str) -> bool:
-    """Return whether ``name`` currently has exactly one usable provider.
+    """Return whether ``name`` has one valid, unambiguous advertisement.
 
     A duplicate or malformed advertisement returns ``False`` even though it is
     visible in the diagnostic catalogue. External target code is not loaded.

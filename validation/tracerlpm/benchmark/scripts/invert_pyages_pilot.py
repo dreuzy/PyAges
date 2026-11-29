@@ -31,6 +31,7 @@ from .pyages_inversion_adapter import PARAMETER_NAMES, prepare_problem
 RESULT_DIR = BENCHMARK_ROOT / "generated" / "inversion"
 RESULT_SCHEMA_VERSION = 2
 OBJECTIVE_NAMES = ("relative_l1", "relative_l2", "uncertainty_l2")
+OPTIMIZER_NAMES = ("auto", "powell", "l-bfgs-b")
 
 
 def invert(
@@ -39,6 +40,7 @@ def invert(
     result_dir: Path = RESULT_DIR,
     case_ids: set[str] | None = None,
     objective_name: str | None = None,
+    optimizer_name: str | None = None,
 ) -> dict:
     """Run every selected inversion case and write its detailed result."""
     config_bytes = config_path.read_bytes()
@@ -56,6 +58,7 @@ def invert(
             case,
             observation_dir,
             objective=objective,
+            optimizer_name=optimizer_name,
             config_sha256=config_sha256,
         )
         _write_case_result(summary, result_dir / case["case_id"])
@@ -88,8 +91,39 @@ def _invert_case(
     observation_dir: Path,
     *,
     objective: ObjectiveSpec,
+    optimizer_name: str | None,
     config_sha256: str,
 ) -> dict:
+    observations, problem, adapter, starts, bounds, observation_sha256 = (
+        _prepare_case(config, case, observation_dir)
+    )
+    optimizer, options = _optimizer_settings(str(case["model"]), optimizer_name)
+    result = invert_lpm(
+        problem,
+        objective=objective,
+        optimizer=optimizer,
+        starts=starts,
+        options=options,
+    )
+    rows = _concentration_rows(observations, result.residuals)
+    return _build_summary(
+        case,
+        result,
+        bounds,
+        starts,
+        rows,
+        config_sha256=config_sha256,
+        observation_sha256=observation_sha256,
+        coordinate_system=adapter.coordinate_provenance(),
+    )
+
+
+def _prepare_case(
+    config: dict,
+    case: dict,
+    observation_dir: Path,
+) -> tuple:
+    """Build the immutable target inputs shared by execution and resume checks."""
     observations = _load_observations(observation_dir, case["case_id"])
     tracers = _load_tracers(observations, observation_dir)
     observed = np.asarray(
@@ -103,26 +137,38 @@ def _invert_case(
         scales,
         tracer_data_directory=SOURCE_REPOSITORY_ROOT / "data_core" / "data_tracer",
     )
-    optimizer, options = _optimizer_settings(str(case["model"]))
-    result = invert_lpm(
-        problem,
-        objective=objective,
-        optimizer=optimizer,
-        starts=starts,
-        options=options,
-    )
-    rows = _concentration_rows(observations, result.residuals)
     observation_path = observation_dir / f"{case['case_id']}.csv"
-    return _build_summary(
-        case,
-        result,
-        bounds,
+    return (
+        observations,
+        problem,
+        adapter,
         starts,
-        rows,
-        config_sha256=config_sha256,
-        observation_sha256=hashlib.sha256(observation_path.read_bytes()).hexdigest(),
-        coordinate_system=adapter.coordinate_provenance(),
+        bounds,
+        hashlib.sha256(observation_path.read_bytes()).hexdigest(),
     )
+
+
+def case_fingerprint(
+    config_path: Path,
+    observation_dir: Path,
+    case_id: str,
+) -> dict[str, str]:
+    """Return the exact provenance expected for one resumable case."""
+    config_bytes = config_path.read_bytes()
+    config = yaml.safe_load(config_bytes)
+    matching = [case for case in expanded_cases(config) if case["case_id"] == case_id]
+    if len(matching) != 1:
+        raise ValueError(f"Cas absent ou ambigu dans la configuration: {case_id}")
+    _, problem, _, starts, bounds, observation_sha256 = _prepare_case(
+        config, matching[0], observation_dir
+    )
+    return {
+        "config_sha256": hashlib.sha256(config_bytes).hexdigest(),
+        "observation_sha256": observation_sha256,
+        "target_sha256": problem.target_signature().sha256,
+        "bounds_sha256": _json_sha256(bounds),
+        "initializations_sha256": _json_sha256(starts),
+    }
 
 
 def _load_observations(observation_dir: Path, case_id: str) -> list[dict]:
@@ -172,11 +218,30 @@ def _objective_scales(
 
 def _optimizer_settings(
     model_name: str,
+    requested: str | None = None,
 ) -> tuple[Literal["powell", "l-bfgs-b"], dict[str, float | int]]:
     """Preserve the pilot's optimizer and numerical controls through the API."""
-    if model_name == "EPM":
+    selected = requested or "auto"
+    if selected not in OPTIMIZER_NAMES:
+        raise ValueError(
+            f"Optimiseur inconnu {selected!r}; valeurs attendues: "
+            f"{', '.join(OPTIMIZER_NAMES)}"
+        )
+    if selected == "auto":
+        selected = "powell" if model_name == "EPM" else "l-bfgs-b"
+    if selected == "powell":
         return "powell", {"xtol": 1e-7, "ftol": 1e-10, "maxiter": 2000}
     return "l-bfgs-b", {"ftol": 1e-12, "maxiter": 2000}
+
+
+def _json_sha256(value: object) -> str:
+    encoded = json.dumps(
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _concentration_rows(observations: list[dict], residuals: tuple) -> list[dict]:
@@ -279,6 +344,8 @@ def _build_summary(
             "config_sha256": config_sha256,
             "observation_sha256": observation_sha256,
             "target_sha256": result.target_sha256,
+            "bounds_sha256": _json_sha256(bounds),
+            "initializations_sha256": _json_sha256(starts),
             "coordinate_system": coordinate_system,
         },
     }
@@ -311,6 +378,7 @@ if __name__ == "__main__":
         choices=[*OBJECTIVE_NAMES, "weighted_l2"],
         default=None,
     )
+    parser.add_argument("--optimizer", choices=OPTIMIZER_NAMES, default=None)
     args = parser.parse_args()
     print(
         json.dumps(
@@ -320,6 +388,7 @@ if __name__ == "__main__":
                 result_dir=args.results,
                 case_ids=None if args.case_ids is None else set(args.case_ids),
                 objective_name=args.objective,
+                optimizer_name=args.optimizer,
             ),
             indent=2,
         )
