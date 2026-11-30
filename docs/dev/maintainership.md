@@ -75,7 +75,7 @@ down before the release process is reproducible.
 
 | Change | Start here | Minimum focused evidence |
 |---|---|---|
-| YAML or CLI contract | `pyages/config/models.py`, `pyages/config/loading.py`, `pyages/cli/commands/` | schema, CLI, and workflow-path tests |
+| YAML or CLI contract | the matching `pyages/config/_models_*.py` module, the stable `models.py` facade, `loading.py`, and `pyages/cli/commands/` | schema, CLI, and workflow-path tests |
 | Observation or LPM semantics | `pyages/concentrations/`, `pyages/lpm/`, `pyages/calibration/problem.py` | unit tests plus relevant analytical or golden qualification |
 | MH or multi-chain behavior | `pyages/calibration/methods/mh/` | sampler/result tests and the applicable extensive qualification profiles |
 | Result lifecycle or provenance | `pyages/workflows/runtime/manifest.py` | manifest, staging, failure, and quarantine tests |

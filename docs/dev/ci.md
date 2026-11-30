@@ -36,7 +36,7 @@ gate:
 | `Tests (Python …)` | Standard pytest suite on Python 3.12, 3.13, and 3.14 | Supported-version compatibility |
 | `Coverage` | Standard suite with branch measurement | XML artifact retained for 14 days; total coverage must be at least 75% |
 | `TracerLPM validation` | Dedicated benchmark tests under `validation/tracerlpm/benchmark/tests` | Mapping, reference-data, and comparison infrastructure remains valid |
-| `.NET build` | Build the TracerLPM runner with .NET 8 | The adapter compiles on the GitHub Linux runner with Windows targeting enabled |
+| `.NET build and tests` | Build the TracerLPM runner and run its no-Excel tests with .NET 8 | The adapter compiles with Windows targeting enabled and its batch, error, tolerance, and report-writing contracts remain valid |
 | `Documentation` | Strict Sphinx HTML build and external-link check | HTML artifact retained for 14 days; warnings and unignored broken links fail the job |
 | `Package` | Build wheel and source distribution, run `twine check`, install the wheel outside the checkout, exercise CLI and quickstart | Distribution artifact retained for 14 days |
 | `CI gate` | Require every preceding job to succeed | Single required branch-protection status |

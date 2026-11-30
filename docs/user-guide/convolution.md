@@ -7,12 +7,11 @@ remain in {doc}`../scientific-methods`; this page focuses on using the API.
 ## One tracer and one date
 
 ```python
-from pyages.config.paths import DIRECTORY_TRACER_DATA
 from pyages.convolution import Convolution
 from pyages.lpm import build_lpm
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer import build_tracer
 
-tracer = Tracer(DIRECTORY_TRACER_DATA, name="cfc11")
+tracer = build_tracer("cfc11")
 lpm = build_lpm("exp")
 convolution = Convolution(tracer, date=2010.0)
 
@@ -45,6 +44,13 @@ After a continuous or mixed convolution, `convolution.diagnostics` contains:
 Pure Dirac and double-Dirac paths return `None` for `diagnostics` because they
 do not use an integration grid. `window_mass(lpm)` remains available for every
 strategy.
+
+A generic binary mixture recursively evaluates each component with its own
+strategy and returns their weighted concentration. Its diagnostic
+`window_mass` is the same weighted combination. When at least one component
+uses an integration grid, the remaining diagnostic fields summarize those
+continuous calculations; a mixture containing only point masses returns
+`None`, like the underlying point-mass paths.
 
 `convolution.prepare()` eagerly constructs the tracer-only grid. Passing an LPM
 as `convolution.prepare(lpm)` also prepares any representation-specific cache;
@@ -101,6 +107,32 @@ observations = tracers.convolve(lpm, return_type="concentrations")
 The `array` return type is a list ordered like `names`. Use `concentrations`
 when units and sampling dates must remain attached to the values. An unknown
 return type is rejected before numerical work begins.
+
+## Coupled tritium and tritiogenic helium-3
+
+Tritium is the radioactive parent; retained tritiogenic helium-3 is its stable
+daughter. Both responses must use the same recharge history:
+
+```python
+from pyages.tracer import build_tracer, build_tritium_helium_tracers
+
+tritium_input = build_tracer("3H")
+tritium, helium3 = build_tritium_helium_tracers(tritium_input)
+
+recharge_date = 1990.0
+age = 12.32
+remaining = tritium.get_concentration(recharge_date, age)
+produced = helium3.get_concentration(recharge_date, age)
+```
+
+After one half-life, `remaining` and `produced` are each half the tritium input
+for 1990. The helium result uses `TU_equivalent` and represents only helium-3
+created by tritium decay and retained in a closed system. Atmospheric,
+terrigenic or radiogenic helium and helium loss are not silently included.
+
+The packaged tritium chronicle starts in 1957.5. Studies needing older recharge
+must supply and justify a pre-chronicle tritium input instead of assuming that
+the generic builder can reconstruct it.
 
 ## Numerical controls
 

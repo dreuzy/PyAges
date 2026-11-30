@@ -46,11 +46,12 @@ from examples.natural.ploemeur_temporal.article_reproduction.diagnostics import 
 from examples.natural.ploemeur_temporal.article_reproduction.diagnostics import (
     summarize_chains as _summaries,
 )
+from pyages._scalar_conversion import scalar_int
 from pyages.convolution import DEFAULT_CONVOLUTION_SETTINGS, Convolution
 from pyages.lpm.models.inverse_gaussian_shifted import (
     InverseGaussianShiftedLpm,
 )
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer import Tracer
 from scripts.common.provenance import sha256_file as _sha256
 from scripts.common.reporting import markdown_table
 
@@ -113,7 +114,7 @@ def load_observations() -> pd.DataFrame:
     required = {"element", "concentration", "error", "unit", "date"}
     if set(data.columns) != required:
         raise ValueError(f"Unexpected observation columns: {list(data.columns)}")
-    if len(data) != 58 or data["date"].nunique() != 20:
+    if len(data) != 58 or scalar_int(data["date"].nunique()) != 20:
         raise ValueError(
             f"Expected 58 observations on 20 dates, got {len(data)} on "
             f"{data['date'].nunique()} dates"
@@ -843,30 +844,12 @@ def _markdown_table(frame: pd.DataFrame, columns: list[str], digits: int = 3) ->
     return markdown_table(selected, float_format=f".{digits}f")
 
 
-def write_report(output: Path) -> None:
-    """Write the self-contained scientific report from archived new outputs."""
-    summary = pd.read_csv(output / "posterior_summary.csv")
+def _posterior_report_tables(
+    summary: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Build posterior summaries and their controlled comparison table."""
     single = summary[summary.experiment == "single_date"].set_index("parameter")
     temporal = summary[summary.experiment == "time_series"].set_index("parameter")
-    convergence_rows = []
-    chain_detail = []
-    for experiment in ("single_date", "time_series"):
-        diagnostics = pd.read_csv(output / f"{experiment}_diagnostics.csv")
-        chains = pd.read_csv(output / f"{experiment}_chain_diagnostics.csv")
-        chains.insert(0, "experiment", experiment)
-        chain_detail.append(chains)
-        convergence_rows.append(
-            {
-                "experiment": experiment,
-                "draws/chain": int(chains.retained_draws.iloc[0]),
-                "acceptance min": chains.production_acceptance.min(),
-                "acceptance max": chains.production_acceptance.max(),
-                "R-hat max": diagnostics.split_rhat.max(),
-                "bulk ESS min": diagnostics.bulk_ess.min(),
-                "tail ESS min": diagnostics.tail_ess.min(),
-            }
-        )
-    convergence = pd.DataFrame(convergence_rows)
     posterior = cast(
         pd.DataFrame,
         summary.loc[
@@ -899,6 +882,37 @@ def write_report(output: Path) -> None:
             }
         )
     comparison = pd.DataFrame(comparison_rows)
+    return single, temporal, posterior, comparison
+
+
+def _convergence_report_tables(
+    output: Path,
+) -> tuple[pd.DataFrame, list[pd.DataFrame]]:
+    """Load convergence summaries and per-chain diagnostics."""
+    convergence_rows = []
+    chain_detail = []
+    for experiment in ("single_date", "time_series"):
+        diagnostics = pd.read_csv(output / f"{experiment}_diagnostics.csv")
+        chains = pd.read_csv(output / f"{experiment}_chain_diagnostics.csv")
+        chains.insert(0, "experiment", experiment)
+        chain_detail.append(chains)
+        convergence_rows.append(
+            {
+                "experiment": experiment,
+                "draws/chain": int(chains.retained_draws.iloc[0]),
+                "acceptance min": chains.production_acceptance.min(),
+                "acceptance max": chains.production_acceptance.max(),
+                "R-hat max": diagnostics.split_rhat.max(),
+                "bulk ESS min": diagnostics.bulk_ess.min(),
+                "tail ESS min": diagnostics.tail_ess.min(),
+            }
+        )
+    convergence = pd.DataFrame(convergence_rows)
+    return convergence, chain_detail
+
+
+def _correlation_report_rows(output: Path) -> list[dict]:
+    """Load the three reported posterior correlations per experiment."""
     correlations = []
     for experiment in ("single_date", "time_series"):
         corr = pd.read_csv(
@@ -923,23 +937,11 @@ def write_report(output: Path) -> None:
                 },
             ]
         )
-    objective = pd.concat(
-        [
-            pd.read_csv(output / f"{name}_objective_summary.csv")
-            for name in ("single_date", "time_series")
-        ],
-        ignore_index=True,
-    )
-    influential = pd.read_csv(
-        output / "time_series_posterior_predictive_observations.csv"
-    ).nlargest(10, "objective_contribution_median")
-    window = pd.concat(
-        [
-            pd.read_csv(output / f"{name}_window_mass_summary.csv")
-            for name in ("single_date", "time_series")
-        ],
-        ignore_index=True,
-    )
+    return correlations
+
+
+def _quadrature_report_rows(output: Path) -> list[dict]:
+    """Load maximum independent-quadrature discrepancies."""
     quadrature = []
     for experiment in ("single_date", "time_series"):
         checks = pd.read_csv(output / f"{experiment}_quadrature_checks.csv")
@@ -950,6 +952,11 @@ def write_report(output: Path) -> None:
                 "max relative difference": f"{checks.relative_difference.max():.3e}",
             }
         )
+    return quadrature
+
+
+def _historical_result_note() -> str:
+    """Describe the historical golden without reinterpreting its parameters."""
     old_text = "No historical numeric summary was found."
     golden_path = ROOT / "tests/golden/ploemeur_temporal_values.json"
     if golden_path.exists():
@@ -963,9 +970,19 @@ def write_report(output: Path) -> None:
                 "inverse-Gaussian semantics and are therefore identifiers of the old result, not "
                 "convertible estimates of the new physical moments."
             )
+    return old_text
+
+
+def _render_manuscript_section(
+    single: pd.DataFrame,
+    temporal: pd.DataFrame,
+    objective: pd.DataFrame,
+    window: pd.DataFrame,
+) -> str:
+    """Render the proposed manuscript section from summary tables."""
     s_total = single.loc["mu_plus_t0"]
     t_total = temporal.loc["mu_plus_t0"]
-    section_42 = f"""### Proposed English replacement for manuscript Section 4.2
+    return f"""### Proposed English replacement for manuscript Section 4.2
 
 We recalibrated the Ploemeur F09 record with a shifted inverse Gaussian transit-time distribution using the physical parameterization in which *mu* is the mean and *sigma* the standard deviation of the unshifted component, *t0* is the shift, and the total mean transit time is *mu + t0*. The single-date and time-series experiments used identical uniform priors, calibration ranges, 20% observation errors, convolution settings, and random-walk Metropolis algorithm; they differed only in using the three observations collected at 2010.9 or all 58 observations from 20 sampling dates, respectively. Four dispersed chains were run for each experiment, and 20,000 post-warm-up draws per chain were retained without thinning. All principal parameters had split R-hat below 1.01 and bulk and tail effective sample sizes above 11,000.
 
@@ -973,7 +990,24 @@ The single-date posterior median total mean transit time was {s_total["median"]:
 
 Posterior predictive curves were computed exclusively from joint posterior draws. The time-series standardized objective had a median of {objective.loc[objective.experiment == "time_series", "median"].iloc[0]:.2f} for 58 observations. The largest median contributions came from CFC-11 and CFC-12 in 2021, which were retained in the analysis. Median window masses were approximately {window.loc[window.experiment == "time_series", "median"].median():.3f} for the time-series posterior and {window.loc[window.experiment == "single_date", "median"].median():.3f} for the single-date posterior, indicating little truncation for most draws, although the lower tail of the single-date posterior includes some mass older than the available chronicles. Independent probability-space quadrature checks agreed with the production convolution to better than 1.1 × 10⁻¹² in relative terms.
 """
-    report = f"""# Reconstruction of the Ploemeur F09 case and Figure 4
+
+
+def _render_final_report(
+    *,
+    chain_detail: list[pd.DataFrame],
+    comparison: pd.DataFrame,
+    convergence: pd.DataFrame,
+    correlations: list[dict],
+    influential: pd.DataFrame,
+    objective: pd.DataFrame,
+    old_text: str,
+    posterior: pd.DataFrame,
+    quadrature: list[dict],
+    section_42: str,
+    window: pd.DataFrame,
+) -> str:
+    """Render the final scientific report from prepared evidence tables."""
+    return f"""# Reconstruction of the Ploemeur F09 case and Figure 4
 
 ## Scope and controlled protocol
 
@@ -1043,6 +1077,47 @@ This reconstruction did not update any Ploemeur golden.
 
 {section_42}
 """
+
+
+def write_report(output: Path) -> None:
+    """Write the self-contained scientific report from archived new outputs."""
+    summary = pd.read_csv(output / "posterior_summary.csv")
+    single, temporal, posterior, comparison = _posterior_report_tables(summary)
+    convergence, chain_detail = _convergence_report_tables(output)
+    correlations = _correlation_report_rows(output)
+    objective = pd.concat(
+        [
+            pd.read_csv(output / f"{name}_objective_summary.csv")
+            for name in ("single_date", "time_series")
+        ],
+        ignore_index=True,
+    )
+    influential = pd.read_csv(
+        output / "time_series_posterior_predictive_observations.csv"
+    ).nlargest(10, "objective_contribution_median")
+    window = pd.concat(
+        [
+            pd.read_csv(output / f"{name}_window_mass_summary.csv")
+            for name in ("single_date", "time_series")
+        ],
+        ignore_index=True,
+    )
+    quadrature = _quadrature_report_rows(output)
+    old_text = _historical_result_note()
+    section_42 = _render_manuscript_section(single, temporal, objective, window)
+    report = _render_final_report(
+        chain_detail=chain_detail,
+        comparison=comparison,
+        convergence=convergence,
+        correlations=correlations,
+        influential=influential,
+        objective=objective,
+        old_text=old_text,
+        posterior=posterior,
+        quadrature=quadrature,
+        section_42=section_42,
+        window=window,
+    )
     (output / "final_report.md").write_text(report, encoding="utf-8")
     (output / "manuscript_section_4_2_proposed.md").write_text(
         section_42, encoding="utf-8"

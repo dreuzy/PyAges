@@ -34,6 +34,7 @@ from pyages.lpm.factory import build_lpm
 
 if TYPE_CHECKING:
     from pyages.concentrations import Concentrations
+    from pyages.tracer.protocols import BatchConvolutionTracerProtocol
 
 
 class SystematicSampling:
@@ -57,18 +58,37 @@ class SystematicSampling:
         display_options: DisplayOptions | None = None,
         lpm_directory: str | Path | None = None,
         tracer_data_directory: str | Path | None = None,
+        tracer_objects: Iterable[BatchConvolutionTracerProtocol] | None = None,
     ) -> None:
         """Build tracers, an LPM, and the regular grid to be evaluated.
 
-        Construction defines the grid but performs no convolution. Reachable
-        concentrations and objective values are cached only after their
-        respective compute methods are called.
+        Construction defines the grid but performs no convolution. Already
+        constructed coupled responses may be supplied through
+        ``tracer_objects``; their names must match ``tracer_names`` in order.
+        Reachable concentrations and objective values are cached only after
+        their respective compute methods are called.
         """
-        self._tracers = ConvolutionTracers(
-            names=tracer_names,
-            date=date,
-            tracer_data_dir=tracer_data_directory,
-        )
+        names = list(tracer_names)
+        if tracer_objects is None:
+            self._tracers = ConvolutionTracers(
+                names=names,
+                date=date,
+                tracer_data_dir=tracer_data_directory,
+            )
+        else:
+            if tracer_data_directory is not None:
+                raise ValueError(
+                    "tracer_data_directory cannot be combined with tracer_objects"
+                )
+            self._tracers = ConvolutionTracers.from_tracers(
+                tracer_objects,
+                date=date,
+            )
+            if self._tracers.tracer_names() != names:
+                raise ValueError(
+                    "Tracer objects must match tracer_names in the same order: "
+                    f"{self._tracers.tracer_names()} != {names}"
+                )
         self._lpm = build_lpm(lpm_name, directory_lpm=lpm_directory)
         self._target_size = sample_count
         self._date = date
@@ -210,7 +230,7 @@ class SystematicSampling:
         """Return the ordered parameter names of the sampled LPM."""
         return list(self._grid.names)
 
-    def analysis_calibration(self, lpm_results=None) -> None:
+    def analyze(self, lpm_results=None) -> None:
         """Compute the configured reachable and objective analyses."""
         if not self.explore_reachable and not self.explore_objective:
             return

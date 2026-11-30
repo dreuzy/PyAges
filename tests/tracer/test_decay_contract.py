@@ -9,8 +9,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from pyages.tracer.decay import rate_from_config, rate_from_half_life
-from pyages.tracer.tracer_root import Tracer, TracerConfigError
+from pyages.tracer.decay import (
+    half_life_from_rate,
+    rate_from_config,
+    rate_from_half_life,
+)
+from pyages.tracer.errors import TracerConfigError
+from pyages.tracer.tracer_from_data import Tracer
 
 
 def _write_tracer(root: Path, name: str, lines: list[str]) -> None:
@@ -37,6 +42,8 @@ def test_half_life_reduces_constant_recharge_by_half(tmp_path):
     assert tracer.get_concentration(2000.0, 0.0) == pytest.approx(100.0)
     assert tracer.get_concentration(2000.0, 12.32) == pytest.approx(50.0)
     assert tracer.get_concentration(2000.0, 24.64) == pytest.approx(25.0)
+    assert tracer.decay_rate == pytest.approx(rate_from_half_life(12.32))
+    assert tracer.decay_half_life == pytest.approx(12.32)
 
 
 def test_mean_lifetime_reduces_constant_recharge_by_e(tmp_path):
@@ -55,6 +62,15 @@ def test_mean_lifetime_reduces_constant_recharge_by_e(tmp_path):
     tracer = Tracer(root, "radioactive")
 
     assert tracer.get_concentration(2000.0, 20.0) == pytest.approx(100.0 / np.e)
+    assert tracer.decay_half_life == pytest.approx(20.0 * np.log(2.0))
+
+
+def test_half_life_and_decay_rate_conversions_are_inverse() -> None:
+    half_life = 229_000.0
+
+    assert half_life_from_rate(rate_from_half_life(half_life)) == pytest.approx(
+        half_life
+    )
 
 
 def test_production_with_decay_has_expected_asymptote(tmp_path):
@@ -80,7 +96,7 @@ def test_production_with_decay_has_expected_asymptote(tmp_path):
     )
 
 
-@pytest.mark.parametrize("value", [0, -1])
+@pytest.mark.parametrize("value", [0, -1, np.nan, np.inf])
 def test_decay_parameters_must_be_positive(value):
     with pytest.raises(ValueError):
         rate_from_config({"half_life": value})

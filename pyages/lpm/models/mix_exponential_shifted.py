@@ -6,16 +6,21 @@
 # the model exposes the full CDF and statistics while convolution evaluates the
 # point mass directly and integrates the continuous component separately.
 
-"""
-LPM Mixed Shifted-Exponential distribution model.
+"""Combine one exact young-water age with a continuous older-water tail.
 
-Purpose
--------
-Define a probability measure combining an exact Dirac point mass with a
-shifted-exponential continuous component, used to represent bimodal travel
-time distributions. Its ordinary ``pdf()`` represents only the continuous
-density because the exact point mass has no finite density value.
+The model separates the sample into two parts:
 
+* fraction ``rate`` has the exact age ``mu1``;
+* fraction ``1 - rate`` follows an exponential distribution beginning at
+  ``mu1 + shift`` and having scale ``mu2``.
+
+For ``rate=0.3``, ``mu1=10``, ``shift=20``, and ``mu2=15``, 30% of the water is
+exactly 10 years old. The other 70% is at least 30 years old and extends into an
+exponentially decreasing old-water tail with a 15-year scale.
+
+The ordinary PDF can display only the continuous part because an exact-age mass
+has no finite-height density. The CDF, mean, quantiles, and convolution include
+both parts.
 """
 
 import numpy as np
@@ -31,7 +36,7 @@ from pyages.lpm.models.exponential import (
 
 @register_lpm("mix_exp_shifted")
 class MixExponentialShiftedLpm(LpmBase):
-    """Lumped Parameter Model - Mixed shifted exponential distribution."""
+    """Mix an exact-age fraction with a delayed exponential age distribution."""
 
     convolution_strategy = ConvolutionStrategy.MIXED_DIRAC_CONTINUOUS
 
@@ -42,20 +47,20 @@ class MixExponentialShiftedLpm(LpmBase):
         Parameters
         ----------
         rate : float
-            Mixing weight for the Dirac component (0 to 1).
+            Fraction of water at the exact age ``mu1``.
         mu1 : float
-            Location of the Dirac spike (years).
+            Exact age of the discrete water fraction, in years.
         mu2 : float
-            Scale parameter for the exponential component.
+            Age scale of the older exponential tail, in years.
         shift : float
-            Shift for the exponential component.
+            Additional delay between ``mu1`` and the youngest continuous water.
         directory_lpm : str
             Directory for LPM parameter files.
         """
         parameter_values = {"rate": rate, "mu1": mu1, "mu2": mu2, "shift": shift}
         parameter_units = {"rate": "-", "mu1": "year", "mu2": "year", "shift": "year"}
-        LpmBase.__init__(
-            self, "mix_exp_shifted", parameter_values, parameter_units, directory_lpm
+        super().__init__(
+            "mix_exp_shifted", parameter_values, parameter_units, directory_lpm
         )
 
     def pdf(self, t):
@@ -68,17 +73,12 @@ class MixExponentialShiftedLpm(LpmBase):
         return (1 - self.p["rate"]) * self.continuous_pdf(t)
 
     def continuous_pdf(self, t):
-        """Return the normalized exponential component (mass one)."""
+        """Describe ages within the older component before applying its fraction."""
         return expon.pdf(
             t,
             loc=self.p["mu1"] + self.p["shift"],
             scale=self.p["mu2"],
         )
-
-    def continuous_cdf(self, t):
-        """Return the CDF of the normalized exponential component."""
-        values, _ = self.continuous_cdf_and_partial_first_moment(t)
-        return values
 
     def continuous_cdf_and_partial_first_moment(self, t):
         """Return exact mass and moment of the normalized continuous component."""
@@ -89,11 +89,11 @@ class MixExponentialShiftedLpm(LpmBase):
         )
 
     def continuous_support_start(self):
-        """Return the lower support bound of the continuous component."""
+        """Return the youngest possible age in the continuous component."""
         return self.p["mu1"] + self.p["shift"]
 
     def get_dirac_time(self):
-        """Return the exact age of the discrete component."""
+        """Return the exact age of the discrete water fraction."""
         return self.p["mu1"]
 
     def cdf(self, t):

@@ -4,6 +4,11 @@ This reference covers supported entry points and a small number of contributor
 interfaces needed to extend the scientific core. The definitive compatibility
 promise is {doc}`../reference/public-api`.
 
+User code imports tracers, including data-backed and coupled radioactive
+responses, from the single `pyages.tracer` facade. The tracer implementation
+modules listed below are contributor references, not alternative user import
+paths.
+
 ## Core packages
 
 ```{eval-rst}
@@ -12,23 +17,30 @@ promise is {doc}`../reference/public-api`.
 
    pyages.config
    pyages.config.loading
+   pyages.calibration
+   pyages.calibration.inversion
+   pyages.calibration.likelihood
+   pyages.calibration.objective
+   pyages.calibration.posterior
    pyages.calibration.methods.protocols
    pyages.calibration.outputs
-   pyages.calibration.problem
    pyages.config.sampling_schedule
    pyages.calibration.target_signature
    pyages.calibration.exploration.grid
    pyages.calibration.exploration.systematic
    pyages.convolution
-   pyages.lpm.factory
-   pyages.lpm.core.lpm_base
-   pyages.lpm.samples.table
+   pyages.lpm
+   pyages.lpm.checks
    pyages.lpm.core.parameter_manager
    pyages.lpm.core.registry
+   pyages.tracer
    pyages.tracer.protocols
    pyages.tracer.simple_tracers
    pyages.tracer.config
-   pyages.tracer.tracer_root
+   pyages.tracer.extensions
+   pyages.tracer.factory
+   pyages.tracer.registry
+   pyages.tracer.checks
    pyages.concentrations
    pyages.concentrations.series
    pyages.concentrations.temporal

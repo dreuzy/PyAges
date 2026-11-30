@@ -110,7 +110,7 @@ def test_albuquerque_shapefree_multichain_scientific_characterization(
     )
     monkeypatch.setattr(
         single_reporting,
-        "export_concentration_chronicles",
+        "export_calibrated_results",
         lambda *_args, **_kwargs: None,
     )
 
@@ -208,7 +208,7 @@ def test_albuquerque_shapefree_multichain_scientific_characterization(
     errors = observations.frame["error"].to_numpy(dtype=float)
     np.testing.assert_allclose(
         errors,
-        [0.08805337771288839, 0.838136061158079, 0.30013394743977995],
+        [0.08806698633211366, 0.838441033120595, 0.30090668308361723],
         rtol=1.0e-12,
         atol=0.0,
     )
@@ -284,7 +284,7 @@ def test_albuquerque_shapefree_multichain_scientific_characterization(
         "missing_error_rel": 0.01,
         "transformations": [
             {
-                "method": "tracer_mean_fraction",
+                "method": "tracer_uniform_response_scale_fraction",
                 "fraction": 0.01,
                 "row_indices": [0, 1, 2],
                 "rows_updated": 3,

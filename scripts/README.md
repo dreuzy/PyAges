@@ -133,9 +133,9 @@ Use an output directory outside the repository:
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0
-python -m scripts.article.reproduce_article resume --output C:\pyages-runs\article-1.0 --workers 6
-python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0
+python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0.2
+python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.0.2 --workers 6
+python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0.2
 ```
 
 The workflow covers the independent forward cases, paired TracerLPM/Excel
@@ -149,7 +149,7 @@ package hashes, and archive hashes. Canonical runs require a clean Git worktree;
 
 The canonical preflight also requires the direct versions recorded in
 `install/environment.yml`, an installed PyAges version matching the source,
-the exact annotated tag `1.0` at `HEAD`, and a disabled Python user-site. Keep
+the exact annotated tag `1.0.2` at `HEAD`, and a disabled Python user-site. Keep
 `PYTHONNOUSERSITE=1` set for direct commands; both Windows wrappers set it
 automatically. `--allow-untagged` is development only.
 

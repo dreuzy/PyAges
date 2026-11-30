@@ -1,10 +1,10 @@
-# Couche de reproductibilité du manuscrit PyAges 1.0
+# Couche de reproductibilité du manuscrit PyAges
 
-> **Identité de version.** La campagne fraîche utilise la version logicielle et
-> le tag exacts `1.0`. Le préflight exige que ce tag pointe sur le commit propre
-> exécuté et les manifestes frais enregistrent aussi son SHA Git. Les manifestes
-> historiques conservent volontairement `requested_stable_tag: null` : ils
-> décrivent des calculs antérieurs et ne doivent pas être réécrits.
+> **Identité de version.** La nouvelle campagne utilise la version logicielle et
+> le tag exacts `1.0.2`. Le préflight exige que ce tag pointe sur le commit propre
+> exécuté et les manifestes frais enregistrent aussi son SHA Git. L'archive
+> publiée `1.0` et les manifestes historiques restent immuables : ils décrivent
+> les calculs antérieurs et ne doivent pas être réécrits.
 
 Ce répertoire est une couche d'accès aux calculs du manuscrit. Il ne contient
 ni copie du code scientifique de `pyages`, ni copie des données distribuées de
@@ -21,16 +21,16 @@ global et un dossier extérieur au dépôt :
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0
-python -m scripts.article.reproduce_article resume --output C:\pyages-runs\article-1.0 --workers 6
-python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0
+python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0.2
+python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.0.2 --workers 6
+python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0.2
 ```
 
 Ce parcours est la référence pour une nouvelle archive GMD. Il ne dépend pas
 des anciens dossiers `results/HYP-26-0172`; ceux-ci ne servent, le cas échéant,
 qu'à une comparaison historique distincte.
 
-Le tag `1.0` doit être annoté, immuable et présent sur `HEAD` avant la campagne
+Le tag `1.0.2` doit être annoté, immuable et présent sur `HEAD` avant la campagne
 canonique. `--allow-dirty` et `--allow-untagged` sont réservés aux contrôles de
 développement et ne doivent jamais être utilisés pour le dépôt final.
 Le préflight exige également `PYTHONNOUSERSITE=1` afin qu'aucun paquet Python
@@ -60,9 +60,9 @@ Pour redessiner uniquement les figures après une campagne externe terminée,
 sans appeler ni prolonger un sampler :
 
 ```powershell
-python -m scripts.article.postprocess_existing s3_2_shifted_exponential --campaign-root C:\pyages-runs\article-1.0
-python -m scripts.article.postprocess_existing s4_1_holten --campaign-root C:\pyages-runs\article-1.0
-python -m scripts.article.postprocess_existing s4_2_ploemeur --campaign-root C:\pyages-runs\article-1.0
+python -m scripts.article.postprocess_existing s3_2_shifted_exponential --campaign-root C:\pyages-runs\article-1.0.2
+python -m scripts.article.postprocess_existing s4_1_holten --campaign-root C:\pyages-runs\article-1.0.2
+python -m scripts.article.postprocess_existing s4_2_ploemeur --campaign-root C:\pyages-runs\article-1.0.2
 ```
 
 L'option `--output` accepte aussi directement le dossier existant d'un cas.
@@ -93,6 +93,19 @@ réécrivant rétroactivement un manifeste historique.
 
 Le bilan consolidé de la campagne finale est conservé dans
 [`reports/final_article_simulations_status.md`](reports/final_article_simulations_status.md).
+
+La matrice de rédaction fondée sur la campagne fraîche `1.0.2`, avec chaque
+affirmation reliée à sa preuve quantitative et un squelette de la section
+Résultats, est conservée dans
+[`reports/article_claim_evidence_matrix_1.0.2.md`](reports/article_claim_evidence_matrix_1.0.2.md).
+Les légendes de travail associées sont dans
+[`reports/article_caption_drafts_1.0.2.md`](reports/article_caption_drafts_1.0.2.md).
+Un premier texte anglais de la section Résultats est disponible dans
+[`reports/article_results_draft_1.0.2.md`](reports/article_results_draft_1.0.2.md).
+La proposition de méthodes concernant les développements de traceurs
+postérieurs à `1.0.2` est isolée dans
+[`reports/tracer_methods_proposal_unreleased.md`](reports/tracer_methods_proposal_unreleased.md),
+afin de ne pas les attribuer rétroactivement à la campagne figée.
 
 ## Code Git et archive scientifique
 

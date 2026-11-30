@@ -3,6 +3,19 @@
 These YAML files are minimal starting points. They are designed to run fast
 and avoid interactive plotting.
 
+Standalone extension examples are also available in
+`external_lpm_plugin`, `external_lpm_plugin_scipy`, and
+`external_tracer_plugin`.
+
+The tracer example includes its own installed-boundary smoke workflow:
+
+```console
+cd examples/templates/external_tracer_plugin
+python -m pip install -e .
+pyages check tracer example_tracer
+pyages run examples/smoke.yaml
+```
+
 Single-date (fast):
 ```
 pyages run examples/templates/quickstart_single.yaml

@@ -17,6 +17,11 @@ workflow:
   kind: temporal
   mode: span
 
+run:
+  deterministic_inversion: false
+  simplex: false
+  metropolis_hastings: true
+
 calibration:
   exploration_resolution: 20
   posterior_draw_count: 0

@@ -7,7 +7,6 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -25,13 +24,6 @@ internal static class Program
     private const int XlSheetVisible = -1;
     private const int RpcECallRejected = unchecked((int)0x80010001);
     private const int RpcEServerCallRetryLater = unchecked((int)0x8001010A);
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
-    };
-
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(nint hWnd, out uint processId);
 
@@ -52,7 +44,6 @@ internal static class Program
             }
             var options = ParseArguments(args);
             var config = LoadYaml<RunnerConfig>(options["config"]);
-            var map = LoadYaml<WorkbookMap>(Path.GetFullPath(config.WorkbookMapPath));
             var cases = ResolveCasePaths(
                 LoadYaml<List<CaseDefinition>>(options["cases"]),
                 Path.GetDirectoryName(options["cases"])!);
@@ -63,26 +54,57 @@ internal static class Program
             var requestedLimit = Environment.GetEnvironmentVariable("TRACERLPM_CASE_LIMIT");
             if (int.TryParse(requestedLimit, out var caseLimit) && caseLimit > 0)
                 cases = cases.Take(caseLimit).ToList();
-            ValidateInputs(config, map, cases);
-
             Directory.CreateDirectory(config.OutputRoot);
             var results = new List<RunResult>();
             void Publish(RunResult result)
             {
                 results.Add(result);
-                WriteCaseReports(config.OutputRoot, result);
+                ReportWriter.WriteCaseReports(config.OutputRoot, result);
                 Console.WriteLine(
-                    $"{result.CaseId}: {result.Status}; {result.Model1}={result.Model1PointCount} points; {result.Model2}={result.Model2PointCount} points");
+                    $"{result.CaseId}: {result.Status}; qualification={result.Qualification.Status}; " +
+                    $"{result.Model1}={result.Model1PointCount} points; {result.Model2}={result.Model2PointCount} points");
             }
-            if (config.ReuseExcelSession)
-                RunSession(config, map, cases, Publish);
-            else
-                foreach (var definition in cases)
-                    Publish(Run(config, map, definition));
 
-            WriteBatchReports(config.OutputRoot, results);
+            try
+            {
+                var map = LoadYaml<WorkbookMap>(Path.GetFullPath(config.WorkbookMapPath));
+                var comparison = LoadComparisonConfiguration(config.ComparisonConfigPath);
+                ValidateGlobalInputs(config, map, cases, comparison);
+                if (config.ReuseExcelSession)
+                {
+                    RunSession(config, map, cases, comparison, Publish);
+                }
+                else
+                {
+                    BatchExecution.Execute<CaseDefinition, RunResult>(
+                        cases,
+                        definition =>
+                        {
+                            ValidateCaseInput(map, definition);
+                            return Run(config, map, definition, comparison);
+                        },
+                        (definition, exception, startedAt, duration) =>
+                            CreateTechnicalFailure(
+                                config, definition, exception, startedAt, duration),
+                        Publish);
+                }
+            }
+            catch (Exception exception)
+            {
+                var completed = results.Select(result => result.CaseId)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                BatchExecution.Execute<CaseDefinition, RunResult>(
+                    cases.Where(definition => !completed.Contains(definition.CaseId)),
+                    definition => throw exception,
+                    (definition, failure, startedAt, duration) =>
+                        CreateTechnicalFailure(config, definition, failure, startedAt, duration),
+                    Publish);
+            }
 
-            return results.All(result => result.Status == "success") ? 0 : 1;
+            ReportWriter.WriteBatchReports(config.OutputRoot, results);
+
+            return results.Count > 0 &&
+                results.All(result => result.Status == RunStatuses.Success) ? 0 : 1;
         }
         catch (Exception exception)
         {
@@ -244,6 +266,21 @@ internal static class Program
             ?? throw new InvalidDataException($"YAML vide : {path}");
     }
 
+    private static ComparisonToleranceDefinition? LoadComparisonConfiguration(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        var fullPath = Path.GetFullPath(path);
+        if (Path.GetExtension(fullPath).ToLowerInvariant() is not (".yaml" or ".yml"))
+            throw new InvalidDataException($"Un fichier YAML est requis : {fullPath}");
+        var file = new DeserializerBuilder()
+            .WithNamingConvention(UnderscoredNamingConvention.Instance)
+            .IgnoreUnmatchedProperties()
+            .Build()
+            .Deserialize<ToleranceConfigurationFile>(File.ReadAllText(fullPath))
+            ?? throw new InvalidDataException($"YAML vide : {fullPath}");
+        return file.Comparison;
+    }
+
     private static List<CaseDefinition> ResolveCasePaths(
         IEnumerable<CaseDefinition> definitions, string casesDirectory)
     {
@@ -258,7 +295,11 @@ internal static class Program
             }).ToList();
     }
 
-    private static void ValidateInputs(RunnerConfig config, WorkbookMap map, IReadOnlyList<CaseDefinition> cases)
+    private static void ValidateGlobalInputs(
+        RunnerConfig config,
+        WorkbookMap map,
+        IReadOnlyList<CaseDefinition> cases,
+        ComparisonToleranceDefinition? comparison)
     {
         ValidateFileHash(config.WorkbookPath, config.WorkbookSha256, "classeur");
         ValidateFileHash(config.XllPath, config.XllSha256, "XLL");
@@ -268,9 +309,15 @@ internal static class Program
         var duplicate = cases.GroupBy(item => item.CaseId, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null) throw new InvalidDataException($"caseId dupliqué : {duplicate.Key}");
-        foreach (var definition in cases.Where(item => item.InputHistory is not null))
+        OutputEvaluator.ValidateToleranceConfiguration(comparison);
+    }
+
+    private static void ValidateCaseInput(WorkbookMap map, CaseDefinition definition)
+    {
+        OutputEvaluator.ValidateExpectedSeries(definition);
+        if (definition.InputHistory is not null)
         {
-            var input = definition.InputHistory!;
+            var input = definition.InputHistory;
             ValidateFileHash(Path.GetFullPath(input.Path), input.Sha256, $"chronique du cas {definition.CaseId}");
             if (!string.Equals(input.After, "hold_last", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Seule la politique after=hold_last est qualifiée.");
@@ -280,16 +327,16 @@ internal static class Program
                 if (!map.InputValueColumns.ContainsKey(tracer))
                     throw new InvalidDataException($"Colonne d'entrée non cartographiée pour '{tracer}'.");
         }
-        foreach (var definition in cases.Where(item => item.Model1 is "EPM" or "DM" || item.Model2 is "EPM" or "DM"))
+        if (definition.Model1 is "EPM" or "DM" || definition.Model2 is "EPM" or "DM")
         {
             if (definition.ModelParameter is null || definition.ModelParameter <= 0)
                 throw new InvalidDataException($"Paramètre de modèle positif requis pour {definition.CaseId}.");
             if ((definition.Model1 == "EPM" || definition.Model2 == "EPM") && definition.ModelParameter < 0)
                 throw new InvalidDataException($"Le ratio EPM piston/exponentiel doit être positif ou nul pour {definition.CaseId}.");
         }
-        foreach (var definition in cases.Where(item => item.Fit is not null))
+        if (definition.Fit is not null)
         {
-            var fit = definition.Fit!;
+            var fit = definition.Fit;
             if (map.Fit is null) throw new InvalidDataException("Cartographie fit absente.");
             if (fit.InitialAges.Length == 0 || fit.AgeLower >= fit.AgeUpper)
                 throw new InvalidDataException($"Bornes ou initialisations d'inversion invalides pour {definition.CaseId}.");
@@ -309,7 +356,11 @@ internal static class Program
         }
     }
 
-    private static RunResult Run(RunnerConfig config, WorkbookMap map, CaseDefinition definition)
+    private static RunResult Run(
+        RunnerConfig config,
+        WorkbookMap map,
+        CaseDefinition definition,
+        ComparisonToleranceDefinition? comparison)
     {
         var startedAt = DateTimeOffset.Now;
         var stopwatch = Stopwatch.StartNew();
@@ -402,36 +453,11 @@ internal static class Program
                 $"{definition.CaseId}: lecture de la série du modèle 2");
             var sample = ReadNumericRange(workbook, map.SampleSheet, map.OutputRanges.Sample);
             var modelAges = ReadNumericRange(workbook, map.OutputSheet, map.OutputRanges.ModelAges);
-            var model1Hash = HashNumbers(model1);
-            var model2Hash = HashNumbers(model2);
-            var model1Matches = MatchesOptionalHash(model1Hash, definition.ExpectedModel1Sha256);
-            var model2Matches = MatchesOptionalHash(model2Hash, definition.ExpectedModel2Sha256);
             stopwatch.Stop();
-            return new RunResult
-            {
-                Status = model1Matches && model2Matches ? "success" : "invalid_output",
-                CaseId = definition.CaseId, RunId = runId, StartedAt = startedAt,
-                DurationSeconds = stopwatch.Elapsed.TotalSeconds,
-                WorkbookSha256 = HashFile(workbookPath), XllSha256 = HashFile(xllPath),
-                WorkingWorkbook = workingWorkbook,
-                InputHistoryPath = definition.InputHistory is null ? null : Path.GetFullPath(definition.InputHistory.Path),
-                InputHistorySha256 = definition.InputHistory?.Sha256,
-                Sample = definition.Sample,
-                ObservationYear = definition.ObservationYear,
-                TracerlpmEffectiveObservationYear = definition.TracerlpmEffectiveObservationYear,
-                ModelParameter = definition.ModelParameter,
-                Model1 = definition.Model1, Model2 = definition.Model2,
-                XAxis = definition.XAxis, YAxis = definition.YAxis,
-                Model1PointCount = model1.Count / 2, Model2PointCount = model2.Count / 2,
-                Model1Sha256 = model1Hash, Model2Sha256 = model2Hash,
-                ExpectedModel1Sha256 = definition.ExpectedModel1Sha256,
-                ExpectedModel2Sha256 = definition.ExpectedModel2Sha256,
-                Model1MatchesExpected = model1Matches, Model2MatchesExpected = model2Matches,
-                SampleX = sample[0], SampleY = sample[1], ExcelProcessId = excelProcessId,
-                Model1Points = ToPoints(model1), Model2Points = ToPoints(model2),
-                ModelAges = modelAges,
-                Fit = fitResult
-            };
+            return CreateCompletedResult(
+                definition, comparison, runId, startedAt, stopwatch.Elapsed,
+                HashFile(workbookPath), HashFile(xllPath), workingWorkbook,
+                excelProcessId, model1, model2, sample, modelAges, fitResult);
         }
         finally
         {
@@ -443,7 +469,9 @@ internal static class Program
     }
 
     private static void RunSession(RunnerConfig config, WorkbookMap map,
-        IReadOnlyList<CaseDefinition> cases, Action<RunResult> publish)
+        IReadOnlyList<CaseDefinition> cases,
+        ComparisonToleranceDefinition? comparison,
+        Action<RunResult> publish)
     {
         var sessionId = $"session-{DateTimeOffset.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
         var workbookPath = Path.GetFullPath(config.WorkbookPath);
@@ -481,16 +509,22 @@ internal static class Program
             excel.Run($"'{workbook.Name}'!FillSampleBoxes");
             DiagnosticTrace("shared sample controls initialized");
 
-            foreach (var definition in cases)
-            {
-                var signature = InputHistorySignature(definition.InputHistory);
-                var importInput = signature is not null && signature != importedInputSignature;
-                var result = RunInOpenWorkbook(
-                    config, map, definition, excel, workbook, workingWorkbook,
-                    excelProcessId, workbookHash, xllHash, importInput);
-                if (importInput) importedInputSignature = signature;
-                publish(result);
-            }
+            BatchExecution.Execute<CaseDefinition, RunResult>(
+                cases,
+                definition =>
+                {
+                    ValidateCaseInput(map, definition);
+                    var signature = InputHistorySignature(definition.InputHistory);
+                    var importInput = signature is not null && signature != importedInputSignature;
+                    var result = RunInOpenWorkbook(
+                        config, map, definition, comparison, excel, workbook, workingWorkbook,
+                        excelProcessId, workbookHash, xllHash, importInput);
+                    if (importInput) importedInputSignature = signature;
+                    return result;
+                },
+                (definition, exception, startedAt, duration) =>
+                    CreateTechnicalFailure(config, definition, exception, startedAt, duration),
+                publish);
         }
         finally
         {
@@ -514,7 +548,8 @@ internal static class Program
     }
 
     private static RunResult RunInOpenWorkbook(RunnerConfig config, WorkbookMap map,
-        CaseDefinition definition, dynamic excel, dynamic workbook, string workingWorkbook,
+        CaseDefinition definition, ComparisonToleranceDefinition? comparison,
+        dynamic excel, dynamic workbook, string workingWorkbook,
         int excelProcessId, string workbookHash, string xllHash, bool importInputHistory)
     {
         var startedAt = DateTimeOffset.Now;
@@ -568,17 +603,46 @@ internal static class Program
             $"{definition.CaseId}: lecture de la série du modèle 2");
         var sample = ReadNumericRange(workbook, map.SampleSheet, map.OutputRanges.Sample);
         var modelAges = ReadNumericRange(workbook, map.OutputSheet, map.OutputRanges.ModelAges);
+        stopwatch.Stop();
+        return CreateCompletedResult(
+            definition, comparison, runId, startedAt, stopwatch.Elapsed,
+            workbookHash, xllHash, workingWorkbook, excelProcessId,
+            model1, model2, sample, modelAges, fitResult);
+    }
+
+    private static RunResult CreateCompletedResult(
+        CaseDefinition definition,
+        ComparisonToleranceDefinition? comparison,
+        string runId,
+        DateTimeOffset startedAt,
+        TimeSpan duration,
+        string workbookHash,
+        string xllHash,
+        string workingWorkbook,
+        int excelProcessId,
+        IReadOnlyList<double> model1,
+        IReadOnlyList<double> model2,
+        IReadOnlyList<double> sample,
+        IReadOnlyList<double> modelAges,
+        FitResult? fitResult)
+    {
+        var model1Points = ToPoints(model1);
+        var model2Points = ToPoints(model2);
         var model1Hash = HashNumbers(model1);
         var model2Hash = HashNumbers(model2);
-        var model1Matches = MatchesOptionalHash(model1Hash, definition.ExpectedModel1Sha256);
-        var model2Matches = MatchesOptionalHash(model2Hash, definition.ExpectedModel2Sha256);
-        stopwatch.Stop();
+        var assessment = OutputEvaluator.Assess(
+            definition, model1Points, model2Points, model1Hash, model2Hash, comparison);
         return new RunResult
         {
-            Status = model1Matches && model2Matches ? "success" : "invalid_output",
-            CaseId = definition.CaseId, RunId = runId, StartedAt = startedAt,
-            DurationSeconds = stopwatch.Elapsed.TotalSeconds,
-            WorkbookSha256 = workbookHash, XllSha256 = xllHash,
+            Status = assessment.Status,
+            Qualification = assessment.Qualification,
+            ExactHashComparison = assessment.ExactHashComparison,
+            CaseId = definition.CaseId,
+            RunId = runId,
+            StartedAt = startedAt,
+            DurationSeconds = duration.TotalSeconds,
+            WorkbookSha256 = workbookHash,
+            XllSha256 = xllHash,
             WorkingWorkbook = workingWorkbook,
             InputHistoryPath = definition.InputHistory is null
                 ? null : Path.GetFullPath(definition.InputHistory.Path),
@@ -587,17 +651,74 @@ internal static class Program
             ObservationYear = definition.ObservationYear,
             TracerlpmEffectiveObservationYear = definition.TracerlpmEffectiveObservationYear,
             ModelParameter = definition.ModelParameter,
-            Model1 = definition.Model1, Model2 = definition.Model2,
-            XAxis = definition.XAxis, YAxis = definition.YAxis,
-            Model1PointCount = model1.Count / 2, Model2PointCount = model2.Count / 2,
-            Model1Sha256 = model1Hash, Model2Sha256 = model2Hash,
+            Model1 = definition.Model1,
+            Model2 = definition.Model2,
+            XAxis = definition.XAxis,
+            YAxis = definition.YAxis,
+            Model1PointCount = model1Points.Count,
+            Model2PointCount = model2Points.Count,
+            Model1Sha256 = model1Hash,
+            Model2Sha256 = model2Hash,
             ExpectedModel1Sha256 = definition.ExpectedModel1Sha256,
             ExpectedModel2Sha256 = definition.ExpectedModel2Sha256,
-            Model1MatchesExpected = model1Matches, Model2MatchesExpected = model2Matches,
-            SampleX = sample[0], SampleY = sample[1], ExcelProcessId = excelProcessId,
-            Model1Points = ToPoints(model1), Model2Points = ToPoints(model2),
+            Model1MatchesExpected = assessment.ExactHashComparison.Model1Matches,
+            Model2MatchesExpected = assessment.ExactHashComparison.Model2Matches,
+            SampleX = sample.Count > 0 ? sample[0] : null,
+            SampleY = sample.Count > 1 ? sample[1] : null,
+            ExcelProcessId = excelProcessId,
+            Model1Points = model1Points,
+            Model2Points = model2Points,
             ModelAges = modelAges,
             Fit = fitResult
+        };
+    }
+
+    private static RunResult CreateTechnicalFailure(
+        RunnerConfig config,
+        CaseDefinition definition,
+        Exception exception,
+        DateTimeOffset startedAt,
+        TimeSpan duration)
+    {
+        var safeId = string.Concat(definition.CaseId.Select(
+            character => char.IsLetterOrDigit(character) || character is '-' or '_'
+                ? character : '-'));
+        if (string.IsNullOrWhiteSpace(safeId)) safeId = "case";
+        return new RunResult
+        {
+            Status = RunStatuses.TechnicalFailure,
+            Qualification = new QualificationResult
+            {
+                Status = QualificationStatuses.NotQualified,
+                Reason = "technical_failure"
+            },
+            ExactHashComparison = new ExactHashComparisonResult
+            {
+                Enabled = false
+            },
+            Error = ExecutionErrors.FromException(exception),
+            CaseId = definition.CaseId,
+            RunId = $"{safeId}-{startedAt:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}",
+            StartedAt = startedAt,
+            DurationSeconds = duration.TotalSeconds,
+            InputHistoryPath = definition.InputHistory is null
+                ? null : Path.GetFullPath(definition.InputHistory.Path),
+            InputHistorySha256 = definition.InputHistory?.Sha256,
+            Sample = definition.Sample,
+            ObservationYear = definition.ObservationYear,
+            TracerlpmEffectiveObservationYear = definition.TracerlpmEffectiveObservationYear,
+            ModelParameter = definition.ModelParameter,
+            Model1 = definition.Model1,
+            Model2 = definition.Model2,
+            XAxis = definition.XAxis,
+            YAxis = definition.YAxis,
+            Model1PointCount = 0,
+            Model2PointCount = 0,
+            ExpectedModel1Sha256 = definition.ExpectedModel1Sha256,
+            ExpectedModel2Sha256 = definition.ExpectedModel2Sha256,
+            Model1Points = Array.Empty<SeriesPoint>(),
+            Model2Points = Array.Empty<SeriesPoint>(),
+            ModelAges = Array.Empty<double>()
         };
     }
 
@@ -608,79 +729,6 @@ internal static class Program
             points.Add(new SeriesPoint { Index = index / 2, X = values[index], Y = values[index + 1] });
         return points;
     }
-
-    private static void WriteCaseReports(string outputRoot, RunResult result)
-    {
-        File.WriteAllText(Path.Combine(outputRoot, $"{result.RunId}.json"),
-            JsonSerializer.Serialize(result, Json));
-        var csv = new StringBuilder("case_id,model,point_index,x,y\n");
-        AppendSeries(csv, result.CaseId, result.Model1, result.Model1Points);
-        AppendSeries(csv, result.CaseId, result.Model2, result.Model2Points);
-        File.WriteAllText(Path.Combine(outputRoot, $"{result.RunId}-series.csv"), csv.ToString(),
-            new UTF8Encoding(true));
-    }
-
-    private static void AppendSeries(StringBuilder csv, string caseId, string model,
-        IReadOnlyList<SeriesPoint> points)
-    {
-        foreach (var point in points)
-        {
-            csv.Append(Csv(caseId)).Append(',').Append(Csv(model)).Append(',')
-                .Append(point.Index).Append(',')
-                .Append(point.X.ToString("R", CultureInfo.InvariantCulture)).Append(',')
-                .AppendLine(point.Y.ToString("R", CultureInfo.InvariantCulture));
-        }
-    }
-
-    private static void WriteBatchReports(string outputRoot, IReadOnlyList<RunResult> results)
-    {
-        var reportId = $"simulation-report-{DateTimeOffset.Now:yyyyMMdd-HHmmss}";
-        File.WriteAllText(Path.Combine(outputRoot, $"{reportId}.json"),
-            JsonSerializer.Serialize(results, Json));
-
-        var csv = new StringBuilder(
-            "case_id,status,sample,model1,model2,x_axis,y_axis,model1_points,model2_points,model1_sha256,model2_sha256,has_expected_hashes,model1_matches_expected,model2_matches_expected,duration_seconds\n");
-        foreach (var result in results)
-        {
-            csv.Append(Csv(result.CaseId)).Append(',').Append(result.Status).Append(',')
-                .Append(Csv(result.Sample)).Append(',').Append(Csv(result.Model1)).Append(',')
-                .Append(Csv(result.Model2)).Append(',').Append(Csv(result.XAxis)).Append(',')
-                .Append(Csv(result.YAxis)).Append(',').Append(result.Model1PointCount).Append(',')
-                .Append(result.Model2PointCount).Append(',').Append(result.Model1Sha256).Append(',')
-                .Append(result.Model2Sha256).Append(',').Append(HasExpectedHashes(result)).Append(',')
-                .Append(result.Model1MatchesExpected).Append(',')
-                .Append(result.Model2MatchesExpected).Append(',')
-                .AppendLine(result.DurationSeconds.ToString("F3", CultureInfo.InvariantCulture));
-        }
-        File.WriteAllText(Path.Combine(outputRoot, $"{reportId}.csv"), csv.ToString(), new UTF8Encoding(true));
-
-        var markdown = new StringBuilder();
-        markdown.AppendLine("# Rapport de simulations TracerLPM").AppendLine()
-            .AppendLine($"Généré le {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}.").AppendLine()
-            .AppendLine($"Cas exécutés : {results.Count}; succès : {results.Count(r => r.Status == "success")}; échecs : {results.Count(r => r.Status != "success")}.")
-            .AppendLine().AppendLine("| Cas | Échantillon | Modèles | Axes | Points | Validation | Durée |").AppendLine("|---|---|---|---|---:|---|---:|");
-        foreach (var result in results)
-        {
-            var validation = !HasExpectedHashes(result)
-                ? "exécuté (sans référence)"
-                : result.Model1MatchesExpected && result.Model2MatchesExpected ? "conforme" : "non conforme";
-            markdown.AppendLine($"| {result.CaseId} | {result.Sample} | {result.Model1} / {result.Model2} | {result.XAxis} / {result.YAxis} | {result.Model1PointCount} + {result.Model2PointCount} | {validation} | {result.DurationSeconds:F1} s |");
-        }
-        markdown.AppendLine().AppendLine("## Empreintes numériques").AppendLine();
-        foreach (var result in results)
-        {
-            markdown.AppendLine($"- `{result.CaseId}` — {result.Model1}: `{result.Model1Sha256}`; {result.Model2}: `{result.Model2Sha256}`");
-        }
-        markdown.AppendLine().AppendLine("Les cas sans empreinte attendue attestent une exécution réussie, mais pas encore une qualification scientifique indépendante.");
-        File.WriteAllText(Path.Combine(outputRoot, $"{reportId}.md"), markdown.ToString(), new UTF8Encoding(false));
-    }
-
-    private static string Csv(string value) =>
-        value.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
-
-    private static bool HasExpectedHashes(RunResult result) =>
-        !string.IsNullOrWhiteSpace(result.ExpectedModel1Sha256)
-        && !string.IsNullOrWhiteSpace(result.ExpectedModel2Sha256);
 
     private static void ConfigureCase(dynamic excel, dynamic workbook, WorkbookMap map, CaseDefinition definition)
     {
@@ -1241,9 +1289,6 @@ internal static class Program
         var canonical = string.Join('|', values.Select(value => value.ToString("R", CultureInfo.InvariantCulture)));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
     }
-
-    private static bool MatchesOptionalHash(string actual, string? expected) =>
-        string.IsNullOrWhiteSpace(expected) || EqualsHash(actual, expected);
 
     private static void ValidateFileHash(string path, string expectedHash, string label)
     {

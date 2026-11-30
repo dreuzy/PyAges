@@ -32,6 +32,8 @@ objective_function:
   nmodels: 500
 
 calibration:
+  # To fit only `mu` for exp_shifted, replace this with `{shift: 10.0}`.
+  fixed_parameters: {}
   metropolis_hastings:
     nsteps: 200
     burn_in: 0.2

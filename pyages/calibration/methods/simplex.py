@@ -17,7 +17,6 @@ joint row in :class:`~pyages.lpm.samples.table.LpmSampleTable`.
 
 from __future__ import annotations
 
-from pathlib import Path
 from time import perf_counter
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -26,7 +25,6 @@ from scipy.optimize import minimize
 
 from pyages.calibration.methods._binding import CalibrationBinding
 from pyages.calibration.objective import normalized_residual_norm
-from pyages.calibration.outputs import write_key_values
 from pyages.calibration.problem import CalibrationProblem
 from pyages.lpm.samples.table import LpmSampleTable
 
@@ -81,6 +79,7 @@ class Simplex:
         self.uncertainty_seed = 123456
         self.uncertainty_sample_count = fuq_n
         self._optimization_runs: list[dict[str, Any]] = []
+        self._fixed_parameters_used: dict[str, float] = {}
 
     @property
     def problem(self) -> CalibrationProblem:
@@ -90,6 +89,7 @@ class Simplex:
     def run(self, problem: CalibrationProblem) -> LpmSampleTable:
         """Bind a prepared problem and execute the configured optimization."""
         self._binding.bind(problem)
+        self._fixed_parameters_used = self._binding.lpm.calibration_fixed_parameters()
         return self.perform()
 
     def perform(self) -> LpmSampleTable:
@@ -182,7 +182,10 @@ class Simplex:
             c_names=calibration_observations.observation_keys(),
         )
         results.append_sample(
-            self._binding.lpm.p.copy(),
+            {
+                name: self._binding.lpm.p[name]
+                for name in self._binding.lpm.get_param_names()
+            },
             obj_function=normalized_residual_norm(
                 chi_square, len(calibration_observations.frame)
             ),
@@ -232,8 +235,8 @@ class Simplex:
                 )
         return results
 
-    def write_parameters(self, file_name: str | Path) -> None:
-        """Write the selected Simplex settings."""
+    def configuration_metadata(self) -> dict[str, Any]:
+        """Return the effective Simplex settings for output services."""
         values: dict[str, Any] = {
             "method": self.method,
             "xatol": self.x_tolerance,
@@ -245,7 +248,9 @@ class Simplex:
         if self.method == FORWARD_UNCERTAINTY:
             values["fuq_n"] = self.uncertainty_sample_count
             values["uncertainty_seed"] = self.uncertainty_seed
-        write_key_values(file_name, values)
+        for name, value in self._fixed_parameters_used.items():
+            values[f"fixed_parameter_{name}"] = value
+        return values
 
     def result_metadata(self) -> dict[str, Any]:
         """Return aggregate optimizer termination diagnostics."""
@@ -258,13 +263,6 @@ class Simplex:
                 run["evaluations"] for run in self._optimization_runs
             ),
         }
-
-    def write_results(self, file_name: str | Path) -> None:
-        """Write execution time and optimizer diagnostics."""
-        write_key_values(
-            file_name,
-            {"runtime_seconds": self.runtime_seconds, **self.result_metadata()},
-        )
 
 
 __all__ = [

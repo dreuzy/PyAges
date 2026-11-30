@@ -6,13 +6,19 @@ inference workflows (e.g., Metropolis-Hastings and simplex-based approaches).
 It provides reusable scientific components in `pyages/` and site-specific
 workflows in `sites/`, with examples and regression tests to support validation.
 
-Project status: this source tree carries the `2.0.0` release identity. Version
-2.0 is intentionally breaking because obsolete configuration spellings and
-Python compatibility aliases were removed instead of being carried forward.
-The latest distribution currently published on PyPI is still `1.0.1`; until
-the 2.0 tag and distribution are published, identify this checkout by its exact
-Git commit. Public interfaces, scientific workflows, and validation gates are
-documented and tested.
+The public documentation is published at
+[pyage-gw.readthedocs.io](https://pyage-gw.readthedocs.io/en/latest/). A source
+checkout may be ahead of the last successful online build; the exact
+documentation for uncommitted work is the version under `docs/` in that
+checkout.
+
+Project version: **PyAges 1.0.2**. This is the single current release identity
+for the configuration, calibration, reporting, extension, and code-quality work
+in this source tree. Earlier development labels for parts of this work are
+obsolete: they do not identify a separate supported release. Public interfaces,
+scientific workflows, and validation gates are documented and tested. The exact
+source used for a calculation must be identified by the annotated `1.0.2` tag,
+or by its Git commit when the checkout contains later 1.0.2 work.
 
 Developing from source? Start with the
 [ten-minute developer setup](docs/dev/getting-started.md) and then follow the
@@ -38,7 +44,7 @@ version-specific DOI
 [`10.5281/zenodo.22150863`](https://doi.org/10.5281/zenodo.22150863). See the
 [citation guidance](docs/reference/citation.md) for the distinction between
 the archived `1.0` campaign, the published `1.0.1` maintenance release, and
-the prepared `2.0.0` source. Release changes are recorded in the
+the current `1.0.2` source release. Release changes are recorded in the
 [changelog](CHANGELOG.md) and the current
 [configuration reference](docs/user-guide/configuration.md).
 
@@ -62,10 +68,10 @@ Or activate it on macOS/Linux:
 source .venv/bin/activate
 ```
 
-Then install the latest published stable release from PyPI:
+Install the current PyAges 1.0.2 source from this checkout:
 
 ```bash
-python -m pip install "pyages==1.0.1"
+python -m pip install .
 ```
 
 The separate `install/environment.yml` file records the Python 3.12 /
@@ -83,9 +89,10 @@ pyages check
 The distribution, Python import, and command all use the single identifier
 `pyages`. The wheel contains the reusable library, its CLI,
 and core model data. Repository examples and site studies remain in the Git
-source tree. The `1.0.1` release is available from
-[PyPI](https://pypi.org/project/pyages/1.0.1/). To evaluate the prepared 2.0
-source before publication, install this checkout with `python -m pip install .`.
+source tree. PyPI still serves `1.0.1` until the separate package-index
+publication of 1.0.2 is complete; that availability lag does not change the
+version of this source tree. The older distribution is available from
+[PyPI](https://pypi.org/project/pyages/1.0.1/).
 
 Use `python -m pip install pyages` when deliberately selecting the newest
 published compatible release. Prerelease artifacts, if any, require an
@@ -95,7 +102,7 @@ explicit prerelease request:
 python -m pip install --pre pyages
 ```
 
-## Quickstart 2.0 (fast, no source examples required)
+## Quickstart (fast, no source examples required)
 
 After installing this checkout, generate a complete local example and run it:
 
@@ -110,9 +117,39 @@ provenance. Its scientific steps are disabled so the default run stays fast;
 it is not a calibrated scientific result. Use `--kind temporal` to generate a
 short variant that also exercises the temporal calculation path.
 
+## Fixed-parameter calibration
+
+Calibration can fit only a subset of an LPM's parameters. Put the parameters
+that must retain a prescribed value under `calibration.fixed_parameters`; all
+other parameters remain free for deterministic inversion, Simplex/FUQ, and
+Metropolis--Hastings:
+
+```yaml
+calibration:
+  fixed_parameters:
+    shift: 10.0
+```
+
+For a complete run that fits `mu` while keeping the shifted-exponential
+`shift` fixed, use:
+
+```bash
+pyages run examples/natural/ploemeur/exemple_ploemeur_fixed_shift.yaml
+```
+
+For a known-truth binary mixture that fixes the component shapes and estimates
+only their weight, use:
+
+```bash
+pyages run examples/synthetic/mixture_recovery_single_date/mixture_recovery_single_date.yaml
+```
+
+See the [configuration reference](docs/user-guide/configuration.md#fixed-calibration-parameters)
+for validation rules and output details.
+
 ## Multi-chain MH qualification
 
-PyAges 2.0 includes opt-in multi-chain Metropolis--Hastings with
+PyAges 1.0.2 includes opt-in multi-chain Metropolis--Hastings with
 dispersed starts, a separate pilot that learns one fixed proposal covariance,
 independent production streams, rank-normalized convergence diagnostics, and
 qualification-gated pooling.
@@ -167,6 +204,10 @@ Main commands:
 - `pyages new config <directory>` : create a self-contained synthetic quickstart.
 - `pyages new lpm|tracer ...` : scaffold a new model or tracer template.
 
+External tracer datasets can be installed as Python packages and discovered
+through the same registry pattern as external LPMs. Existing built-in tracers
+remain available unchanged. See `docs/user-guide/external-tracers.md`.
+
 Examples:
 ```
 pyages check
@@ -210,8 +251,10 @@ setx PYAGES_RESULTS_DIR "D:\results\PyAges"
   - `data_core/data_lpm/`: LPM parameter files (`params.yaml`, domains, calibration ranges, priors, etc.)
   - `data_core/data_tracer/`: tracer chronologies and recharge series
   - `data_core/sources/`: provenance sources excluded from runtime packages
-- `sites/`: site-specific workflows, data, and scripts (e.g., `ploemeur/`)
-- `examples/`: runnable examples and their data (e.g., `holten/`, `ploemeur/`)
+- [`sites/`](sites/README.md): site-specific workflows, data, and scripts
+  (e.g., `ploemeur/`)
+- [`examples/`](examples/README.md): runnable examples and their data
+  (e.g., `holten/`, `ploemeur/`)
 - `scripts/`: maintained repository entry points grouped by responsibility
   - `scripts/article/`: article campaigns, post-processing, and audits
   - `scripts/qualification/`: diagnostics and numerical qualification
@@ -219,7 +262,8 @@ setx PYAGES_RESULTS_DIR "D:\results\PyAges"
   - `scripts/maintenance/`: repository checks, cleanup, and inventory
   - `scripts/common/` and `scripts/windows/`: shared helpers and wrappers
 - `tests/`: automated tests, fixtures, contracts, and golden references
-- `validation/`: independent scientific and cross-software validation
+- [`validation/`](validation/README.md): independent scientific and
+  cross-software validation
 - `docs/`: user, scientific, reference, maintainer, and report documentation
 - `install/`: qualified environment and dependency constraints
 
@@ -269,11 +313,13 @@ YAML configuration with `pyages run`. For instance, see:
 - `examples/natural/ploemeur_temporal/ploemeur_temporal.yaml`
 - `examples/natural/holten/run_holten.py`
 
-### Temporal MH launcher (multi-date concentrations)
+### Temporal calibration launcher (multi-date concentrations)
 
-The temporal workflow runs Metropolis-Hastings on a multi-date concentration
-file (``ori_*.txt``) and produces temporal plots plus parameter
-and concentration distributions:
+The temporal workflow runs any selected combination of deterministic inversion,
+Simplex/forward uncertainty quantification, and Metropolis--Hastings on a
+multi-date concentration file (``ori_*.txt``). Optional temporal plots and
+parameter or concentration distributions are produced from completed
+sample-generating methods:
 
 ```
 pyages run examples/natural/ploemeur_temporal/ploemeur_temporal.yaml
@@ -320,7 +366,7 @@ are in [CONTRIBUTING.md](CONTRIBUTING.md).
 The supported workflow entrypoints are:
 
 - `pyages run`: single-date or temporal workflow selected by the YAML.
-- `pyages.workflows.temporal`: canonical multi-date MH workflow.
+- `pyages.workflows.temporal`: canonical multi-date calibration workflow.
 - `pyages check`: quick installation and data sanity check.
 
 Repository-only research and benchmark commands are catalogued in
@@ -333,8 +379,10 @@ Expected outputs (under `<results_root>`):
   `Metropolis_Hastings/` or `forward_uncertainty_quantification/`;
 - temporal workflow:
   `<study_name>/<dataset_stem>/<mode>/<span_full-or-date>/<lpm_type>/`, where
-  `study_name` defaults to `temporal`; Metropolis-Hastings plots and tables are
-  below `Metropolis_Hastings/`.
+  `study_name` defaults to `temporal`; deterministic and Simplex/FUQ results use
+  named method subdirectories, while historical MH calibration tables remain
+  directly in the LPM directory. Optional MH presentation files use the
+  `Metropolis_Hastings/` child directory.
 
 ## Notes
 

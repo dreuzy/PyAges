@@ -15,12 +15,16 @@ cross-realization contract has been validated.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
+
+if TYPE_CHECKING:
+    from pyages.convolution import ConvolutionTracers
+    from pyages.lpm.core.lpm_base import LpmBase
 
 
 @dataclass(frozen=True)
@@ -56,7 +60,7 @@ def _validate_tracer_set(
 
 
 def _prediction_arrays(
-    tracer_name: str, tracer_frame: Any
+    tracer_name: str, tracer_frame: object
 ) -> tuple[np.ndarray, np.ndarray]:
     """Validate and normalize one temporal prediction series."""
     if not isinstance(tracer_frame, pd.DataFrame):
@@ -112,8 +116,8 @@ def _validate_date_grid(
 
 
 def evaluate_temporal_predictions(
-    tracers: Any,
-    lpm_list: Sequence[Any],
+    tracers: ConvolutionTracers,
+    lpm_list: Sequence[LpmBase],
     start_year: float,
     end_year: float,
 ) -> list[dict[str, pd.DataFrame]]:
@@ -193,8 +197,8 @@ def summarize_temporal_realizations(
 
 
 def summarize_temporal_predictions(
-    tracers: Any,
-    lpm_list: Sequence[Any],
+    tracers: ConvolutionTracers,
+    lpm_list: Sequence[LpmBase],
     start_year: float,
     end_year: float,
 ) -> dict[str, TemporalPredictionSummary]:

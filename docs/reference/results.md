@@ -109,7 +109,7 @@ Each enabled calibration method has its own directory, normally
 | `concentrations_all_models.txt` | Optional modeled tracer chronicles for selected posterior draws. |
 | `concentration_times.png` | Optional modeled concentration chronicle from workflows or plotting paths that explicitly enable it; the smoke template does not emit it. |
 
-The multi-chain workflow available in PyAges 2.0 adds separate chain
+The multi-chain workflow available in PyAges 1.0.2 adds separate chain
 directories, diagnostics, pilot covariance, and seed provenance, and gates the
 pooled root tables. Its normative layout, statuses, and failure behavior are
 documented in {doc}`outputs`.
@@ -125,8 +125,11 @@ The temporal workflow root is:
 It contains the effective normalized `concentrations.txt`, `span_full/` for a
 span calibration, or one `date_<decimal-date>/`
 directory per successive calibration. Each case then contains one directory
-per LPM and the same calibration files described above. The root manifest's
-`details.case_directories` lists the case directories written by that run.
+per LPM. Deterministic inversion and Simplex/FUQ use their named
+`Deterministic_Inversion/` and `forward_uncertainty_quantification/`
+subdirectories. Historical temporal MH tables remain directly in the LPM
+directory. The root manifest's `details.case_directories` lists the case
+directories written by that run.
 
 ## Reading results safely
 

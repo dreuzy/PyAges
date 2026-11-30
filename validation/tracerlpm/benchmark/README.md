@@ -45,7 +45,12 @@ ne conditionnent pas le verdict global.
 
 ```powershell
 python -m pytest validation/tracerlpm/benchmark/tests -q
+dotnet test validation/tracerlpm/tests/TracerLpmRunner.Tests/TracerLpmRunner.Tests.csproj -c Release -p:Platform=x64
 ```
+
+La seconde commande n'ouvre pas Excel. Elle vérifie que le runner poursuit un
+lot après une exception, structure les erreurs, classe correctement le manifeste
+et applique exclusivement les tolérances absolues/relatives configurées.
 
 La campagne Excel ne doit pas être lancée avant la revue des entrées, mappings
 et références de cette phase.
@@ -114,6 +119,32 @@ par la quadrature indépendante puis inversées par PyAges avec :
 python -m validation.tracerlpm.benchmark.scripts.generate_inversion_pilot
 python -m validation.tracerlpm.benchmark.scripts.invert_pyages_pilot
 ```
+
+L'inversion PyAges passe exclusivement par l'interface publique
+`CalibrationProblem` / `ObjectiveSpec` / `invert_lpm()`. Une couche locale au
+benchmark conserve les coordonnées TracerLPM (`tau`, `eta` et `DP`) et les
+convertit vers les paramètres natifs des trois LPM seulement au moment du
+calcul direct. Elle ne constitue pas un protocole public de paramétrisation.
+
+Le critère peut être changé sans modifier observations, incertitudes, bornes,
+points initiaux ni opérateur direct :
+
+```powershell
+python -m validation.tracerlpm.benchmark.scripts.invert_pyages_pilot --objective relative_l1 --results results/l1
+python -m validation.tracerlpm.benchmark.scripts.invert_pyages_pilot --objective relative_l2 --results results/l2
+python -m validation.tracerlpm.benchmark.scripts.invert_pyages_pilot --objective uncertainty_l2 --results results/weighted-l2
+```
+
+`uncertainty_l2` reste le défaut compatible avec les campagnes existantes.
+Chaque résultat enregistre le critère sélectionné, les métriques relatives et
+pondérées communes, les résidus, toutes les tentatives et la provenance de la
+cible. Le JSON `pyages-result.json` est désormais au schéma `2`. Cette rupture
+est additive : les champs historiques et les colonnes de
+`pyages-concentrations.csv` sont conservés. `objective_chi_square` garde
+explicitement son ancien sens de L2 pondéré par les incertitudes, même si une
+autre fonction objectif a sélectionné la solution ; `objective_name` et
+`objective_value` décrivent le critère effectivement minimisé. Les agrégats de
+robustesse qui ajoutent ces deux champs utilisent également le schéma `2`.
 
 Le pilote TracerLPM est défini par
 `configs/tracerlpm-inversion-emm-pilot.yaml`. Les mêmes CFC-11, CFC-12 et

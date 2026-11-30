@@ -1,13 +1,17 @@
-# Archived and Exploratory Notes
+:orphan:
 
-This section preserves historical diagnostics and open research notes. Its
-contents are useful for provenance and future work, but they do **not** describe
-the current supported workflow and should not be read as user instructions.
+# Historical and exploratory notes
 
-Current behavior is documented in the user guide, architecture, scientific
-overview, and scientific reports.
+These notes preserve superseded diagnostics and unfinished research questions.
+They are intentionally absent from the normal Read the Docs navigation and do
+**not** describe the current supported workflow.
+
+Use them only when reconstructing the history of a decision. Current behavior
+is documented in the user guide, scientific overview, thematic `science/`
+pages, and operational reference.
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 
 ../pyages-scientific-audit

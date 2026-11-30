@@ -10,19 +10,36 @@ import numpy as np
 import pytest
 from scipy.integrate import quad
 
-from pyages.lpm import build_lpm
-from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
+from pyages.lpm import ConvolutionStrategy, build_lpm
 from tests.utils import paths as test_paths
 
 MODEL_CASES = [
+    (
+        "beta_bounded",
+        {"alpha": 2.3, "beta": 1.7, "tmin": 4.0, "delta": 30.0},
+        20.0,
+    ),
     ("exp", {"mu": 10.0}, 12.0),
     ("exp_shifted", {"mu": 10.0, "shift": 5.0}, 17.0),
     ("gamma", {"k": 2.5, "scale": 4.0}, 12.0),
+    (
+        "generalized_gamma",
+        {"alpha": 2.5, "power": 0.8, "scale": 4.0},
+        12.0,
+    ),
     ("uniform", {"tmin": 5.0, "delta": 10.0}, 12.0),
     ("weibull", {"k": 1.7, "lambda": 12.0}, 15.0),
     ("ig", {"mu": 10.0, "sigma": 2.0}, 12.0),
     ("ig_shifted", {"mu": 10.0, "sigma": 2.0, "shift": 5.0}, 17.0),
+    ("lognormal", {"mu": 20.0, "sigma": 12.0}, 18.0),
+    (
+        "lomax_truncated",
+        {"shape": 1.2, "scale": 10.0, "max_age": 200.0},
+        50.0,
+    ),
+    ("pem", {"tau_aq": 20.0, "n1": 1.25, "n_delta": 2.75}, 15.0),
     ("shapefree_n_oldbin", {}, 50.0),
+    ("shapefree_smooth", {}, 80.0),
 ]
 
 
@@ -36,15 +53,21 @@ def _breakpoints(model, upper):
     points = []
     if "shift" in model.p:
         points.append(float(model.p["shift"]))
-    if model.name == "uniform":
+    if model.name in {"beta_bounded", "uniform"}:
         points.extend(
             [
                 float(model.p["tmin"]),
                 float(model.p["tmin"] + model.p["delta"]),
             ]
         )
+    if model.name == "pem":
+        points.extend(model.support_bounds())
     if model.name == "shapefree_n_oldbin":
         points.extend(model.bin_edges().tolist())
+    if model.name == "lomax_truncated":
+        points.append(float(model.p["max_age"]))
+    if model.name == "shapefree_smooth":
+        points.append(float(model.fixed_scientific_state()["support_max"]))
     return sorted(set(point for point in points if 0.0 < point < upper))
 
 
@@ -90,9 +113,27 @@ def test_partial_first_moment_vectorization_and_total_mean(name, parameters, _up
         ("exp_shifted", {"mu": 0.1, "shift": 3.7}),
         ("gamma", {"k": 0.1, "scale": 80.0}),
         ("gamma", {"k": 10.0, "scale": 0.1}),
+        (
+            "beta_bounded",
+            {"alpha": 0.2, "beta": 10.0, "tmin": 100.0, "delta": 0.5},
+        ),
+        (
+            "generalized_gamma",
+            {"alpha": 0.2, "power": 5.0, "scale": 0.1},
+        ),
+        (
+            "generalized_gamma",
+            {"alpha": 10.0, "power": 0.2, "scale": 100.0},
+        ),
         ("uniform", {"tmin": 50.0, "delta": 0.5}),
         ("weibull", {"k": 0.1, "lambda": 100.0}),
         ("weibull", {"k": 10.0, "lambda": 0.1}),
+        ("lognormal", {"mu": 0.1, "sigma": 100.0}),
+        (
+            "lomax_truncated",
+            {"shape": 0.2, "scale": 0.1, "max_age": 1000.0},
+        ),
+        ("pem", {"tau_aq": 0.1, "n1": 20.0, "n_delta": 100.0}),
     ],
 )
 def test_partial_first_moment_is_finite_at_parameter_bounds(name, parameters):

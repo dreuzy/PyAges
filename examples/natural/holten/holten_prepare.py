@@ -30,7 +30,7 @@ from examples.natural.holten.holten_case import (
     load_yaml,
     tracer_yaml_path,
 )
-from pyages._scalar_conversion import scalar_float
+from pyages._scalar_conversion import scalar_bool, scalar_float
 from pyages.tracer.decay import rate_from_config
 
 VALID_TRACERS = ("3H", "kr85", "39Ar")
@@ -40,8 +40,6 @@ TRACER_REQUIRED_SECTIONS = {
     "39Ar": ("old_endmember",),
 }
 TRACER_OUTPUT_UNITS = {"3H": "TU", "kr85": "dpm/ccKr", "39Ar": "fraction_modern"}
-TRITIUM_HALF_LIFE_YEARS = 12.32
-TRITIUM_MEAN_LIFETIME_YEARS = TRITIUM_HALF_LIFE_YEARS / np.log(2.0)
 
 
 def read_sampling_table(context: HoltenContext) -> pd.DataFrame:
@@ -429,12 +427,20 @@ def _infer_default_3he_error(frame: pd.DataFrame) -> float:
     return float(values.median())
 
 
-def build_helium_diagnostics(frame: pd.DataFrame) -> pd.DataFrame:
+def build_helium_diagnostics(
+    frame: pd.DataFrame,
+    *,
+    tritium_half_life_years: float,
+) -> pd.DataFrame:
     """Derive audited helium quantities that diagnose the fourth observable.
 
     These columns support the Holten reproduction but are deliberately kept
     outside the three-tracer calibration table prepared by this module.
     """
+    decay_rate = rate_from_config({"half_life": tritium_half_life_years})
+    if decay_rate is None:  # pragma: no cover - explicit half-life invariant
+        raise RuntimeError("tritium half-life did not produce a decay rate")
+    tritium_mean_lifetime_years = 1.0 / decay_rate
     default_3he_err = _infer_default_3he_error(frame)
     records: list[dict[str, Any]] = []
     for _, row in frame.iterrows():
@@ -470,7 +476,7 @@ def build_helium_diagnostics(frame: pd.DataFrame) -> pd.DataFrame:
         ratio_age = np.nan
         if tritium > 0.0 and helium_trit >= 0.0:
             ratio_age = float(
-                TRITIUM_MEAN_LIFETIME_YEARS * np.log1p(helium_trit / tritium)
+                tritium_mean_lifetime_years * np.log1p(helium_trit / tritium)
             )
 
         records.append(
@@ -614,7 +620,7 @@ def _validate_converted_units_and_dates(frame: pd.DataFrame) -> None:
             raise ValueError(f"Unexpected unit for {element}: {got} != {expected_unit}")
 
     dates = frame["date"].astype(float)
-    if not ((dates >= 2010.0) & (dates < 2011.0)).all():
+    if not scalar_bool(((dates >= 2010.0) & (dates < 2011.0)).all()):
         raise ValueError("Converted dataset contains dates outside the 2010 campaign")
 
 
@@ -711,7 +717,11 @@ def prepare_holten_inputs(config_path: Path | None = None) -> PreparedHoltenCase
     observed_aggregated, preparation_log = convert_sampling_observations(
         selected, context
     )
-    helium_diagnostics = build_helium_diagnostics(selected)
+    _, tritium_config = _load_local_tracer_yaml("3H", context)
+    helium_diagnostics = build_helium_diagnostics(
+        selected,
+        tritium_half_life_years=float(tritium_config["half_life"]),
+    )
     write_aggregated_dataset(observed_aggregated, context)
     if context.generate_per_well_files:
         write_per_well_files(observed_aggregated, context)

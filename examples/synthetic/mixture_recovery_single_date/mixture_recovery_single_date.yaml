@@ -1,0 +1,42 @@
+# Recover one known binary-mixture weight from noise-free synthetic tracers.
+
+schema_version: 3
+
+workflow:
+  kind: single_date
+
+data:
+  name: synthetic_mixture_2010.txt
+  label: Synthetic binary-mixture weight recovery
+  year: 2010
+  data_dir: data
+  verbose: false
+  missing_error_rel: 0.01
+
+lpm:
+  models: [mixture]
+  # This example-local directory contains mixture/params.yaml. The exp and ig
+  # component sheets are resolved from their installed PyAges providers.
+  directory: data_lpm
+
+run:
+  reachable_concentrations: false
+  objective_function: false
+  deterministic_inversion: true
+  metropolis_hastings: false
+  simplex: false
+
+calibration:
+  # The known component shapes are scenario inputs; only `weight` remains free.
+  fixed_parameters:
+    first__mu: 18.0
+    second__mu: 24.0
+    second__sigma: 6.0
+  deterministic_inversion:
+    loss: l2
+    scale: uncertainty
+    optimizer: powell
+
+output:
+  use_default: true
+  study_name: synthetic_mixture_recovery

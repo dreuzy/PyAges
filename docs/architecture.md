@@ -2,20 +2,23 @@
 
 PyAges follows the scientific calculation from inputs to results. Most users
 only need the command line and YAML files; contributors can understand the
-core through the five objects below.
+core through the responsibilities below.
 
 ```text
 YAML + observations
         |
         v
-Concentrations -> CalibrationProblem -> CalibrationAlgorithm -> LpmSampleTable
+Concentrations -> CalibrationProblem -> ObjectiveSpec + invert_lpm -> InversionResult
        |                 |
+       |                 |-> LikelihoodSpec + PosteriorTarget -> sampler
+       |                 |
+       |                 |-> CalibrationAlgorithm -> LpmSampleTable
+       |                 |            |
+       |                 |            `-> MH run (1..N chains) -> diagnostics
        |                 v
        |      Tracer + LPM -> Convolution
        |
-       `-> Prepared template -> fresh problems -> MH run (1..N chains)
-                                                   |
-                                                   `-> diagnostics -> posterior
+       `-> validated observation order and units
 ```
 
 ## Core responsibilities
@@ -26,9 +29,14 @@ Concentrations -> CalibrationProblem -> CalibrationAlgorithm -> LpmSampleTable
 | `Tracer` | Recharge, decay, and production data | Transit-time models |
 | `LpmBase` subclasses | Transit-time distributions and parameters | Tracer histories |
 | `Convolution` | The forward concentration calculation | Optimization |
-| `CalibrationProblem` | Observations, model, convolution, objective | Search algorithm state |
+| `CalibrationProblem` | Prepared observations, model, convolution, forward prediction, and the legacy chi-square compatibility method | Deterministic objective, likelihood, prior, or search algorithm state |
+| `ObjectiveSpec` | Explicit L1 or squared-L2 loss and residual scaling for deterministic inversion | Forward prediction, optimizer state, or posterior likelihood |
+| `LikelihoodSpec` | Explicit observation probability-model contract, log likelihood, optional observation contributions, and serializable provenance | Forward prediction, parameter prior, or sampling algorithm |
+| `GaussianIndependent` | Known independent Gaussian errors and the historical `-chi_square / 2` target kernel | Deterministic objective selection or parameter prior |
+| `PosteriorTarget` | Calibration-range support and composition of forward prediction, likelihood, and prior on a private LPM | Proposals, random numbers, acceptance, or chain storage |
+| `invert_lpm()` | Bounded deterministic optimization, multi-start selection, and optimizer provenance | Workflow sample tables or MH/FUQ inference |
 | `CalibrationTargetSignature` | Versioned identity of a prepared scientific target | Problem preparation, search state, reporting paths |
-| `CalibrationAlgorithm` protocol | Operations shared structurally by independent algorithms | Implementation reuse or workflow reporting |
+| `CalibrationAlgorithm` protocol | In-memory execution and metadata shared structurally by independent algorithms | Implementation reuse, paths, or serialization |
 | `MetropolisHastingsRunner` | Common 1..N-chain MH orchestration, optional pilot, diagnostics, qualification status | Workflow paths and serialization |
 | `MHRunRecord` | Immutable chain/run configuration, samples, diagnostics, seeds, and target provenance for one run | Workflow paths and file writers |
 | `LpmSampleTable` | Calibrated sample rows | Plotting and file-format logic |
@@ -38,6 +46,11 @@ the same structural protocol; neither inherits behavior from the other or from
 a calibration base class. Each receives a prepared problem. A convolution
 receives a tracer and evaluates an LPM; it is not a tracer subclass.
 
+The public `invert_lpm()` route is deliberately narrower than a workflow
+calibration algorithm. It combines the prepared forward problem with an
+explicit `ObjectiveSpec` and returns one immutable `InversionResult`; it does
+not implement `CalibrationAlgorithm` or produce a posterior sample table.
+
 ## Execution flow
 
 A single-date or temporal workflow performs the same common sequence:
@@ -46,22 +59,26 @@ A single-date or temporal workflow performs the same common sequence:
    models. Older layouts and former names are rejected.
 2. Resolve every relative path from the configuration file's directory.
 3. Load observations with `Concentrations.from_file()`.
-4. Prepare one `CalibrationProblem` containing the LPM, tracer convolutions,
-   immutable tracer grids, and objective function.
-5. For MH, clone that prepared template into one fresh mutable problem per
-   stage and chain. Each clone owns its LPM and diagnostic state, while the
-   expensive immutable grids and loaded tracer histories are reused. Build the
-   versioned `CalibrationTargetSignature` and verify that every clone still
-   represents the same scientific target.
-6. Run Simplex or the common MH orchestrator with one or more chains.
-7. Initialize the requested chains, optionally run pilots, freeze a common
+4. Build one method-neutral calibration request and prepare one
+   `CalibrationProblem` containing the LPM, tracer convolutions, immutable
+   tracer grids, and objective function.
+5. Clone that prepared template into one fresh mutable problem per selected
+   deterministic/Simplex method and per MH stage or chain. Each clone owns its
+   LPM and diagnostic state, while the expensive immutable grids and loaded
+   tracer histories are reused. Build the versioned
+   `CalibrationTargetSignature` and verify that every clone still represents
+   the same scientific target.
+6. Run deterministic inversion, Simplex/FUQ, and/or the common MH runner
+   according to the workflow selection.
+7. For MH, initialize the requested chains, optionally run pilots, freeze a common
    proposal covariance, and run production. With at least two chains, diagnose
    them before pooling; with one chain, record that inter-chain diagnostics are
    not applicable.
 8. Store each chain in its own `LpmSampleTable.frame`; expose the sole chain as
    the posterior, or create a pooled table only when the multi-chain
    qualification policy permits it.
-9. Write standard result tables, audit artifacts, and optional figures.
+9. Write standard result tables and audit artifacts, then render optional
+   workflow reports from the completed typed method results.
 
 The workflow modules own orchestration only. Their immutable context objects
 make resolved paths and runtime options explicit. Cross-domain exports and plot
@@ -81,7 +98,7 @@ any directory is created.
 | `pyages.tracer` | Typed tracer configuration and recharge histories |
 | `pyages.lpm` | Model registry, transit-time models, and sample analysis |
 | `pyages.convolution` | Forward scientific model |
-| `pyages.calibration` | Problems, target signatures, methods, priors, parameter grids, and outputs |
+| `pyages.calibration` | Prepared forward problems, deterministic L1/L2 inversion, target signatures, inference methods, priors, parameter grids, and outputs |
 | `pyages.workflows` | Public single-date and temporal orchestration, plus runtime services |
 | `pyages.reporting` | Reusable result tables and figures |
 | `pyages.qualification` | Scientific recovery and benchmark experiments, outside the user API |
@@ -96,8 +113,16 @@ dependency of the installable `pyages` package.
 
 - Add a tracer through YAML plus an optional `recharge.csv`; core Python code
   normally does not change.
-- Add an LPM by implementing the `LpmBase` contract and registering it with
-  `@register_lpm`.
+- Add a built-in LPM by implementing the `LpmBase` contract and registering it
+  with `@register_lpm` inside PyAges.
+- Add an LPM without changing PyAges by subclassing `LpmBase` or `LpmScipy`
+  from the stable `pyages.lpm` facade and advertising one `LpmDefinition`
+  through the standard `pyages.lpms` package entry-point group. Validate the
+  installed package with `pyages check lpm <name>` before using it in a study.
+- Add deterministic residual scoring by extending `ObjectiveSpec` and its
+  comparison metrics without changing the physical forward model.
+- Add an observation probability model by implementing `LikelihoodSpec` and
+  selecting it explicitly; an `ObjectiveSpec` is never converted into one.
 - Add a calibration algorithm by implementing the structural
   `CalibrationAlgorithm` protocol and returning `LpmSampleTable`.
 - Add a workflow by building an explicit context and composing existing core
@@ -114,9 +139,17 @@ contract. Supported Python imports and the deprecation policy are listed in
 {doc}`reference/public-api`.
 
 The maintained diagrams below summarize package dependencies and runtime flow.
+The {ref}`developer-run-sequence` adds the complementary UML-style call
+sequence from the CLI to result publication. Together these views answer three
+different questions: which areas may depend on one another, how scientific data
+move through a calculation, and which layer calls the next one.
+
 Exhaustive UML class diagrams are intentionally omitted: they duplicate the API
 reference, expose private details, and become stale without improving
-understanding of this pipeline-oriented design.
+understanding of this pipeline-oriented design. Use the generated
+{doc}`api/index` for object-level inheritance and signatures. Add a focused
+class diagram only when it clarifies a stable public or contributor contract
+that cannot be understood from those signatures and the extension procedure.
 
 ## Package dependency diagram
 
@@ -238,9 +271,9 @@ growth:
 ```text
 pyages/
   workflows/
-    single_date/   calibration, config, context, paths, reporting glue, runner
-    temporal/      calibration, cases, context, runner
-    runtime/       result manifest, Matplotlib session, and MH workflow adapter
+    single_date/   calibration adapter, config loader, context, paths, reporting, runner
+    temporal/      calibration adapter, cases, context, reporting, runner
+    runtime/       shared calibration execution, result lifecycle, plotting session, MH execution
   reporting/
     chronicles.py
     plots/         figures split by output product
@@ -257,14 +290,30 @@ from `pyages.reporting`, and the synthetic experiment from
 `pyages.workflows.plots` and `pyages.workflows.synthetic_recovery` paths are
 intentionally removed.
 
-Workflow contexts and runners use composition; none inherits from a
-calibration, reporting, or configuration object. The shared Pydantic base
-classes only centralize validation policy. Site schemas, including Holten,
-compose the generic workflow schema instead of subclassing it. The internal
-qualification object is named `SyntheticRecoveryExperiment`; no historical
-`SyntheticRecoveryWorkflow` symbol is retained.
+### Inheritance policy
 
-Ploemeur does not own a second MH orchestrator. Its `single_run.py` builds a
+Workflow contexts, adapters, and runners use composition; none inherits from a
+calibration, reporting, or configuration object. Remaining inheritance has a
+current technical role rather than preserving an old execution path:
+
+| Relation | Current role | Why composition is not clearer here |
+| --- | --- | --- |
+| configuration models → `BaseConfigModel` | applies strict Pydantic validation and rejects unknown fields uniformly | wrapping every model would duplicate validation configuration |
+| LPM implementations → `LpmBase` or `LpmScipy` | provides the substitutable model contract used by the registry and convolution | the registry must treat built-in and external models through one interface; `LpmScipy` also implements shared distribution operations |
+| domain errors → standard exception classes | lets callers catch one precise failure category | error categorization is the purpose of Python exception inheritance |
+| typing interfaces → `Protocol` | checks structural contracts without adding runtime behavior | this is static typing, not inherited implementation |
+| `FrozenMapping` → `Mapping` | supplies a real immutable mapping interface | callers need the standard mapping protocol, not a project-specific wrapper API |
+
+Site schemas, including Holten, compose the generic workflow schema instead of
+subclassing it. The internal qualification object is named
+`SyntheticRecoveryExperiment`; no historical `SyntheticRecoveryWorkflow`
+symbol is retained. Compatibility aliases and single-method relay functions
+are not used inside workflow execution. MH likewise consumes the common
+`PosteriorTarget` directly instead of wrapping it in a method-specific adapter;
+the LPM registry exposes one definition resolver rather than a parallel
+class-only lookup.
+
+Ploemeur does not own a second MH execution path. Its `single_run.py` builds a
 prepared calibration problem and delegates stage paths, managed execution,
 serialization, and convergence failure handling to
 `pyages.workflows.runtime.mh.execute_mh_run`.

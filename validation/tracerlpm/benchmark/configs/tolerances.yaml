@@ -4,9 +4,11 @@ analytic:
   absolute: 1.0e-10
   relative: 1.0e-9
 
-# Floor used later in the symmetric relative difference.
+# Floor used by the external benchmark's symmetric relative difference.
 comparison:
   symmetric_relative_floor: 1.0e-12
-# Intentionally null values: they will be determined in Phase 5.
+  # The .NET runner reads these two fields through comparison_config_path.
+  # Intentionally null values: a TracerLPM case remains not_qualified until
+  # scientifically approved values are written here.
   tracerlpm_absolute: null
   tracerlpm_relative: null

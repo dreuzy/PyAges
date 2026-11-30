@@ -5,22 +5,215 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
-## Unreleased
+## 1.0.2 - 2026-11-30
 
-## 2.0.0 - 2026-09-09
+PyAges 1.0.2 is the single current release identity. It includes all changes
+listed in this section, including work that previously carried intermediate
+development version labels.
 
 ### Added
+
+- Added bounded-beta, generalized-gamma, explicitly truncated Lomax, and
+  smooth Bernstein shape-free LPMs. All four provide exact cumulative first
+  moments for continuous convolution, packaged parameter sheets, scientific
+  identities, and a runnable comparison example.
+- Added `calibration.fixed_parameters` for fitting a selected subset of LPM
+  parameters with deterministic inversion, Simplex/FUQ, or
+  Metropolis--Hastings. Fixed values are validated against model domains and
+  calibration ranges, preserved in target provenance, and demonstrated by a
+  runnable Ploemeur example.
+- Added reusable conserved radioactive-parent/stable-daughter responses,
+  including a public tritium/tritiogenic-helium-3 builder now used by the
+  Holten reproduction. Coupled responses can be passed directly to batch
+  convolution and calibration, and their scientific signatures retain the
+  common input identity, selected component, and half-life.
+- Added normalized built-in `81Kr` and explicitly idealized `36Cl_ideal`
+  definitions for old-groundwater decay calculations, with scientific-scope
+  metadata and IAEA provenance.
+- Added the general finite-screen partial exponential model (`pem`) with
+  independently valid `tau_aq`, `n1`, and `n_delta` calibration coordinates,
+  plus a lognormal LPM parameterized by physical mean and standard deviation.
+  Both provide exact partial first moments for continuous convolution.
+- Documented that `exp_shifted` is the EPM and the base-reaching PEM special
+  case, while `uniform` already represents the linear/linear-piston family.
+- Added the generic binary `mixture` LPM with qualified component parameters,
+  recursive convolution across existing continuous or discrete strategies,
+  finite-window diagnostics, and recursive component provenance. The packaged
+  definition combines `exp` and `ig`; study parameter sheets can select other
+  non-nested pairs. A runnable known-truth example demonstrates a local
+  parameter sheet and fixed-component calibration of the mixture weight.
+
+### Fixed
+
+- Reject non-finite half-lives and mean lifetimes before tracer calculations.
+- Validate tracer YAML values and recharge chronicles before construction:
+  booleans can no longer stand in for numbers, scientific numbers must be
+  finite, recharge sources cannot be ambiguous, and recharge dates must be
+  finite, unique, and strictly increasing. The built-in carbon-14 chronicles
+  now carry their explicit header and retain the formerly skipped 2020 value.
+- Protect tracer provenance from accidental mutation by returning independent
+  convolution-date arrays, and expose defensive copies of optional
+  `scientific_scope` metadata.
+- Use one documented, uniformly sampled response scale when missing
+  observation errors are derived from tracer responses, including simple and
+  coupled tracers. Historical method names remain available as aliases.
+- Hardened the external-LPM boundary by validating declared YAML units against
+  constructor units, rejecting boolean numeric fields, unknown domain keys,
+  non-integral plugin API versions, abstract models, and constructors that
+  require undisclosed scientific arguments.
+- Stabilized LPM parameter roots as absolute paths and derive construction
+  provenance from the exact cached bytes used to parse the parameter schema,
+  avoiding working-directory drift and a parameter-file hashing race. Priors,
+  proposal steps, and calibration target signatures now consume that same
+  immutable construction snapshot instead of rereading a possibly changed
+  file.
+- Reject leading or trailing whitespace in LPM units, require any documented
+  prior unit to match its parameter unit, and validate complete constructor
+  unit mappings before parameter-file access.
+- Clarified that YAML `init` values are calibration starts rather than implicit
+  replacements for constructor defaults, and added an installable `test` extra
+  to generated and maintained external-LPM projects.
+
+### Changed
+
+- Centralized lazy provider discovery, conflict detection, and caches for LPM
+  and tracer extensions in one internal catalogue while retaining their
+  domain-specific naming and validation rules.
+- Made calibration algorithms expose configuration and diagnostic metadata in
+  memory; the calibration output service now owns paths and serialization.
+  Single-date and temporal reporting likewise consume completed sample tables
+  through one exporter instead of rebuilding models or rereading results.
+- Replaced the private LPM parameter tuple and duplicated manager maps with one
+  named construction snapshot, and decomposed deterministic inversion and CLI
+  override orchestration into focused internal operations.
+
+### Core 1.0.2 release work
+
+#### Added
+
+- Added the public deterministic `pyages.calibration.invert_lpm()` interface,
+  explicit absolute, relative, or uncertainty-scaled L1/L2 objectives, bounded
+  multi-start optimization, immutable attempt and residual records, common
+  cross-objective metrics, and prepared-target fingerprints. Existing FUQ and
+  MH targets are unchanged.
+- Added opt-in single-date YAML and CLI integration for deterministic inversion,
+  with explicit objective fields and cross-objective chi-square diagnostics in
+  both `inversion_result.json` and the terminal result manifest. Existing
+  schema-3 configurations remain behaviorally unchanged.
+- Extended temporal `span` and `successive` workflows with independently
+  selectable deterministic inversion and Simplex/FUQ methods. A shared
+  typed execution function now prepares one target and gives all methods
+  isolated clones of that same fingerprinted target. A workflow-owned
+  `ResultLayout` encapsulates
+  historical paths and provenance sidecars, and temporal reporting consumes
+  completed method results separately from calibration. Legacy MH defaults, seeded
+  execution, manifests, and result paths remain unchanged for temporal YAML
+  files without a `run` section.
+- Added installable external LPM discovery through the `pyages.lpms` entry-point
+  group, with lazy loading, strict name-conflict handling, packaged parameter
+  data, API-version validation, and provider/YAML provenance.
+- Added `pyages check lpm <name>` for deterministic schema, probability,
+  strategy, partial-moment, and continuous-convolution integration checks.
+- Extended `pyages new lpm` with `--layout plugin` and complete SciPy or direct
+  `LpmBase` project templates, plus runnable SciPy-backed gamma and NumPy-only
+  bounded-power plugin examples.
+- Added offline end-to-end tests that copy, build, install, discover, check,
+  construct, and run the scientific tests of both standalone plugin examples
+  in temporary paths. The same boundary test now installs untouched SciPy and
+  direct-NumPy projects freshly produced by `pyages new lpm`.
+- Added installable data-only tracer discovery through the `pyages.tracers`
+  entry-point group, with lazy loading, deterministic conflict handling,
+  explicit-directory overrides, packaged-data hashes, and workflow-manifest
+  provenance while preserving all built-in tracers.
+- Added `pyages list tracers`, `pyages check tracer`, and complete
+  `pyages new tracer --layout plugin` projects with numerical provider tests,
+  publication and data-provenance scaffolds, and runnable single-date and
+  temporal examples. Isolated boundary tests install generated and maintained
+  providers and exercise both workflow kinds.
+
+#### Changed
+
+- Removed the internal MH target adapter and class-only LPM registry lookup.
+  The sampler now consumes `PosteriorTarget` directly while preserving the
+  historical numeric transition state, and the CLI reads the model class from
+  the resolved registry definition. This removes two internal compatibility
+  paths without changing calibration results, CLI output, or public imports.
+- Simplified the temporal runtime to consume the validated `run` and `tracers`
+  sections directly, removing defensive fallback objects for incomplete
+  internal contexts. Focused fixtures now use the same typed configuration
+  contract as production.
+- Split the configuration implementation into shared calibration, single-date,
+  and temporal schema modules behind the unchanged `pyages.config.models`
+  facade. Single-date workflows now consume the validated LPM directory
+  override directly instead of maintaining four test-oriented fallbacks.
+- Reduced the single-date calibration adapter to its two current entry points,
+  `reachable_concentrations()` and `run_all_calibrations()`. Removed four
+  internal compatibility relays and the non-canonical `SingleDateSimplexCfg`
+  and `SingleDateTracerCfg` spellings; contributor code uses the neutral
+  `SimplexCfg` and `TracerSourceCfg` names. Contributor documentation now names
+  concrete runner, adapter, execution, result-layout, and reporting roles
+  instead of calling their shared execution function a dispatcher.
+- Migrated the PyAges--TracerLPM deterministic inversion benchmark to the
+  public `CalibrationProblem` / `ObjectiveSpec` / `invert_lpm()` interface.
+  The benchmark-local adapter preserves TracerLPM `tau`, `eta`, and `DP`
+  coordinates for EMM, EPM, and DM; supports controlled relative-L1,
+  relative-L2, and uncertainty-weighted-L2 comparisons; and records common
+  metrics, residuals, attempts, and provenance in the additive benchmark
+  result schema 2.
+- Raised the deterministic relative-residual denominator default from
+  `1.0e-300` to `1.0e-12`, reject non-finite residual aggregates, normalize
+  objective controls, and make inversion provenance recursively JSON-safe.
+- Reorganized external-LPM documentation into an English quickstart and a
+  focused reference, and expanded generated module, class, method, test, YAML,
+  and packaging guidance.
+- Promoted `LpmBase`, `LpmScipy`, and `ConvolutionStrategy` to the stable
+  `pyages.lpm` facade used by external packages, and raised generated plugin
+  requirements to the first compatible PyAges release, version 1.0.2.
+- Added plugin publication metadata, negative registry and checker contracts,
+  and a real single-date workflow test that records installed-provider and
+  parameter-file provenance in the terminal manifest.
+- Expanded external-LPM registry, factory, checker, parameter-schema, generator,
+  example, and generated-code docstrings with lifecycle, precedence, return,
+  error, side-effect, and scientific-scope explanations; added a dated audit
+  report covering the verified extension boundary and remaining limits.
+
+#### Changed
+
+- Integrated the configuration, calibration, reporting, and code-quality work
+  selected for the 1.0.2 release, with synchronized package,
+  citation, documentation, and release-validation metadata.
+- Refreshed the qualified runtime constraints for PyYAML, Click, and Pydantic
+  after reviewing the corresponding Dependabot update group.
+- Refreshed the qualified scientific constraints for NumPy, pandas, and
+  matplotlib after reviewing the corresponding Dependabot update group.
+- Refreshed the qualified developer-tooling constraints for build, pytest,
+  and ruff after reviewing the corresponding Dependabot update group.
+- Refreshed the qualified documentation constraints for Sphinx, MyST-Parser,
+  and sphinxcontrib-mermaid after reviewing the corresponding Dependabot
+  update group.
+- Made pandas scalar conversions explicit across qualified examples and
+  workflows so Pyright validates the pandas 3.1 environment consistently on
+  Windows and Linux.
+
+#### Security
+
+- Raised the optional JupyterLab minimum and qualified constraint from 4.6.3
+  to 4.6.6 to include upstream security fixes while remaining on the 4.x line.
+- Raised the qualified Setuptools bootstrap version from 84.0.0 to 84.1.0 to
+  address `GHSA-xmj3-9gf7-h52w` reported by the dependency audit.
+
+#### Added
 
 - Added an explicit `not_applicable` MH qualification status for a run with one
   chain, where inter-chain R-hat and ESS diagnostics have no statistical
   meaning.
 - Added configuration schema 3. It uses the same `data`, `lpm`, `calibration`,
   `reporting`, and `output` section names in YAML and in Python models.
-- Added a field-by-field 1.2-to-2.0 migration guide covering schema changes,
+- Added a field-by-field configuration compatibility guide covering schema changes,
   paths, seeds, temporal priors, Python API replacements, and expected
   stochastic differences.
 
-### Changed
+#### Changed
 
 - Routed one-chain and multi-chain MH workflows through the same auditable
   orchestration and result writer. Every MH run now records its production
@@ -83,14 +276,14 @@ Before 1.0, incompatible public changes are identified explicitly below.
   `article_reproduction` namespace; current workflows continue to use only the
   canonical MH diagnostics.
 
-### Removed
+#### Removed
 
 - Removed the deprecated flattened `LauncherParams`, single-date
   `load_params()`/`load_params_payload()`, LPM `load_params()`, and module-level
   LPM schema accessor aliases. Use `SingleDateConfig`, `load_config()` or
   `load_config_payload()`, `load_parameter_document()`, and the immutable
-  schema properties instead. These public removals make the next release a
-  `2.0`, not a backward-compatible `1.3`.
+  schema properties instead. These public removals are documented explicitly
+  in the configuration compatibility guide.
 - Removed `LauncherConfig`, `TemporalParams`, `MHEnsembleConfig`,
   `MultiChainMetropolisHastings`, temporal `lpm_models.list`, and
   `pyages run --transient`.
@@ -108,9 +301,12 @@ Before 1.0, incompatible public changes are identified explicitly below.
 - Removed three disabled HYP-26-0172 experiment aliases and their unreferenced
   configurations; maintained examples now select an active primary experiment.
 
-## 1.2.0 - 2026-09-06
+### Earlier development work incorporated into 1.0.2
 
-### Added
+The following work was completed during intermediate development and is part of
+1.0.2. It does not define a separate supported release.
+
+#### Added
 
 - Added explicit `observation_key` alignment for model-space reference tables,
   including replicate keys such as `#0` and `#1`, plus a deterministic
@@ -156,7 +352,7 @@ Before 1.0, incompatible public changes are identified explicitly below.
   a non-destructive `pyages config migrate` command, and `pyages new config`
   self-contained synthetic quickstarts that work from an installed wheel.
 
-### Deprecated
+#### Deprecated
 
 - Retained the deprecated module-level LPM parameter helpers
   `get_calibration_ranges()`, `get_domains()`, and `get_init()` for 1.x
@@ -166,9 +362,9 @@ Before 1.0, incompatible public changes are identified explicitly below.
 - Retained the 1.0.1 `LauncherParams`, single-date `load_params*()`, LPM
   `load_params()`, temporal `lpm_models.list`, and `pyages run --transient`
   interfaces as deprecated 1.x compatibility aliases. Their canonical
-  replacements are documented in the 1.2 compatibility guide.
+  replacements are documented in the configuration compatibility guide.
 
-### Removed
+#### Removed
 - Removed the ambiguous LPM parameter name `bounds` from parameter YAML,
   `LPMParameterDefinition`, and the module-level helpers. Use `domain` for
   mathematical validity and `calibration_range` for the finite calibration
@@ -178,7 +374,7 @@ Before 1.0, incompatible public changes are identified explicitly below.
   `_contained_path` compatibility alias. Staged-run journals now use the
   strict schema version 4.
 
-### Changed
+#### Changed
 
 - CLI migration and template commands now publish complete text files through
   one atomic writer with explicit create-only or overwrite semantics. New

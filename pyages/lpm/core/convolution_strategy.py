@@ -1,79 +1,56 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
-# This file defines the labels that tell convolution how an LPM stores water age.
-# Every model selects continuous mass, one or two exact ages, or a mixed form;
-# the forward engine uses that label to choose numerical integration or direct
-# tracer evaluation instead of treating point masses as ordinary densities.
+# This file tells convolution whether water ages form a continuous distribution,
+# one or two exact ages, a mixture, or a set of uniform age classes.
 
-"""Declare how an LPM must be convolved with a tracer chronicle.
+"""Tell PyAges how to combine an LPM with the historical tracer input.
 
-Why this type exists
---------------------
-An LPM is not only a set of probability functions. Its probability measure
-may be continuous, made of one or more Dirac masses, or combine discrete and
-continuous parts. Those representations cannot all be evaluated by the same
-numerical operation. Every :class:`~pyages.lpm.core.lpm_base.LpmBase`
-subclass therefore exposes a ``convolution_strategy`` class attribute. The
-convolution engine dispatches on that declaration instead of inspecting the
-concrete LPM class or maintaining a list of model names.
+Convolution asks what tracer concentration water of each age would carry, then
+averages those concentrations according to the LPM. The correct calculation
+depends on how the LPM distributes water ages:
 
-This enum is deliberately declarative: it does not contain convolution
-algorithms. Their implementations belong to :mod:`pyages.convolution`. It is
-the small, stable protocol between an LPM, which describes the probability
-measure, and the forward model, which evaluates that measure against a tracer
-chronicle. Consequently, a new LPM can reuse an existing strategy without any
-change to the convolution engine.
+* a continuous exponential distribution requires integration over many ages;
+* a Dirac distribution needs only the tracer value at one exact age;
+* a two-Dirac distribution needs two tracer values and their weights;
+* a mixed model combines an exact age with a continuous range;
+* a shape-free model combines contributions from configured age classes;
+* a generic mixture delegates to each component's own calculation route.
 
-Why it lives in ``pyages.lpm.core``
-----------------------------------
-The strategy is part of the LPM contract and is selected by LPM authors, so
-its definition is owned by the LPM package. Moving it under
-``pyages.convolution`` would make the LPM abstraction depend on the execution
-layer that consumes it, while that layer already depends on ``LpmBase``.
-Keeping the enum here preserves the dependency direction: convolution knows
-about LPMs, but the LPM core does not know about convolution implementations.
-
-Naming
-------
-``convolution_strategy.py`` mirrors its sole public type,
-``ConvolutionStrategy``. Here *strategy* means the declared family of
-algorithm to use, not an implementation of the object-oriented Strategy
-pattern; the executable algorithms remain in :mod:`pyages.convolution`.
-
+Each LPM selects one label below. The actual calculations live in
+:mod:`pyages.convolution`; this file only provides the shared vocabulary that
+connects a scientific model to the appropriate calculation.
 """
 
 from enum import Enum, auto
 
 
 class ConvolutionStrategy(Enum):
-    """Select the convolution algorithm required by an LPM representation.
-
-    Each strategy corresponds to a specific numerical method optimized
-    for a particular type of transit-time probability measure. Values are
-    declarations consumed by :class:`pyages.convolution.convolution.Convolution`;
-    they do not implement the algorithms themselves.
+    """Classify the way an LPM spreads probability across water ages.
 
     Attributes
     ----------
     CONTINUOUS : enum
-        Cached tracer-response grid integrated with exact CDF bin masses and
-        partial first moments.
+        Water can have any age over a continuous interval. Integrate the tracer
+        response over that distribution.
 
     DIRAC : enum
-        Direct lookup in the recharge chronicle.
-        For delta function distributions (single spike).
+        All water has one exact age. Read the tracer response at that age.
 
     DIRAC_DOUBLE : enum
-        Weighted combination of two direct lookups.
-        For bi-modal delta function distributions.
+        Water is split between two exact ages. Combine two tracer responses
+        using their mixing fractions.
 
     MIXED_DIRAC_CONTINUOUS : enum
-        Weighted combination of direct Dirac lookup and a normalized
-        continuous component.
+        Some water has one exact age and the rest follows a continuous
+        distribution. Calculate both parts and combine them.
 
     PIECEWISE_UNIFORM : enum
-        Cached linear combination of fixed uniform age-bin responses.
+        Water is divided among age intervals and is uniform within each one.
+
+    MIXTURE : enum
+        A normalized weighted collection delegates convolution to each child
+        LPM and combines the resulting concentrations.
     """
 
     CONTINUOUS = auto()
@@ -81,3 +58,4 @@ class ConvolutionStrategy(Enum):
     DIRAC_DOUBLE = auto()
     MIXED_DIRAC_CONTINUOUS = auto()
     PIECEWISE_UNIFORM = auto()
+    MIXTURE = auto()

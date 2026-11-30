@@ -243,7 +243,7 @@ jobs:
       - run: python -m pytest -q validation/tracerlpm/benchmark/tests
 
   dotnet-build:
-    name: .NET build
+    name: .NET build and tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -254,8 +254,8 @@ jobs:
         with:
           dotnet-version: "8.0.x"
       - run: >-
-          dotnet build
-          validation/tracerlpm/src/TracerLpmRunner/TracerLpmRunner.csproj
+          dotnet test
+          validation/tracerlpm/TracerLpmRunner.sln
           -c Release
           -p:Platform=x64
           -p:EnableWindowsTargeting=true

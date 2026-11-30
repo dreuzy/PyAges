@@ -1,0 +1,38 @@
+# Fit the exponential mean while keeping the piston-flow shift fixed.
+
+schema_version: 3
+
+workflow:
+  kind: single_date
+
+data:
+  name: ploemeur_F09_2010.txt
+  label: Ploemeur fixed-shift calibration example
+  year: 2010
+  data_dir: data
+  verbose: false
+  missing_error_rel: 0.01
+
+lpm:
+  models: [exp_shifted]
+  directory: ../../../data_core/data_lpm
+
+run:
+  reachable_concentrations: false
+  objective_function: false
+  deterministic_inversion: true
+  metropolis_hastings: false
+  simplex: false
+
+calibration:
+  # `exp_shifted` has parameters `mu` and `shift`: only `mu` is fitted here.
+  fixed_parameters:
+    shift: 10.0
+  deterministic_inversion:
+    loss: l2
+    scale: uncertainty
+    optimizer: powell
+
+output:
+  use_default: true
+  study_name: fixed_parameter_example

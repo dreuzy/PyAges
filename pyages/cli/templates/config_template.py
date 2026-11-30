@@ -36,10 +36,17 @@ lpm:
 run:
   reachable_concentrations: false
   objective_function: false
+  deterministic_inversion: false
   metropolis_hastings: false
   simplex: false
 
 calibration:
+  fixed_parameters: {}
+  deterministic_inversion:
+    loss: l2
+    scale: uncertainty
+    relative_floor: 1.0e-12
+    optimizer: powell
   metropolis_hastings:
     nsteps: 200
     burn_in: 0.2
@@ -73,6 +80,7 @@ lpm:
   models: [exp_shifted]
 
 calibration:
+  fixed_parameters: {}
   exploration_resolution: 10
   posterior_draw_count: 10
   metropolis_hastings:

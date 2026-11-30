@@ -1,0 +1,50 @@
+# LPM parameters for model "generalized_gamma"
+# Positive-power generalized gamma containing gamma and Weibull special cases.
+
+model: generalized_gamma
+version: 1
+
+parameters:
+  - name: alpha
+    label: gamma_shape
+    unit: dimensionless
+    description: "Positive generalized-gamma shape parameter."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.2, 10.0]
+    init: 2.0
+    step: 0.3
+    prior:
+      type: uniform
+      min: 0.2
+      max: 10.0
+      unit: dimensionless
+
+  - name: power
+    label: power_shape
+    unit: dimensionless
+    description: "Positive power controlling tail and peak shape."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.2, 5.0]
+    init: 1.0
+    step: 0.2
+    prior:
+      type: uniform
+      min: 0.2
+      max: 5.0
+      unit: dimensionless
+
+  - name: scale
+    label: scale
+    unit: year
+    description: "Positive age scale in years."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 100.0]
+    init: 10.0
+    step: 1.0
+    prior:
+      type: uniform
+      min: 0.1
+      max: 100.0
+      unit: year
+
+notes: "Gamma is recovered at power=1; Weibull is recovered at alpha=1."

@@ -295,7 +295,7 @@ class LpmSampleTable:
         if row is None:
             return None
         model = copy.deepcopy(self.__lpm_template)
-        model.set_param_from_array([row[name] for name in model.p])
+        model.set_param_from_array([row[name] for name in model.get_param_names()])
         return model
 
     def select(

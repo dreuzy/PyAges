@@ -2,12 +2,11 @@
 
 This guide explains how to add a new Lumped Parameter Model (LPM) to PyAges. LPMs describe probability distributions of groundwater transit times.
 
-Adding an LPM is a source-development workflow: the Python model must be part
-of the importable `pyages.lpm.models` package. Work from the root of a writable
-source checkout and install it in editable mode while developing the model.
-An arbitrary directory passed with `--output` is not scanned automatically;
-the generated module must still be integrated into `pyages/lpm/models/` before
-the registry can discover it.
+There are two supported layouts. A model contributed to PyAges itself belongs
+to the importable `pyages.lpm.models` package. A separately maintained model can
+instead be an installable entry-point plugin. Start with
+{doc}`external-lpm-quickstart`, then use {doc}`external-lpm-models` as the
+plugin reference. The generator supports both layouts.
 
 ## Choose the implementation path
 
@@ -72,9 +71,10 @@ below. See {doc}`convolution` for direct forward calculations and diagnostics.
 | `pyages/convolution/` | Generic execution of the declared continuous, piecewise-uniform, Dirac, double-Dirac, or mixed convolution mechanism |
 | `pyages/lpm/core/registry.py` | Discovery of model classes decorated with `@register_lpm` |
 
-The existing SciPy-backed models are `exp`, `exp_shifted`, `gamma`, `uniform`,
-`weibull`, `ig`, and `ig_shifted`. The Dirac variants, the mixed
-Dirac/exponential model, and the shape-free model use specific `LpmBase`
+The existing SciPy-backed models are `exp`, `exp_shifted`, `pem`, `lognormal`,
+`gamma`, `generalized_gamma`, `beta_bounded`, `uniform`, `weibull`, `ig`, and
+`ig_shifted`. The Dirac variants, the mixed Dirac/exponential model, the
+truncated Lomax model, and the shape-free models use specific `LpmBase`
 implementations.
 
 ## Quick Method: Use the Template Generator
@@ -82,7 +82,7 @@ implementations.
 The easiest way to create a new LPM is with the template generator (CLI):
 
 ```bash
-pyages new lpm <name> [--base scipy|root] [-o <output_dir>]
+pyages new lpm <name> [--base scipy|root] [--layout source|plugin] [-o <output_dir>]
 ```
 
 Run this command from the root of the source checkout. `--output` changes only
@@ -93,11 +93,18 @@ Example for a Weibull distribution:
 
 ```bash
 pyages new lpm weibull --base scipy
+pyages new lpm bounded_power --base root --layout plugin
 ```
 
-This creates:
-- `pyages/lpm/models/weibull.py` – Python class (template)
-- `data_core/data_lpm/weibull/params.yaml` – Parameter configuration
+The default `source` layout creates:
+
+- `pyages/lpm/models/weibull.py` — Python class;
+- `data_core/data_lpm/weibull/params.yaml` — parameter configuration.
+
+The `plugin` layout instead creates a complete standalone project containing
+`pyproject.toml`, a documented model module, packaged parameters, an English
+README, and a smoke test. Continue with {doc}`external-lpm-quickstart` for that
+layout.
 
 Then follow the "Customize the Generated Code" section below.
 
@@ -137,7 +144,7 @@ from scipy.special import gammainc
 import numpy as np
 import numpy.typing as npt
 
-from pyages.lpm.core.lpm_scipy import LpmScipy
+from pyages.lpm import LpmScipy
 from pyages.lpm.core.registry import register_lpm
 
 
@@ -316,7 +323,7 @@ must provide a vectorized `cdf_and_partial_first_moment(t)` returning
 `(F(t), E[T 1(T <= t)])`:
 
 ```python
-from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
+from pyages.lpm import ConvolutionStrategy
 
 
 @register_lpm("my_special_lpm")
@@ -383,6 +390,26 @@ comparison with an independent quadrature or analytical expectation.
 
 ## Testing Your LPM
 
+First confirm that the model is discovered and satisfies the common technical
+contract:
+
+```bash
+pyages list lpms
+pyages check lpm weibull
+```
+
+Replace `weibull` with the new model name. The checker constructs the model
+from the parameter file, verifies its provenance and finite moments, exercises
+vectorized PDF, CDF, and inverse-CDF invariants, checks the methods required by
+the declared convolution strategy, and tests the constant and affine
+continuous-convolution identities. Applicable mixtures are also checked for
+component linearity.
+
+This check does not establish the scientific suitability of the
+parameterization, calibration ranges or priors, nor identifiability for a
+dataset. A new model also needs analytical identities or limiting regimes and
+values from an independent calculation.
+
 ### Basic Test
 
 ```python
@@ -407,12 +434,11 @@ print(f"Std:  {lpm.std():.2f} years")
 ### Test with Convolution
 
 ```python
-from pyages.config.paths import DIRECTORY_TRACER_DATA
 from pyages.convolution import Convolution
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer import build_tracer
 
 # Load tracer
-tracer = Tracer(DIRECTORY_TRACER_DATA, name="cfc11")
+tracer = build_tracer("cfc11")
 
 # Create convolution
 conv = Convolution(tracer, date=2010.0)
@@ -423,15 +449,51 @@ concentration = conv.convolve(lpm)
 print(f"CFC-11 concentration: {concentration:.2f} pptv")
 ```
 
-### Run the system check
+### Run the focused repository tests
 
 ```bash
-pyages check
+python -m pytest -q tests/lpm tests/convolution
 ```
+
+The most relevant modules are:
+
+| Module | Evidence supplied |
+| --- | --- |
+| `tests/lpm/test_lpm_models.py` | Registry-wide construction, probability behavior, samples, and numerical goldens |
+| `tests/lpm/test_lpm_params_yaml.py` | One-to-one correspondence between model parameters and their YAML definitions |
+| `tests/lpm/test_continuous_partial_moments.py` | Partial first moments compared with independent numerical quadrature |
+| `tests/lpm/test_extended_distribution_families.py` | Analytical and limiting identities for the extended built-in distributions |
+| `tests/convolution/test_convolution_scientific.py` | Constant, affine, finite-history, mixture, and strategy-specific convolution contracts |
+| `tests/examples/test_extended_lpm_families.py` | Executability and outputs of the documented extended-family example |
+
+Generic registry tests discover a newly registered built-in LPM automatically.
+A missing golden value is a failure; update a golden only after independently
+justifying the intended numerical change. See {doc}`../dev/testing` for the
+complete scopes and {doc}`../dev/test-inventory` for the generated case list.
 
 ---
 
+(lpm-parameter-file-reference)=
 ## Parameter File Reference
+
+This is the user-facing reference for `params.yaml`. The executable source of
+truth is `pyages/data_io/_lpm_parameter_schema.py`, and focused valid/invalid
+examples are tested in `tests/data_io/test_lpm_params.py`.
+
+The top-level document contains:
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `model` | yes | Canonical LPM name; it must agree with the requested model and file location |
+| `version` | recommended | Parameter-schema version; the only supported value is `1`, which is also the default |
+| `parameters` | yes | Non-empty list containing one entry per Python model parameter |
+
+Within each parameter entry, `name`, `calibration_range`, and `init` are
+required. `domain`, `label`, `unit`, `description`, `step`, and `prior` are
+optional. Generated projects include the optional descriptive fields because
+they make scientific review easier. Unit labels must not contain leading or
+trailing whitespace. A declared unit must match the corresponding constructor
+unit exactly.
 
 ### Required Fields
 
@@ -458,6 +520,38 @@ parameters:
       max: 200.0
 ```
 
+### Mathematical domain and calibration range
+
+These are deliberately separate concepts. For example:
+
+```yaml
+domain: {min: 0.0, min_inclusive: false, max: null}
+calibration_range: [0.1, 100.0]
+```
+
+means:
+
+- the formula is mathematically valid for values strictly greater than zero;
+- zero is excluded because `min_inclusive` is `false`;
+- there is no finite mathematical maximum because `max` is `null`;
+- this calibration configuration searches only from `0.1` through `100.0`.
+
+With `min_inclusive: true`, the minimum itself is allowed. `max_inclusive`
+provides the same choice for a finite maximum. Both flags default to `true`.
+The two finite endpoints of `calibration_range` must belong to the mathematical
+domain, and `init` must lie inside the calibration range.
+
+Supported priors are:
+
+- `uniform`, with finite `min` and `max` and positive-width overlap with the
+  calibration range;
+- `normal`, with finite `mean` and strictly positive finite `std`.
+
+`prior.unit` is optional metadata. When present, the parameter must also
+declare `unit`, and both labels must be identical.
+
+`step`, when present, must be finite and strictly positive.
+
 ### Tips for Setting Parameters
 
 | Field | Guideline |
@@ -481,7 +575,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy.special import ndtr
 from scipy.stats import lognorm
-from pyages.lpm.core.lpm_scipy import LpmScipy
+from pyages.lpm import LpmScipy
 from pyages.lpm.core.registry import register_lpm
 
 

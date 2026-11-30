@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from pyages.tracer.decay import rate_from_half_life
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer.tracer_from_data import Tracer
 
 DATA_TRACER_DIR = Path(__file__).resolve().parents[2] / "data_core" / "data_tracer"
 
@@ -84,6 +84,38 @@ def test_argon39_distributed_metadata_and_decay() -> None:
     assert tracer.get_concentration(date=2000.0, time=0.0) == pytest.approx(1.0)
     assert tracer.get_concentration(date=2000.0, time=267.0) == pytest.approx(0.5)
     assert rate_from_half_life(267.0) == pytest.approx(math.log(2.0) / 267.0)
+
+
+@pytest.mark.parametrize(
+    ("name", "unit", "half_life"),
+    [
+        ("81Kr", "fraction_modern", 229_000.0),
+        ("36Cl_ideal", "fraction_initial", 301_000.0),
+    ],
+)
+def test_ideal_old_groundwater_tracers_decay_from_normalized_recharge(
+    name: str,
+    unit: str,
+    half_life: float,
+) -> None:
+    tracer = _tracer(name)
+
+    assert tracer.unit == unit
+    assert tracer.convolution_dates is None
+    assert tracer.get_concentration(date=0.0, time=0.0) == pytest.approx(1.0)
+    assert tracer.get_concentration(date=0.0, time=half_life) == pytest.approx(0.5)
+    assert tracer.get_concentration(
+        date=0.0,
+        time=2.0 * half_life,
+    ) == pytest.approx(0.25)
+
+
+def test_ideal_old_groundwater_tracers_have_one_canonical_yaml() -> None:
+    for name in ("81Kr", "36Cl_ideal"):
+        yaml_files = sorted(
+            path.name for path in (DATA_TRACER_DIR / name).glob("*.yaml")
+        )
+        assert yaml_files == [f"{name}.yaml"]
 
 
 def test_carbon14_variants_have_distinct_canonical_recharge_contracts() -> None:

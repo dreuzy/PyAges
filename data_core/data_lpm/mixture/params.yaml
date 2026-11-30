@@ -1,0 +1,68 @@
+# LPM parameters for the default binary mixture (exponential + inverse Gaussian).
+
+model: mixture
+version: 1
+
+mixture:
+  components: [exp, ig]
+
+parameters:
+  - name: weight
+    label: first_component_fraction
+    unit: "-"
+    description: "Probability assigned to the first component."
+    domain: {min: 0.0, max: 1.0}
+    calibration_range: [0.0, 1.0]
+    init: 0.5
+    step: 0.05
+    prior:
+      type: uniform
+      min: 0.0
+      max: 1.0
+      unit: "-"
+
+  - name: first__mu
+    label: first_mean_age
+    unit: year
+    description: "Mean age of the first (exponential) component."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 100.0]
+    init: 10.0
+    step: 0.2
+    prior:
+      type: uniform
+      min: 0.1
+      max: 100.0
+      unit: year
+
+  - name: second__mu
+    label: second_mean_age
+    unit: year
+    description: "Mean age of the second (inverse-Gaussian) component."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 70.0]
+    init: 10.0
+    step: 1.5
+    prior:
+      type: uniform
+      min: 0.1
+      max: 70.0
+      unit: year
+
+  - name: second__sigma
+    label: second_std_age
+    unit: year
+    description: "Standard deviation of the second inverse-Gaussian component."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 70.0]
+    init: 2.0
+    step: 1.0
+    prior:
+      type: uniform
+      min: 0.1
+      max: 30.0
+      unit: year
+
+notes: >-
+  Binary mixture metadata. Custom mixture sheets must declare exactly two
+  component names and the corresponding weight/first__/second__ parameters.

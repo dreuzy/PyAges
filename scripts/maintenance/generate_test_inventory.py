@@ -333,7 +333,7 @@ def render_inventory(collection: Collection) -> str:
             "",
             "The standard pytest run skips the extensive cases through the repository",
             "hook unless `--run-extensive` is supplied. Non-pytest CI checks such as",
-            "Ruff, Sphinx, Conda, package smoke tests, and the .NET build are documented",
+            "Ruff, Sphinx, Conda, package smoke tests, and the .NET build-and-test job are documented",
             "in {doc}`ci` and intentionally excluded from these counts.",
             "",
         ]

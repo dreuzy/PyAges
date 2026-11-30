@@ -134,7 +134,7 @@ def test_ploemeur_ig_shifted_prior_multichain_qualification(
     )
     monkeypatch.setattr(
         single_reporting,
-        "export_concentration_chronicles",
+        "export_calibrated_results",
         lambda *_args, **_kwargs: None,
     )
 
@@ -242,7 +242,7 @@ def test_ploemeur_ig_shifted_prior_multichain_qualification(
     errors = observations.frame["error"].to_numpy(dtype=float)
     np.testing.assert_allclose(
         errors,
-        [25.121950626080036, 50.65128757576007, 6.453450641400011],
+        [25.16962110608003, 50.75689213576007, 6.468446041400012],
         rtol=1.0e-12,
         atol=0.0,
     )
@@ -343,7 +343,7 @@ def test_ploemeur_ig_shifted_prior_multichain_qualification(
         "missing_error_rel": 0.20,
         "transformations": [
             {
-                "method": "tracer_mean_fraction",
+                "method": "tracer_uniform_response_scale_fraction",
                 "fraction": 0.20,
                 "row_indices": [0, 1, 2],
                 "rows_updated": 3,

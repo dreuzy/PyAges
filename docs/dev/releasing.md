@@ -138,6 +138,17 @@ review is preferred but is not a release prerequisite.
     tagged artifact. Only after the DOI resolves and its metadata has been
     checked, add it to `CITATION.cff`, validate the CFF, and update the article
     citation and reproducibility manifests. Never publish a placeholder DOI.
+13. Confirm that Read the Docs built the exact released commit, then open the
+    public pages rather than relying only on the local Sphinx build. For tracer
+    changes, verify at least:
+
+    - `https://pyage-gw.readthedocs.io/en/latest/user-guide/radioactive-tracer-pairs.html`;
+    - `https://pyage-gw.readthedocs.io/en/latest/api/generated/pyages.tracer.html`;
+    - `https://pyage-gw.readthedocs.io/en/latest/reference/public-api.html`.
+
+    These pages must present `pyages.tracer` as the user import facade. A
+    successful local build cannot update the public site; publication requires
+    the documentation service to receive and build the committed revision.
 
 ## Archive a multi-chain qualification
 

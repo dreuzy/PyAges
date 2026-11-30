@@ -43,20 +43,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from pyages._scalar_conversion import scalar_float, scalar_int
+from pyages._scalar_conversion import scalar_bool, scalar_float, scalar_int
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.methods.mh.diagnostics import (
-    ess as _ess,
-)
-from pyages.calibration.methods.mh.diagnostics import (
-    mcse_mean_from_ess,
-)
-from pyages.calibration.methods.mh.diagnostics import (
-    rank_normalize as _rank_normalize,
-)
-from pyages.calibration.methods.mh.diagnostics import (
-    split_rhat as _split_rhat,
-)
+from pyages.calibration.methods.mh import diagnostics as mcmc_diagnostics
 from pyages.calibration.methods.mh.proposals import regularize_empirical_covariance
 from pyages.calibration.problem import CalibrationProblem
 from pyages.concentrations import Concentrations
@@ -295,9 +284,9 @@ def prepare_data_and_exports(output: Path) -> None:
         concentration_check["new_count"] = _column(
             concentration_check, "new_count"
         ).fillna(0)
-        if not (
-            concentration_check["old_count"] == concentration_check["new_count"]
-        ).all():
+        if not scalar_bool(
+            (concentration_check["old_count"] == concentration_check["new_count"]).all()
+        ):
             raise RuntimeError(
                 f"An existing concentration changed while normalizing {well}"
             )
@@ -493,8 +482,14 @@ def _pilot_initials(output: Path, case: Case) -> list[dict[str, float]]:
     ]
 
 
-def _production_job(payload: tuple[str, int, int, int, str]) -> str:
-    case_key, case_index, chain, steps, output_text = payload
+def _production_job(payload: tuple[str, int, int, int, str, float]) -> str:
+    global RELATIVE_ERROR
+
+    case_key, case_index, chain, steps, output_text, relative_error = payload
+    # Windows process workers import this module afresh.  Carry the requested
+    # error explicitly so a non-default sensitivity run cannot silently fall
+    # back to the historical 20 % value in child processes.
+    RELATIVE_ERROR = relative_error
     output = Path(output_text)
     case = next(item for item in CASES if item.key == case_key)
     destination = _chain_path(output, case, chain, steps)
@@ -535,7 +530,9 @@ def run_production(
             continue
         for chain in range(NCHAINS):
             if not _chain_path(output, case, chain, steps).exists():
-                jobs.append((case.key, index, chain, steps, str(output)))
+                jobs.append(
+                    (case.key, index, chain, steps, str(output), RELATIVE_ERROR)
+                )
     if not jobs:
         print(f"All requested n={steps} chains already exist", flush=True)
         return
@@ -588,10 +585,11 @@ def _diagnostics(
             )
         for parameter in ("mu", "t0", "t50"):
             values = data[parameter]
-            rhat = _split_rhat(values)
-            ess = _ess(_rank_normalize(values))
+            rhat = mcmc_diagnostics.split_rhat(values)
+            bulk_ess = mcmc_diagnostics.bulk_ess(values)
+            tail_ess = mcmc_diagnostics.tail_ess(values)
             flat = values.reshape(-1)
-            mean_mcse = mcse_mean_from_ess(flat, ess)
+            mean_mcse = mcmc_diagnostics.mcse_mean(values)
             diagnostic_rows.append(
                 {
                     "case": case.key,
@@ -600,9 +598,12 @@ def _diagnostics(
                     "parameter": parameter,
                     "steps_per_chain": steps,
                     "split_rhat": rhat,
-                    "ESS": ess,
+                    "bulk_ess": bulk_ess,
+                    "tail_ess": tail_ess,
                     "mcse_mean": mean_mcse,
-                    "converged": bool(rhat < MAX_RHAT and ess >= MIN_ESS),
+                    "converged": bool(
+                        rhat < MAX_RHAT and bulk_ess >= MIN_ESS and tail_ess >= MIN_ESS
+                    ),
                 }
             )
             summary_rows.append(
@@ -722,7 +723,7 @@ def _render_figure4(output: Path, intervals: pd.DataFrame) -> None:
                     ecolor="0.6",
                     elinewidth=0.7,
                     capsize=1.2,
-                    label="Observations ±20 %"
+                    label=f"Observations ±{100 * RELATIVE_ERROR:g} %"
                     if row_index == 0 and column_index == 0
                     else None,
                 )
@@ -771,7 +772,7 @@ def _render_figure4(output: Path, intervals: pd.DataFrame) -> None:
         handles, current_labels = axes[0, 0].get_legend_handles_labels()
         handles_by_label = dict(zip(current_labels, handles, strict=True))
         legend_labels = (
-            "Observations ±20 %",
+            f"Observations ±{100 * RELATIVE_ERROR:g} %",
             "Observations used for 2014–2015-only calibration",
             "Full-record calibration",
             "2014–2015-only calibration",
@@ -965,7 +966,8 @@ def _compact_and_quality(
                     chains["case"] == case.key, "best_sqrt_J_over_m"
                 ].min(),
                 "max_split_rhat": case_diagnostics["split_rhat"].max(),
-                "min_ESS": case_diagnostics["ESS"].min(),
+                "min_bulk_ess": case_diagnostics["bulk_ess"].min(),
+                "min_tail_ess": case_diagnostics["tail_ess"].min(),
             }
         )
         row = {
@@ -975,7 +977,8 @@ def _compact_and_quality(
             "t50_median": new_t50["median"],
             "steps_per_chain": lengths[case.key],
             "max_split_rhat": case_diagnostics["split_rhat"].max(),
-            "min_ESS": case_diagnostics["ESS"].min(),
+            "min_bulk_ess": case_diagnostics["bulk_ess"].min(),
+            "min_tail_ess": case_diagnostics["tail_ess"].min(),
             "converged": bool(case_diagnostics["converged"].all()),
         }
         quality_rows.append(row)
@@ -1024,7 +1027,7 @@ def _report(
 
 ## Réponses finales
 
-- **Les quatre calibrations sont-elles convergées ?** {"Oui" if converged else "Non"}. Les critères imposés sont split-Rhat < {MAX_RHAT} et ESS ≥ {MIN_ESS:.0f} pour `mu`, `t0` et `t50`.
+- **Les quatre calibrations sont-elles convergées ?** {"Oui" if converged else "Non"}. Les critères imposés sont split-Rhat < {MAX_RHAT} et ESS bulk/tail ≥ {MIN_ESS:.0f} pour `mu`, `t0` et `t50`.
 - **Les résultats satisfont-ils les critères scientifiques stabilisés ?** {"Oui" if coherent else "Non, une conclusion robuste au moins doit être réexaminée"} selon les contrôles quantitatifs documentés ci-dessous.
 - **Les sorties historiques interviennent-elles dans le calcul ?** Non. Les données normalisées sont régénérées dans le dossier de campagne et les anciens postérieurs ne sont ni lus ni comparés pendant cette exécution.
 - **Le pairing posterior-predictive est-il correct ?** Oui. Chaque prédiction utilise une ligne posterior complète `(mu,t0)`; les paramètres ne sont jamais recombinés marginalement.
@@ -1052,10 +1055,27 @@ def _report(
 
 ## Protocole
 
-Shifted exponential uniquement; bornes uniformes `mu ∈ [0.1,70] yr`, `t0 ∈ [0,70] yr`; CFC-11/CFC-12/CFC-113; `sigma_i=0.20*Cobs_i`; `J=sum(((Cmod-Cobs)/sigma)**2)` et `logL=-0.5*J`. Pilote 4 000 pas avec burn-in 20 %, covariance empirique `(mu,t0)` et ridge relatif `1e-6`, production fixe corrélée à l’échelle `2.38/sqrt(2)`, cinq chaînes, burn-in 20 %, aucun thinning diagnostique. Le forward courant CDF–partial-first-moment est utilisé.
+Shifted exponential uniquement; bornes uniformes `mu ∈ [0.1,70] yr`, `t0 ∈ [0,70] yr`; CFC-11/CFC-12/CFC-113; `sigma_i={RELATIVE_ERROR:.2f}*abs(Cobs_i)`; `J=sum(((Cmod-Cobs)/sigma)**2)` et `logL=-0.5*J`. Pilote 4 000 pas avec burn-in 20 %, covariance empirique `(mu,t0)` et ridge relatif `1e-6`, production fixe corrélée à l’échelle `2.38/sqrt(2)`, cinq chaînes, burn-in 20 %, aucun thinning diagnostique. Le forward courant CDF–partial-first-moment est utilisé.
 """
     (output / "PLOEMEUR_SHIFTED_EXPONENTIAL_FINAL.md").write_text(
         report, encoding="utf-8", newline="\n"
+    )
+
+
+def _manifest_sources() -> tuple[Path, ...]:
+    """Return every versioned source hashed by a new campaign manifest."""
+
+    return (
+        Path(__file__),
+        ROOT / "pyages/calibration/methods/mh/diagnostics.py",
+        ROOT / "scripts/common/provenance.py",
+        ROOT / "scripts/common/publication_plotting.py",
+        ROOT / "scripts/common/reporting.py",
+        ROOT / "sites/ploemeur/scripts/prepare_observations.py",
+        ROOT / "pyages/lpm/samples/analysis.py",
+        ROOT / "pyages/lpm/core/lpm_base.py",
+        ROOT / "pyages/convolution/continuous_integration.py",
+        ROOT / "pyages/lpm/models/exponential_shifted.py",
     )
 
 
@@ -1065,18 +1085,10 @@ def _manifest(output: Path, lengths: dict[str, int]) -> None:
         for path in output.rglob("*")
         if path.is_file() and path.name != "manifest.json"
     ]
-    sources = [
-        Path(__file__),
-        ROOT / "scripts/common/mcmc_diagnostics.py",
-        ROOT / "scripts/common/reporting.py",
-        ROOT / "sites/ploemeur/scripts/prepare_observations.py",
-        ROOT / "pyages/lpm/samples/analysis.py",
-        ROOT / "pyages/lpm/core/lpm_base.py",
-        ROOT / "pyages/convolution/continuous_integration.py",
-        ROOT / "pyages/lpm/models/exponential_shifted.py",
-    ]
+    sources = _manifest_sources()
     payload = {
         "repository": repository_provenance(ROOT),
+        "evidence_layer": "new_campaign_current_code",
         "created_at": pd.Timestamp.now(tz="Europe/Paris").isoformat(),
         "git_head": subprocess.run(
             ["git", "rev-parse", "HEAD"],
@@ -1112,6 +1124,15 @@ def _manifest(output: Path, lengths: dict[str, int]) -> None:
             "proposal_scale": "2.38/sqrt(2)",
             "chains": NCHAINS,
             "diagnostic_thinning": 1,
+            "diagnostics": (
+                "central rank-normalized folded split-R-hat with bulk/tail ESS "
+                "from pyages.calibration.methods.mh.diagnostics"
+            ),
+            "convergence_thresholds": {
+                "split_rhat": {"operator": "<", "value": MAX_RHAT},
+                "bulk_ess": {"operator": ">=", "value": MIN_ESS},
+                "tail_ess": {"operator": ">=", "value": MIN_ESS},
+            },
             "posterior_pairing": "complete row only",
         },
         "source_sha256": {_path_label(path): _sha256(path) for path in sources},
@@ -1154,7 +1175,7 @@ def analyze_and_extend(
 
 
 def main(argv: list[str] | None = None) -> int:
-    global DATA_OUTPUT, INSERTION_OUTPUT, OUTPUT
+    global DATA_OUTPUT, INSERTION_OUTPUT, OUTPUT, RELATIVE_ERROR
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "phase",
@@ -1164,6 +1185,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument(
+        "--relative-error",
+        type=float,
+        default=RELATIVE_ERROR,
+        help="Relative observational standard deviation (default: 0.20).",
+    )
+    parser.add_argument(
         "--workers", type=int, default=min(NCHAINS, max(1, os.cpu_count() or 1))
     )
     parser.add_argument(
@@ -1172,6 +1199,9 @@ def main(argv: list[str] | None = None) -> int:
         help="Analyze n=10000 chains without the permitted targeted extension",
     )
     args = parser.parse_args(argv)
+    if not math.isfinite(args.relative_error) or args.relative_error <= 0.0:
+        parser.error("--relative-error must be a finite value greater than zero")
+    RELATIVE_ERROR = float(args.relative_error)
     output = args.output.resolve()
     OUTPUT = output
     DATA_OUTPUT = output / "data_audit"

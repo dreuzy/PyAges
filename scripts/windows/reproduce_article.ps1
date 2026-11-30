@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $Output,
     [int] $Workers = 6,
-    [string] $ExpectedTag = '1.0',
+    [string] $ExpectedTag = '1.0.2',
     [switch] $AllowDirty,
     [switch] $AllowUntagged,
     [switch] $DryRun

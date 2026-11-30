@@ -6,13 +6,18 @@
 # young-weighted to peaked, and produce probability functions, age statistics,
 # and exact cumulative moments for continuous tracer convolution.
 
-"""
-LPM Gamma distribution model.
+"""Represent a flexible, right-skewed distribution of water ages.
 
-Purpose
--------
-Wrap the SciPy gamma distribution as an LPM with parameter metadata.
+``k`` controls the shape and ``scale`` sets the time scale in years. Their
+effects should be read together:
 
+* ``k < 1`` strongly favors the youngest water;
+* ``k = 1`` gives the ordinary exponential model;
+* ``k > 1`` produces a peak away from age zero;
+* increasing ``scale`` stretches the whole distribution toward older ages.
+
+The mean age is ``k * scale`` and the standard deviation is
+``sqrt(k) * scale``.
 """
 
 import numpy as np
@@ -26,7 +31,7 @@ from pyages.lpm.core.registry import register_lpm
 
 @register_lpm("gamma")
 class GammaLpm(LpmScipy):
-    """Lumped Parameter Model - Gamma distribution."""
+    """Describe non-negative water ages with a two-parameter gamma law."""
 
     scipy_dist = gamma
 
@@ -37,9 +42,10 @@ class GammaLpm(LpmScipy):
         Parameters
         ----------
         k : float
-            Shape parameter of the gamma distribution.
+            Dimensionless shape controlling whether density decreases from age
+            zero or rises to a later peak.
         scale : float
-            Scale parameter of the gamma distribution.
+            Age scale in years. Larger values stretch the distribution.
         directory_lpm : str
             Directory for LPM parameter files.
         """
@@ -48,10 +54,11 @@ class GammaLpm(LpmScipy):
         super().__init__("gamma", parameter_values, parameter_units, directory_lpm)
 
     def _scipy_params(self):
+        """Use ``k`` as SciPy shape and ``scale`` as its time scale."""
         return (self.p["k"],), 0, self.p["scale"]  # (args), loc, scale
 
     def cdf_and_partial_first_moment(self, t: npt.ArrayLike):
-        """Return exact cumulative mass and truncated first moment."""
+        """Return water fraction and age-weighted fraction no older than ``t``."""
         shape = float(self.p["k"])
         scale = float(self.p["scale"])
         if not np.isfinite(shape) or shape <= 0.0:

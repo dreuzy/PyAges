@@ -4,6 +4,7 @@
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from validation.tracerlpm.benchmark.scripts.check_robustness_progress import check
@@ -11,7 +12,15 @@ from validation.tracerlpm.benchmark.scripts.generate_inversion_pilot import (
     expanded_cases,
     generate,
 )
-from validation.tracerlpm.benchmark.scripts.invert_pyages_pilot import invert
+from validation.tracerlpm.benchmark.scripts.invert_pyages_pilot import (
+    _objective_spec,
+    invert,
+)
+
+
+def test_obsolete_weighted_l2_objective_alias_is_rejected():
+    with pytest.raises(ValueError, match="Objectif inconnu 'weighted_l2'"):
+        _objective_spec({"objective": {}}, "weighted_l2")
 
 
 def test_emm_inversion_pilot_recovers_truth(tmp_path: Path):
@@ -28,6 +37,16 @@ def test_emm_inversion_pilot_recovers_truth(tmp_path: Path):
     assert result["attempt_count"] == 3
     assert result["tau_absolute_error"] < 0.5
     assert result["maximum_recalculated_relative_error"] < 0.01
+    assert result["schema_version"] == 2
+    assert result["objective_name"] == "uncertainty_l2"
+    assert result["objective_value"] == pytest.approx(result["metrics"]["chi_square"])
+    assert result["objective_chi_square"] == pytest.approx(
+        result["metrics"]["chi_square"]
+    )
+    assert len(result["residuals"]) == 3
+    assert result["provenance"]["inversion_api"] == ("pyages.calibration.invert_lpm")
+    assert result["provenance"]["coordinate_system"]["names"] == ["tau"]
+    assert result["attempts"][0]["initial_parameters"] == {"tau": 5.0}
 
 
 def test_epm_inversion_pilot_recovers_both_parameters(tmp_path: Path):
@@ -41,6 +60,11 @@ def test_epm_inversion_pilot_recovers_both_parameters(tmp_path: Path):
     assert result["parameter_absolute_errors"]["tau"] < 2e-3
     assert result["parameter_absolute_errors"]["eta"] < 2e-3
     assert len(result["concentrations"]) == 3
+    assert list(result["estimated_parameters"]) == ["tau", "eta"]
+    assert result["provenance"]["coordinate_system"]["native_parameters"] == [
+        "mu",
+        "shift",
+    ]
 
 
 def test_dm_inversion_pilot_recovers_both_parameters(tmp_path: Path):
@@ -54,6 +78,48 @@ def test_dm_inversion_pilot_recovers_both_parameters(tmp_path: Path):
     assert result["parameter_absolute_errors"]["tau"] < 1e-3
     assert result["parameter_absolute_errors"]["DP"] < 1e-3
     assert len(result["concentrations"]) == 3
+    assert list(result["estimated_parameters"]) == ["tau", "DP"]
+    assert result["provenance"]["coordinate_system"]["native_parameters"] == [
+        "mu",
+        "sigma",
+    ]
+
+
+def test_objective_comparison_keeps_target_bounds_and_starts(tmp_path: Path):
+    observations = tmp_path / "observations"
+    generate(output_dir=observations)
+    case_id = "inversion-emm-tau20-no-noise"
+    results = {}
+    for objective_name in ("relative_l1", "relative_l2", "uncertainty_l2"):
+        results[objective_name] = invert(
+            observation_dir=observations,
+            result_dir=tmp_path / objective_name,
+            case_ids={case_id},
+            objective_name=objective_name,
+        )["cases"][0]
+
+    targets = {result["target_sha256"] for result in results.values()}
+    starts = {
+        tuple(
+            tuple(attempt["initial_parameters"].items())
+            for attempt in result["attempts"]
+        )
+        for result in results.values()
+    }
+    bounds = {
+        tuple(tuple(item) for item in result["parameter_bounds"].values())
+        for result in results.values()
+    }
+    assert len(targets) == len(starts) == len(bounds) == 1
+    assert results["relative_l1"]["objective_value"] == pytest.approx(
+        results["relative_l1"]["metrics"]["relative_l1"]
+    )
+    assert results["relative_l2"]["objective_value"] == pytest.approx(
+        results["relative_l2"]["metrics"]["relative_l2_squared"]
+    )
+    assert results["uncertainty_l2"]["objective_value"] == pytest.approx(
+        results["uncertainty_l2"]["metrics"]["chi_square"]
+    )
 
 
 def test_noisy_observations_are_reproducible(tmp_path: Path):

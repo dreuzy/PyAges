@@ -37,7 +37,7 @@ from pyages.data_io.lpm_distribution import read_distribution
 from pyages.lpm.models.inverse_gaussian import scipy_params_from_mean_std
 from pyages.lpm.models.inverse_gaussian_shifted import InverseGaussianShiftedLpm
 from pyages.tracer.simple_tracers import SyntheticTracer
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer import Tracer
 from scripts.common.provenance import sha256_bytes, sha256_file
 from scripts.common.reporting import markdown_table as render_markdown_table
 
@@ -465,8 +465,8 @@ def prior_and_jacobian_audit() -> dict[str, float]:
         result[f"{well}_historical_posterior_in_current_support_fraction"] = float(
             current_support.mean()
         )
-        result[f"{well}_mapped_mean_median"] = float(mean.median())
-        result[f"{well}_mapped_sd_median"] = float(sd.median())
+        result[f"{well}_mapped_mean_median"] = scalar_float(mean.median())
+        result[f"{well}_mapped_sd_median"] = scalar_float(sd.median())
     return result
 
 

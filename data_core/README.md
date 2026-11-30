@@ -36,3 +36,15 @@ Every tracer directory contains exactly one canonical YAML named after the
 directory. All three definitions use the published 5730-year half-life; the
 loader converts it once to `ln(2) / 5730` per year. The zonal chronicles and
 their provenance are documented in `NOTICE-DATA.md`.
+
+## Ideal old-groundwater tracers
+
+Two normalized radioactive-decay definitions extend the built-in age range:
+
+- `81Kr` starts at `1 fraction_modern` and uses a 229,000-year half-life;
+- `36Cl_ideal` starts at `1 fraction_initial` and uses a 301,000-year half-life.
+
+The `36Cl_ideal` name is intentionally explicit. Real chlorine-36 dating needs
+a justified initial 36Cl/Cl ratio and may require corrections for chloride
+addition and underground production. The YAML metadata lists what each ideal
+definition includes and excludes.

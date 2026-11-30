@@ -6,10 +6,19 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
+import pyages.tracer.config as tracer_config
+import pyages.tracer.tracer_from_data as tracer_from_data
 from pyages.tracer.config import TracerConfig, load_tracer_config
 from pyages.tracer.errors import TracerConfigError, TracerDataError
+
+
+def test_error_types_are_exposed_only_by_the_canonical_module() -> None:
+    for module in (tracer_config, tracer_from_data):
+        assert not hasattr(module, "TracerConfigError")
+        assert not hasattr(module, "TracerDataError")
 
 
 def test_mapping_is_normalized_and_metadata_is_ignored() -> None:
@@ -42,6 +51,55 @@ def test_numeric_fields_report_the_tracer_and_field() -> None:
         TracerConfig.from_mapping(
             "sample",
             {"unit": "TU", "recharge_constant": "many"},
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("recharge_constant", True, "not boolean"),
+        ("production_rate", np.nan, "must be finite"),
+        ("datemin", np.inf, "must be finite"),
+        ("half_life", False, "not boolean"),
+    ],
+)
+def test_scientific_numbers_reject_booleans_and_nonfinite_values(
+    field, value, message
+) -> None:
+    with pytest.raises(TracerConfigError, match=message):
+        TracerConfig.from_mapping("sample", {"unit": "TU", field: value})
+
+
+def test_recharge_switch_requires_a_real_boolean() -> None:
+    with pytest.raises(TracerConfigError, match="recharge must be true or false"):
+        TracerConfig.from_mapping("sample", {"unit": "TU", "recharge": "false"})
+
+
+def test_recharge_chronicle_and_constant_are_mutually_exclusive() -> None:
+    with pytest.raises(TracerConfigError, match="either recharge: true"):
+        TracerConfig.from_mapping(
+            "sample",
+            {"unit": "TU", "recharge": True, "recharge_constant": 1.0},
+        )
+
+
+def test_scientific_scope_is_checked_and_defensively_copied() -> None:
+    source = {"model": "ideal", "excluded": ["gas exchange"]}
+    config = TracerConfig.from_mapping(
+        "sample",
+        {"unit": "TU", "scientific_scope": source},
+    )
+
+    source["model"] = "changed"
+    assert config.scientific_scope == {
+        "model": "ideal",
+        "excluded": ["gas exchange"],
+    }
+
+    with pytest.raises(TracerConfigError, match="scientific_scope"):
+        TracerConfig.from_mapping(
+            "sample",
+            {"unit": "TU", "scientific_scope": "not a dictionary"},
         )
 
 

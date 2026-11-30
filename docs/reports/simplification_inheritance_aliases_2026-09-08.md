@@ -1,5 +1,10 @@
 # Audit de simplification : reliquats des versions passées — 8 septembre 2026
 
+> Réaudit du 29 novembre 2026 : les derniers adaptateurs internes de cible MH
+> et de résolution de classe LPM sont supprimés. Le workflow temporel consomme
+> directement les champs garantis par `TemporalConfig`. L'inventaire complet
+> des classes confirme que les héritages restants ont tous un rôle actuel.
+
 ## Conclusion
 
 Ici, « héritage » désigne le **code ancien encore conservé pour continuer à
@@ -11,8 +16,9 @@ n'accepte désormais qu'un vocabulaire de configuration, et une exécution
 Metropolis-Hastings (MH) d'une seule chaîne est exactement le cas `chains: 1`
 du moteur commun.
 
-Ces ruptures justifient une version **2.0**, et non 1.3. Elles retirent des noms,
-des commandes et des classes que du code externe pouvait encore appeler.
+Ces ruptures retirent des noms, des commandes et des classes que du code
+externe pouvait encore appeler. La branche les publie sous l'identité 1.0.2
+retenue pour cette livraison.
 
 ## Ce qui a été supprimé
 
@@ -116,7 +122,17 @@ La dernière passe a également supprimé les reliquats suivants :
 - les trois expériences désactivées décrites comme des alias de `main_F09` ou
   `main_F11` ont été retirées de la matrice HYP-26-0172, avec leurs fichiers de
   configuration non référencés. Les exemples utilisent maintenant une
-  expérience principale active.
+  expérience principale active ;
+- `MHTarget`, adaptateur interne qui ne faisait que reconvertir le résultat de
+  `PosteriorTarget` en tuple MH, est supprimé. Le sampler consomme directement
+  la cible commune et garde cette conversion privée au plus près de son état
+  de transition ;
+- `get_lpm_class()`, projection interne de `get_lpm_definition()`, est supprimé.
+  La CLI lit la classe depuis la définition résolue et il ne reste qu'une règle
+  de découverte, de conflit et de chargement des modèles ;
+- le contexte temporel validé garantit `run` et `tracers`. Le runner et la
+  collecte de provenance lisent maintenant ces champs directement, sans valeur
+  de repli construite par `getattr` pour un ancien contexte incomplet.
 
 ## Ce qui n'est pas un reliquat de compatibilité
 
@@ -165,14 +181,16 @@ La matrice HYP-26-0172 ne contient plus les trois expériences désactivées qui
 étaient qualifiées d'alias redondants. Les dix expériences restantes ont une
 fonction scientifique distincte et une configuration directement référencée.
 
-### Priorité 3 — en cours : découper les gros modules par responsabilité
+### Priorité 3 — achevée : découper les gros modules par responsabilité
 
 - l'exécution d'un cas a été extraite de
   `sites/ploemeur/workflows/ploemeur_workflow.py` vers `single_run.py`. Le
   premier module est passé de 893 à 673 lignes et se concentre davantage sur
   la sélection et l'enchaînement des cas ;
-- `pyages/config/models.py` dépasse 500 lignes et peut devenir trois modules :
-  champs MH communs, schéma single-date et schéma temporel ;
+- `pyages/config/models.py` est maintenant une façade d'import courte. Les
+  contrôles de calibration partagés, le schéma mono-date et le schéma temporel
+  résident respectivement dans `_models_calibration.py`,
+  `_models_single_date.py` et `_models_temporal.py` ;
 - les plus grandes fonctions de production sont actuellement les trois tracés
   `plot_observations_overview`, `plot_objective_solution_map` et
   `plot_single_date_model_space` (environ 120 lignes chacune).
@@ -205,6 +223,22 @@ qualification avant regroupement et publication atomique des résultats.
 
 ## Validation
 
+### Réaudit du 29 novembre 2026
+
+- suite standard complète : **1 851 tests réussis et 22 ignorés** ;
+- tests ciblés de la cible postérieure, des transitions MH, des propositions,
+  des invariants d'état et de la CLI : **79 réussis** ;
+- tests temporels ciblant les contrats de contexte et de traceurs :
+  **17 réussis** ;
+- contrats de documentation, d'API publique et de métadonnées :
+  **46 réussis** ;
+- Ruff : lint sans écart et format conforme pour **623 fichiers** ;
+- Pyright : **0 erreur et 0 avertissement** ;
+- documentation Sphinx reconstruite en mode strict, sans avertissement.
+
+Les résultats ci-dessous documentent les validations antérieures de l'audit et
+restent conservés comme historique.
+
 Les contrôles ciblés de configuration, calibration, modèles IG, workflows et
 profils Ploemeur passent. La validation finale donne aussi :
 
@@ -236,3 +270,81 @@ métadonnées, et la documentation se construit effectivement avec Sphinx 9.1.
 Le paquet global n'a pas été désinstallé, car il peut appartenir à un autre
 projet ; un environnement virtuel neuf installé avec les contraintes PyAges ne
 contient pas cette dépendance étrangère.
+
+## Clôture du chapitre — 29 novembre 2026
+
+L'inventaire final trouve 75 classes avec une base explicite dans `pyages` :
+28 modèles de configuration Pydantic, 15 `Protocol`, 16 exceptions, 14 classes
+de la famille LPM et 2 interfaces standard (`Mapping` et `Enum`). Il ne reste
+aucune autre hiérarchie métier. Supprimer l'une de ces relations retirerait un
+contrat courant ou réintroduirait de la duplication.
+
+La dernière passe a donc porté sur la lisibilité plutôt que sur le nombre de
+classes :
+
+- les quatre modèles LPM qui appelaient directement `LpmBase.__init__()`
+  utilisent maintenant `super().__init__()` ;
+- le sampler consomme directement `PosteriorTarget` : l'adaptateur privé
+  `_sampler_target.py` et son tuple relais ont été supprimés sans modifier les
+  trajectoires seedées ;
+- le registre n'expose plus le relais interne `get_lpm_class()` ; les appelants
+  utilisent la définition résolue, qui conserve aussi la provenance du plugin ;
+- les workflows mono-date lisent directement `SingleDateLpmCfg.directory_override` ;
+  les quatre replis `getattr` destinés aux anciens doubles de test ont disparu ;
+- `pyages.config.models` reste l'unique façade publique, mais ses 593 lignes ont
+  été réparties entre trois modules internes portant chacun une responsabilité
+  de configuration explicite ;
+- le manifeste temporel publie toujours les calibrations effectivement
+  sélectionnées, même lorsque la section `run` provient des valeurs par défaut ;
+- `write_reports()` dans la campagne hors Ploemeur est passé de 373 à 46 lignes
+  en séparant collecte JUnit, variabilité inter-seed et rédaction des trois
+  produits scientifiques ;
+- `analyze()` dans la qualification des proposals est passé de 240 à 38 lignes,
+  et `write_report()` de 226 à 159 lignes. Les fonctions extraites restent dans
+  le même script et portent le nom du calcul ou du produit qu'elles réalisent.
+
+Deux contrats historiques publiés sont volontairement conservés sur la branche
+`release/1.0.2` :
+
+- `InversionResult.summary()` expose encore `obj_function` comme alias de
+  `normalized_residual_rms`. Cet alias est ambigu par rapport à
+  `objective_value` et devra disparaître lors d'une version incompatible ;
+- le workflow temporel conserve son emplacement historique pour les artefacts
+  MH et sa règle automatique `nsteps / 50` lorsque
+  `posterior_draw_count: 0`. Les modifier maintenant casserait des résultats et
+  configurations reproductibles sans simplifier le calcul scientifique.
+
+Les comparateurs de campagnes peuvent également conserver des alias de noms de
+stages anciens : leur rôle explicite est de lire des preuves historiques, et
+ils ne sont jamais chargés par les workflows de production.
+
+La validation de clôture donne 1 851 tests standard réussis et 22 ignorés. Le
+test extensif temporel exécute réellement le pilote, les chaînes, les
+diagnostics et le regroupement multichaîne : 1 test réussi. Les 623 fichiers
+contrôlés par Ruff sont formatés et sans erreur, Pyright ne rapporte ni erreur
+ni avertissement, les règles de dépendances architecturales passent et Sphinx
+reconstruit la documentation en mode strict sans avertissement.
+
+Ce chapitre est clos. Une future modification n'est justifiée que si elle
+supprime une branche d'exécution, une source de vérité ou un vocabulaire
+concurrent. La réduction d'un compteur de lignes, à elle seule, ne constitue
+plus un motif de refactoring.
+
+### Lot de clôture final
+
+La façade de configuration a ensuite été découpée selon les responsabilités
+déjà identifiées, les quatre replis mono-date ont été supprimés et la
+préparation privée des cibles MH de test a été concentrée dans un support
+unique. Les accès privés restants servent à vérifier directement les invariants
+de transition, de proposition et de prior ; ils ne justifient pas une API de
+production supplémentaire.
+
+La validation finale de ce lot donne **1 895 tests réussis et 22 ignorés**. Le
+sous-ensemble configuration, architecture, API, calibration et workflows donne
+**663 réussites et 4 tests ignorés**. Ruff et Pyright passent sur les 25 fichiers
+du lot ; le contrôle élargi valide aussi le lint et le format des **216 fichiers**
+du paquet et de ses tests calibration/configuration/workflows, ainsi que tout
+le paquet `pyages` avec Pyright. Sphinx reconstruit les 143 pages en mode strict
+sans avertissement. Cette dette interne est donc close ; seuls les deux contrats
+historiques explicitement différés ci-dessus restent à traiter lors d'une
+future version incompatible.

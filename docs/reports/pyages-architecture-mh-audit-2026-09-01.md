@@ -4,6 +4,10 @@
 > désormais `bounds` comme alias déprécié de `calibration_range`. Les politiques
 > de départ multichaînes dupliquées restent supprimées ; `bounds_stratified`,
 > `prior_sample` et `explicit` sont les stratégies acceptées.
+>
+> Mise à jour du 29 novembre 2026 : `PosteriorTarget` est désormais consommé
+> directement par le sampler. L'adaptateur interne `_sampler_target.py` a été
+> supprimé sans modifier le tuple numérique privé ni les trajectoires seedées.
 
 ## Conclusion
 
@@ -53,8 +57,9 @@ un modèle qui ne représentait pas la chaîne.
 
 ### Solution retenue
 
-Une copie de travail est créée une seule fois par chaîne dans
-[`_sampler_target.py`](../../pyages/calibration/methods/mh/_sampler_target.py).
+Une copie de travail est créée une seule fois par chaîne par
+[`PosteriorTarget`](../../pyages/calibration/posterior.py), construit directement
+par [`sampler.py`](../../pyages/calibration/methods/mh/sampler.py).
 Elle est réutilisée pour les évaluations afin de ne pas payer une copie profonde
 à chaque transition.
 
@@ -236,7 +241,7 @@ contrats/fermeture des figures de trajectoire.
 | Module | Couverture de lignes |
 |---|---:|
 | `calibration/problem.py` | 100 % |
-| `_sampler_target.py` | 97 % |
+| `_sampler_target.py` (module présent lors de l'audit) | 97 % |
 | `trajectory.py` | 94 % |
 | `_result_fingerprint.py` | 93 % |
 | `sampler.py` | 90 % |
@@ -269,7 +274,6 @@ directement dans `sampler.py` :
 ```text
 calibration/methods/mh/
 ├── sampler.py                 orchestration publique d'une chaîne
-├── _sampler_target.py         évaluation sur le LPM candidat
 ├── prior.py                   façade et cycle de vie du prior
 ├── _prior_support.py          bornes et probabilités
 ├── _prior_parametric.py       normal/uniform et moments conditionnels
@@ -277,9 +281,15 @@ calibration/methods/mh/
 ├── results.py                 objets publics et invariants relationnels
 └── _result_fingerprint.py     empreintes d'intégrité
 
+calibration/
+└── posterior.py               cible commune et LPM candidat privé
+
 config/
 ├── models.py                  façade des modèles de configuration
 ├── _models_base.py            base, chemins, nombres non booléens
+├── _models_calibration.py     contrôles partagés des méthodes
+├── _models_single_date.py     schéma du workflow mono-date
+├── _models_temporal.py        schéma du workflow temporel
 └── _models_cli.py             modèles CLI/check
 
 workflows/runtime/

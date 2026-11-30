@@ -6,6 +6,12 @@
 > manifeste en place reste supprimé. Les mesures ci-dessous décrivent toujours
 > l'état audité le 2 septembre ; la documentation de compatibilité 1.2 décrit
 > l'interface courante.
+>
+> Mise à jour du 29 novembre 2026 : une responsabilité nette est apparue avec
+> l'unification des workflows. Les contrôles partagés, le schéma mono-date et le
+> schéma temporel sont désormais séparés derrière la façade stable
+> `pyages.config.models`. Le principe ci-dessous reste valable : ce découpage
+> répond aux raisons de changer, pas à un seuil de lignes.
 
 ## Conclusion générale
 

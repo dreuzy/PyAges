@@ -63,6 +63,7 @@ Use this narrower reading process:
 This turns the code tour into a sequence of small questions: “What enters this
 function?”, “What comes out?”, and “What observable state may it change?”
 
+(developer-run-sequence)=
 ## From the command line to a workflow
 
 A user starts a calculation with:
@@ -83,6 +84,49 @@ YAML file supplied by the user
   -> plots and tables produced
   -> result manifest written and completed result directory published
 ```
+
+The following UML-style sequence shows which layer owns each transition. It is
+intentionally a call-level map rather than a diagram of every private helper.
+The loop represents independent prepared problems for each enabled method and,
+inside MH, for each stage or chain.
+
+```{mermaid}
+sequenceDiagram
+  actor User
+  participant CLI as pyages CLI
+  participant Config as config loading
+  participant Workflow as workflow runner
+  participant Runtime as calibration runtime
+  participant Core as scientific core
+  participant Report as reporting
+  participant Result as result lifecycle
+
+  User->>CLI: pyages run CONFIG
+  CLI->>Config: read YAML and identify workflow
+  Config-->>CLI: mapping plus workflow kind
+  Note over CLI,Config: CLI overrides leave the source YAML unchanged
+  CLI->>Workflow: run single-date or temporal workflow
+  Workflow->>Config: validate strict schema 3 and resolve paths
+  Config-->>Workflow: typed configuration
+  Workflow->>Runtime: run_calibration_methods(request)
+  Runtime->>Core: CalibrationProblem.prepare()
+  loop Each method or MH stage/chain
+    Runtime->>Core: clone_prepared() and run selected method
+    Core-->>Runtime: typed result and diagnostics
+  end
+  Runtime-->>Workflow: CalibrationRunResults
+  Workflow->>Report: render completed typed results
+  Report-->>Workflow: tables and optional figures
+  Workflow->>Result: write manifest last
+  Workflow->>Result: publish staged result tree
+  Result-->>Workflow: final result directory
+  Workflow-->>CLI: final result directory
+  CLI-->>User: location or explicit failure
+```
+
+The two workflow branches differ while they construct their contexts and
+temporal cases. They converge on the same calibration runtime and result types,
+which is why the diagram shows one shared path after the runner.
 
 At each arrow, the same user request is represented in a form better suited to
 the next layer:
@@ -131,6 +175,12 @@ validation, making the effective scientific configuration unambiguous. The
 focused contracts are in `tests/config/test_configuration_schema.py` and
 `tests/test_workflow_paths.py`.
 
+`pyages/config/models.py` is the stable import facade. Shared calibration and
+tracer-source controls live in `_models_calibration.py`; single-date and
+temporal sections live in `_models_single_date.py` and `_models_temporal.py`.
+Start in the workflow-specific module when changing a YAML field, and keep
+application imports pointed at the facade.
+
 ### Single-date route
 
 Read these files in order when changing a single-date run:
@@ -140,8 +190,8 @@ Read these files in order when changing a single-date run:
 2. `pyages/workflows/single_date/context.py` turns the checked configuration
    into objects needed while the run is active, including loaded observations
    and output paths.
-3. `pyages/workflows/single_date/calibration.py` selects reachability, Simplex,
-   or Metropolis--Hastings (MH) calibration and calls the corresponding engine.
+3. `pyages/workflows/single_date/calibration.py` selects reachability and turns
+   workflow settings into one request for the shared calibration function.
 4. `pyages/workflows/single_date/reporting.py` turns completed calculations into
    concise tables and plots.
 
@@ -150,9 +200,9 @@ fitting it. “Simplex” is a numerical optimization method. “MH” is a samp
 method described further below. You only need to enter the implementation of a
 method when your change affects that method itself.
 
-The runner is intentionally an **orchestrator**: it decides when steps happen
-and how failures are handled, but delegates numerical details to calibration
-objects and presentation details to reporting functions. Therefore:
+The runner has one concrete role: it decides when steps happen, records
+failures, and publishes a completed run. It delegates numerical details to
+calibration objects and presentation details to reporting functions. Therefore:
 
 - change the runner when a step must be added, removed, or reordered;
 - change `context.py` when inputs must be loaded or prepared differently;
@@ -175,14 +225,49 @@ The temporal workflow uses a parallel structure:
    include sampling dates.
 3. `pyages/workflows/temporal/cases.py` groups observations into `span` or
    `successive` cases according to the configuration.
-4. `pyages/workflows/temporal/calibration.py` calibrates one LPM for one case.
+4. `pyages/workflows/temporal/calibration.py` maps one case/LPM target and its
+   result layout into one request for the shared calibration function.
+5. `pyages/workflows/temporal/reporting.py` renders chronicles, parameter
+   summaries, and concentration diagnostics from completed typed method results.
 
-Both routes call `pyages/workflows/runtime/mh.py` for MH runs. This module is an
-**adapter**: it translates workflow configuration into the objects expected by
-the calibration package. It passes the requested number of chains to the same
-1..N-chain runner; one chain is not a separate execution path. Keeping that
-translation in one place prevents the two workflows from implementing subtly
-different versions of the same policy.
+Both routes call `run_calibration_methods()` in
+`pyages/workflows/runtime/calibration.py`. One typed `CalibrationRequest`
+combines the target, selected methods, validated numerical settings, and a
+complete `ResultLayout`. The function prepares one `CalibrationProblem`,
+verifies one target signature, then gives deterministic inversion,
+Simplex/FUQ, and MH independent prepared clones. The single/multiple-date
+branch therefore ends when temporal cases are built; it does not continue into
+the scientific methods. Both routes also pass their in-memory sample tables to
+`export_calibrated_results()`: the single-date route writes the shared LPM
+distribution tables, while the temporal route additionally evaluates and
+serializes concentration histories. Reporting does not reload calibration
+tables that the workflow already owns.
+
+### Workflow execution vocabulary
+
+These names describe distinct responsibilities:
+
+- **runner**: orders cases and steps, handles terminal failure, writes the
+  manifest, and publishes the staged result;
+- **workflow calibration adapter**: converts one workflow context or temporal
+  case into a `CalibrationRequest`; it contains no numerical algorithm;
+- **`run_calibration_methods()`**: prepares the common target once, runs the
+  selected methods in a stable order, and returns `CalibrationRunResults`;
+- **`ResultLayout`**: maps each method to its physical output directory and
+  provenance policy; this is why the historical mono-date and temporal MH
+  paths can differ without creating two calibration implementations;
+- **reporting**: consumes completed results to create tables and figures; it
+  never starts a calibration.
+
+The deliberately vague word *dispatcher* is not used for this boundary: the
+shared function does more than route a call, and its concrete name makes that
+work visible.
+
+`run_calibration_methods()` delegates only the MH-specific execution to
+`pyages/workflows/runtime/mh.py`. That adapter passes the requested number of
+chains to the same 1..N-chain runner; one chain is not a separate execution
+path. Keeping both translations in one place prevents the workflows from
+implementing subtly different versions of the same policy.
 
 An adapter generally should not reimplement the algorithm it calls. Its input
 uses the vocabulary of one layer (workflow configuration), and its output uses
@@ -215,36 +300,61 @@ reference value with the wrong observation.
 
 ## The scientific calculation
 
-`pyages/calibration/problem.py` brings together four elements:
+Calibration is split into three responsibilities instead of one object that
+silently owns every choice:
 
-1. the measured tracer concentrations;
-2. the selected LPM and its parameter values;
-3. the simulated tracer concentrations produced by the model;
-4. an objective function that measures disagreement between simulation and
-   observation.
+1. `pyages/calibration/problem.py` prepares the observations, LPM, tracer
+   convolutions, and physical forward prediction;
+2. `pyages/calibration/objective.py` defines explicit deterministic residual
+   scaling and L1 or squared-L2 aggregation through `ObjectiveSpec`;
+3. `pyages/calibration/likelihood.py` defines explicit probability-model
+   scoring through `LikelihoodSpec` and `GaussianIndependent`;
+4. `pyages/calibration/posterior.py` composes the likelihood, prior, and
+   calibration-range support without depending on a sampler;
+5. `pyages/calibration/inversion.py` runs a bounded optimizer, keeps every
+   start auditable, and reports the selected solution through `InversionResult`.
 
-One evaluation can be pictured as:
+One public deterministic inversion evaluation can be pictured as:
 
 ```text
 candidate parameter values
-  -> configure the LPM's groundwater-age distribution
+  -> configure a private copy of the LPM's groundwater-age distribution
   -> convolve that distribution with each tracer history
   -> obtain one predicted concentration per observation
-  -> compare predictions with measured concentrations
-  -> return one objective value to the calibration method
+  -> scale modeled - observed residuals according to ObjectiveSpec
+  -> aggregate them with L1 or squared L2
+  -> return one scalar value to the bounded optimizer
 ```
 
-The calibration method repeats this evaluation with different candidate
-parameters. Simplex uses objective values to move towards a better point. MH
-uses them together with the prior to decide which samples to retain. Separating
-the “evaluate one candidate” problem from the “choose the next candidate”
-method allows several calibration algorithms to use the same scientific
-forward calculation.
+`invert_lpm()` repeats that operation from one or more declared starts and
+recomputes each returned candidate before accepting it. Its objective choice is
+local to deterministic point estimation: selecting relative L1 here does not
+change Simplex, FUQ, or Metropolis--Hastings (MH). Those existing workflows use
+the historical uncertainty-weighted chi-square convention. MH obtains it from
+the explicit `GaussianIndependent` likelihood, and `PosteriorTarget` combines
+that likelihood with the prior before the MH algorithm decides which samples
+to retain.
+
+This separation makes comparisons meaningful. `CalibrationProblem.predict()`
+or `predict_for_lpm()` supplies the same physical concentrations, while
+`ObjectiveSpec` changes only how their disagreement with observations is
+scored. The optimizer chooses subsequent candidates, but it does not own the
+forward model or the residual convention.
 
 LPM construction begins in `pyages/lpm/factory.py`. A **factory** is a function
 that creates the appropriate model object from a short configured name. Model
 implementations live in `pyages/lpm/models/`. Their allowed parameter ranges
 and prior distributions live under `data_core/data_lpm/<model>/params.yaml`.
+
+Calibration-time parameter selection is centralized in
+`LpmBase.configure_fixed_parameters()`. The model's `p` mapping always retains
+the complete physical state used by its equations, while calibration-facing
+names, arrays, bounds, proposal steps, and priors expose only free coordinates.
+Algorithms therefore consume an ordinary lower-dimensional LPM interface; the
+workflow and individual optimizers do not splice fixed values into vectors.
+`CalibrationProblem` applies the mapping during preparation, and target
+signatures include it so two different fixed scenarios cannot share an
+identity.
 
 A **prior distribution** describes which parameter values are considered
 plausible before the current observations are taken into account. Changing a
@@ -350,6 +460,9 @@ input contract was violated.
 - `pyages/calibration/methods/mh/sampler.py` performs the repeated propose-and-
   accept loop for one chain. A **chain** is the ordered sequence of samples
   produced by that loop.
+- `pyages/calibration/posterior.py` owns the sampler-independent posterior
+  target and its private candidate-LPM copy. The sampler consumes that target
+  directly; no MH-specific target adapter duplicates this boundary.
 - `pyages/calibration/methods/mh/prior.py` and `_prior_marginals.py` evaluate the
   configured prior distributions.
 - `pyages/calibration/methods/mh/runner.py` coordinates initialization,
@@ -362,6 +475,9 @@ input contract was violated.
 - `pyages/workflows/runtime/mh.py` is the single integration service that maps
   stages to result directories, invokes the runner, writes the complete run,
   and raises a convergence error only after preserving diagnostic artifacts.
+- `pyages/workflows/runtime/calibration.py` owns cross-method ordering and
+  target reuse. It prepares once, clones per method or MH stage, and leaves
+  physical output placement to the calling workflow's compatibility policy.
 
 Site workflows reuse that integration service. For example,
 `sites/ploemeur/workflows/single_run.py` prepares one Ploemeur scientific
@@ -397,6 +513,7 @@ change. They describe the reliability of the sampling process; they do not by
 themselves prove that the selected LPM is the correct scientific model or that
 the observations are free from bias.
 
+(developer-common-changes)=
 ## Where to make common changes
 
 The final column shows a focused test command. Running only the closest tests
@@ -404,11 +521,12 @@ while editing usually gives feedback much faster than the complete suite.
 
 | Goal | Start here | First check to run |
 | --- | --- | --- |
-| Add or change a YAML option | `pyages/config/models.py` | `python -m pytest -q tests/config` |
+| Add or change a YAML option | the matching `pyages/config/_models_*.py` module; export supported names through `models.py` | `python -m pytest -q tests/config` |
 | Change CLI selection or overrides | `pyages/cli/commands/run.py` | `python -m pytest -q tests/cli` |
 | Change the order of workflow steps | the relevant `runner.py` | `python -m pytest -q tests/workflows` |
 | Change the proposal/accept loop inside one chain | `pyages/calibration/methods/mh/sampler.py` | `python -m pytest -q tests/calibration` |
 | Change 1..N-chain orchestration or convergence policy | `pyages/calibration/methods/mh/runner.py` and `diagnostics.py` | `python -m pytest -q tests/calibration tests/workflows` |
+| Change deterministic L1/L2 objectives, comparison metrics, or optimizer provenance | `pyages/calibration/objective.py` and `pyages/calibration/inversion.py` | `python -m pytest -q tests/calibration/test_objective_metrics.py tests/calibration/test_inversion.py` |
 | Change Ploemeur preparation or site-specific reporting | `sites/ploemeur/workflows/single_run.py` | `python -m pytest -q tests/ploemeur` |
 | Change LPM parameter loading or caching | `pyages/data_io/lpm_params.py` | `python -m pytest -q tests/data_io/test_lpm_params.py` |
 | Change valid LPM parameter fields or relationships | `pyages/data_io/_lpm_parameter_schema.py` | `python -m pytest -q tests/data_io/test_lpm_params.py` |

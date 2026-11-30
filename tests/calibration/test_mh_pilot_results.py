@@ -103,7 +103,7 @@ def test_diagnostic_quantity_contract_rejects_zero_retained_draws_clearly() -> N
     first = _sample_table(10.0)
     second = _sample_table(20.0)
     for table in (first, second):
-        table.frame.drop(index=table.frame.index, inplace=True)
+        table.replace_frame(table.frame.iloc[0:0])
 
     with pytest.raises(ValueError, match="at least one draw per chain"):
         build_diagnostic_quantities((first, second))
@@ -340,8 +340,15 @@ def test_chain_result_requires_initial_state_parameter_identity() -> None:
 def test_ensemble_rejects_same_named_parameters_from_different_templates() -> None:
     first = _sample_table(10.0)
     second = _sample_table(20.0)
-    second.lpm_template._param_manager._calibration_max["mu"] = (  # noqa: SLF001
-        200.0
+    manager = second.lpm_template._param_manager  # noqa: SLF001
+    snapshot = manager._snapshot  # noqa: SLF001
+    parameter = replace(
+        snapshot.schema.parameters[0],
+        calibration_range=(0.1, 200.0),
+    )
+    manager._snapshot = replace(  # noqa: SLF001
+        snapshot,
+        schema=replace(snapshot.schema, parameters=(parameter,)),
     )
     chains = (
         MHChainResult(1, 101, {"mu": 10.0}, first, 0.25, 1.0),
@@ -536,7 +543,7 @@ def test_run_record_requires_exact_diagnostic_qualification_inclusion() -> None:
 def test_run_record_reports_a_diagnostic_missing_from_one_chain() -> None:
     first = _sample_table(10.0)
     second = _sample_table(20.0)
-    second.frame.drop(columns="mean", inplace=True)
+    del second.frame["mean"]
     chains = (
         MHChainResult(1, 101, {"mu": 10.0}, first, 0.25, 1.0),
         MHChainResult(2, 102, {"mu": 20.0}, second, 0.30, 1.2),

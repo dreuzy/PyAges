@@ -231,7 +231,7 @@ def test_read_histograms_rejects_an_unexpected_layout(tmp_path) -> None:
 )
 def test_tabular_outputs_reject_an_invalid_sample_table(writer, tmp_path) -> None:
     distribution, _, _ = _distribution()
-    distribution.frame.drop(columns=["obj_function"], inplace=True)
+    del distribution.frame["obj_function"]
     target = tmp_path / "invalid.txt"
 
     with pytest.raises(ValueError, match="Missing sample columns"):

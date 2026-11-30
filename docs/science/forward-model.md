@@ -8,6 +8,13 @@ file schemas are documented in {doc}`../user-guide/configuration`.
 
 ## Lumped-parameter formulation
 
+An LPM summarizes the distribution of travel times reaching a sampling point;
+it does not reconstruct every flow path in the aquifer. This distinction and
+the relationship between age distributions, tracer histories, mixing, and
+conceptual hydrogeological models are discussed by Małoszewski and Zuber
+(1982), Jurgens et al. (2012), and Eberts et al. (2012). See
+{doc}`../reference/scientific-literature`.
+
 For a sample collected at time $t$, PyAges combines the tracer response for
 water recharged at $t-\tau$ with the LPM probability measure of transit time
 $\tau$. PyAges assumes a **stationary** transit-time distribution: its
@@ -53,7 +60,8 @@ must therefore be prepared on mutually consistent scales. In particular,
 the distributed CFC and SF6 histories are atmospheric-equivalent mixing ratios;
 conversion of measured dissolved-gas concentrations belongs to preprocessing.
 Dataset sources, local transformations, attribution, and redistribution limits
-are listed in {doc}`../reference/data-provenance`.
+are listed in {doc}`../reference/data-provenance`. Tracer-specific scientific
+background is indexed in {doc}`../reference/scientific-literature`.
 
 ## Numerical integration and finite histories
 

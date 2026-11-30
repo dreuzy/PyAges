@@ -12,6 +12,7 @@ entry.
 install
 results
 data-provenance
+scientific-literature
 outputs
 public-api
 citation

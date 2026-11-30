@@ -18,20 +18,20 @@ measure, not the posterior log-density used in the acceptance decision.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
-from pathlib import Path
 from time import perf_counter
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
 
+import pyages.calibration.likelihood as likelihoods
 from pyages.calibration.methods._binding import CalibrationBinding
-from pyages.calibration.methods.mh._sampler_target import MHTarget
 from pyages.calibration.methods.mh.config import MHConfig
 from pyages.calibration.methods.mh.prior import Prior
 from pyages.calibration.methods.mh.proposals import (
@@ -41,7 +41,7 @@ from pyages.calibration.methods.mh.proposals import (
 )
 from pyages.calibration.methods.mh.trajectory import MHTrajectory
 from pyages.calibration.objective import normalized_residual_norm
-from pyages.calibration.outputs import write_key_values
+from pyages.calibration.posterior import PosteriorTarget
 from pyages.calibration.problem import CalibrationProblem
 from pyages.lpm.samples.table import LpmSampleTable
 
@@ -99,14 +99,27 @@ class MetropolisHastings:
 
     """
 
-    def __init__(self, config: MHConfig) -> None:
-        """Initialize the sampler from one immutable scientific configuration."""
+    def __init__(
+        self,
+        config: MHConfig,
+        *,
+        likelihood_spec: likelihoods.LikelihoodSpec | None = None,
+    ) -> None:
+        """Initialize the sampler and its explicit observation likelihood."""
         self._binding = CalibrationBinding()
         # Immutable controls and proposal-step policy are resolved once per run.
         self.method = "Metropolis_Hastings"
         if not isinstance(config, MHConfig):
             raise TypeError("config must be an MHConfig instance")
         self.config = config
+        resolved_likelihood = (
+            likelihoods.GaussianIndependent()
+            if likelihood_spec is None
+            else likelihood_spec
+        )
+        if not isinstance(resolved_likelihood, likelihoods.LikelihoodSpec):
+            raise TypeError("likelihood_spec must implement LikelihoodSpec")
+        self.likelihood_spec = resolved_likelihood
         # Prior definitions are loaded only after a concrete LPM is bound.
         self.prior = Prior(
             option=self.config.prior_option,
@@ -121,11 +134,12 @@ class MetropolisHastings:
         self.trajectory: MHTrajectory | None = None
         self.runtime_seconds = 0.0
         self._proposal: Proposal | None = None
-        self._target: MHTarget | None = None
+        self._target: PosteriorTarget | None = None
         self._resolved_proposal_metadata: dict[str, Any] = {}
         self._resolved_prior_metadata: dict[str, Any] = {}
         self._expected_proposal_metadata: dict[str, Any] | None = None
         self._expected_prior_metadata: dict[str, Any] | None = None
+        self._fixed_parameters_used: dict[str, float] = {}
 
     @property
     def problem(self) -> CalibrationProblem:
@@ -151,9 +165,19 @@ class MetropolisHastings:
         """Return observations and errors in canonical order."""
         return self._binding.observation_arrays()
 
+    def _lpm_parameter_names(self) -> list[str]:
+        """Return active names, retaining compatibility with minimal doubles."""
+        getter = getattr(self.lpm, "get_param_names", None)
+        return (
+            list(cast(Iterable[str], getter()))
+            if callable(getter)
+            else list(self.lpm.p)
+        )
+
     def run(self, problem: CalibrationProblem) -> LpmSampleTable:
         """Bind a prepared problem and execute this chain."""
         self._binding.bind(problem)
+        self._fixed_parameters_used = self.lpm.calibration_fixed_parameters()
         return self.perform()
 
     def _draw_proposal(self, p0: list[float], rng: np.random.Generator) -> list[float]:
@@ -179,7 +203,7 @@ class MetropolisHastings:
             proposal.prepare(self.lpm)
             self._proposal = proposal
             return
-        dimension = len(self.lpm.p)
+        dimension = len(self._lpm_parameter_names())
         multiplier = float(self.config.proposal_multiplier)
         if not math.isfinite(multiplier) or multiplier <= 0.0:
             raise ValueError("proposal_multiplier must be finite and positive")
@@ -277,7 +301,22 @@ class MetropolisHastings:
         """
         if self._target is None:
             raise RuntimeError("MH target must be prepared before evaluation")
-        return self._target.evaluate(params, data_conc, data_error)
+        evaluation = self._target.evaluate(params, data_conc, data_error)
+        if not evaluation.within_calibration_ranges:
+            return evaluation.log_posterior, math.inf, []
+        if evaluation.likelihood is None:
+            chi_square = 0.0
+        else:
+            if evaluation.likelihood.deviance is None:
+                raise RuntimeError(
+                    "MH result storage requires a likelihood deviance diagnostic"
+                )
+            chi_square = evaluation.likelihood.deviance
+        return (
+            evaluation.log_posterior,
+            chi_square,
+            list(evaluation.concentrations),
+        )
 
     def _should_retain(self, iteration: int) -> bool:
         """Return whether one zero-based MCMC iteration must be stored."""
@@ -292,7 +331,7 @@ class MetropolisHastings:
         by :class:`~pyages.lpm.samples.table.LpmSampleTable`.
         """
         column_names = (
-            self.lpm.get_param_names()
+            self._lpm_parameter_names()
             + ["obj_function"]
             + list(self.observations.observation_keys())
             + ["param_in_bounds"]
@@ -388,16 +427,18 @@ class MetropolisHastings:
         self._prepare_proposal()
         # Trajectory recording stores retained states only; it is not a second chain.
         traj = (
-            MHTrajectory(self.lpm.p.keys(), self.config.retained_sample_count())
+            MHTrajectory(
+                self._lpm_parameter_names(), self.config.retained_sample_count()
+            )
             if record_trajectory
             else None
         )
         # Priors depend on the bound model's names and calibration ranges.
         self.prior.load(self.lpm)
-        self._target = MHTarget(
+        self._target = PosteriorTarget(
             self.problem,
-            self.prior,
-            likelihood=self.config.likelihood,
+            likelihood=self.likelihood_spec if self.config.likelihood else None,
+            prior=self.prior,
         )
         self._capture_resolved_metadata()
         array_results, array_col_names = self._prepare_storage()
@@ -426,12 +467,12 @@ class MetropolisHastings:
         density is rejected before the first MH transition.
         """
         if self.config.initial_params is not None:
-            expected = list(self.lpm.p.keys())
+            expected = self._lpm_parameter_names()
             provided = list(self.config.initial_params.keys())
             missing = [
                 name for name in expected if name not in self.config.initial_params
             ]
-            extra = [name for name in provided if name not in self.lpm.p]
+            extra = [name for name in provided if name not in expected]
             if missing or extra:
                 raise ValueError(
                     "initial_params must define exactly the LPM parameters "
@@ -457,7 +498,9 @@ class MetropolisHastings:
             self._initialization_source = "lpm_default"
         # Freeze the name order used throughout proposals, priors, and storage.
         params = self.lpm.get_parameters_to_array()
-        self._initial_params_used = dict(zip(self.lpm.p.keys(), params, strict=True))
+        self._initial_params_used = dict(
+            zip(self._lpm_parameter_names(), params, strict=True)
+        )
         # A chain cannot start outside the exact target support.
         log_p, chi_square, conc = self._log_posterior_eval(
             params, data_conc, data_error
@@ -575,8 +618,8 @@ class MetropolisHastings:
 
         return lpm_results
 
-    def _parameters_payload(self) -> dict[str, Any]:
-        """Build complete sampler metadata for output."""
+    def configuration_metadata(self) -> dict[str, Any]:
+        """Return complete sampler configuration for output services."""
         data = {}
         data["method"] = self.method
         data["nsteps"] = self.config.nsteps
@@ -587,6 +630,14 @@ class MetropolisHastings:
         data["prior_type"] = self.config.prior_type
         data["prior_file"] = self.config.prior_file
         data["likelihood_option"] = self.config.likelihood
+        likelihood_provenance = self.likelihood_spec.to_dict()
+        data["likelihood_name"] = self.likelihood_spec.name
+        data["likelihood_provenance"] = json.dumps(
+            likelihood_provenance,
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
         data["record_trajectory"] = self.config.record_trajectory
         data.update(self._resolved_proposal_metadata)
         data["seed"] = self.config.seed
@@ -598,23 +649,13 @@ class MetropolisHastings:
         data.update(self._resolved_prior_metadata)
         for param, value in self._initial_params_used.items():
             data[f"initial_{param}"] = value
+        for param, value in self._fixed_parameters_used.items():
+            data[f"fixed_parameter_{param}"] = value
         return data
-
-    def write_parameters(self, file_name: str | Path) -> None:
-        """Write complete sampler configuration and resolved prior metadata."""
-        data = self._parameters_payload()
-        write_key_values(file_name, data)
 
     def result_metadata(self) -> dict[str, Any]:
         """Return transition-level scalar diagnostics."""
         return {"acceptance_rate": self._acceptance_rate}
-
-    def write_results(self, file_name: str | Path) -> None:
-        """Write execution time and transition diagnostics."""
-        write_key_values(
-            file_name,
-            {"runtime_seconds": self.runtime_seconds, **self.result_metadata()},
-        )
 
     @property
     def acceptance_rate(self) -> float:

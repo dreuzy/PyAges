@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from scripts.qualification.qualify_mh_proposals import _acf, _iact_ess, split_rhat
+from scripts.common.mcmc_descriptive import autocorrelation
+from scripts.qualification.qualify_mh_proposals import _iact_ess, split_rhat
 
 
 def test_split_rhat_is_near_one_for_independent_identical_chains():
@@ -31,4 +32,4 @@ def test_fft_acf_and_iact_for_independent_draws_are_well_formed():
     assert len(acf) == 1_001
     assert iact >= 1.0
     assert 0.8 * len(values) <= ess <= len(values)
-    assert np.array_equal(acf, _acf(values))
+    assert np.array_equal(acf, autocorrelation(values, max_lag=1_000))

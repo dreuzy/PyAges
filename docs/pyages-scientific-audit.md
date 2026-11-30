@@ -33,7 +33,7 @@ ils ne constituent jamais seuls une preuve de justesse scientifique.
 | Priorité | Anomalie ou action | Décision appliquée | Preuve principale | Statut |
 | --- | --- | --- | --- | --- |
 | P0 | Tests scientifiques indépendants | Identités analytiques, quadratures indépendantes et contrats de frontières ajoutés | `tests/lpm/`, `tests/tracer/`, `tests/convolution/test_convolution_scientific.py` | Clos |
-| P0 | CSV sans en-tête et chroniques ambiguës | Schéma `date,concentration`, validation, tri et politiques hors domaine explicites | `tests/tracer/test_distributed_tracer_contracts.py`, `tests/tracer/test_tracer_root.py` | Clos |
+| P0 | CSV sans en-tête et chroniques ambiguës | Schéma `date,concentration`, validation, tri et politiques hors domaine explicites | `tests/tracer/test_distributed_tracer_contracts.py`, `tests/tracer/test_tracer_from_data.py` | Clos |
 | P0 | Constantes radioactives ambiguës | Champs exclusifs `half_life`/`decay_mean_lifetime`, conversion unique en taux, demi-vies publiées dans les YAML | `pyages/tracer/decay.py`, `tests/tracer/test_decay_contract.py` | Clos |
 | P0 | Paramétrisation inverse Gaussian | `mu` et `sigma` sont les moyenne et écart-type physiques ; conversion SciPy interne et testée | `tests/lpm/test_inverse_gaussian_analytics.py` | Clos |
 | P1 | Quantile `dirac_double` | Deuxième atome à `mu1 + mu2`, quantile généralisé droit et unités corrigées | `tests/lpm/test_discrete_lpm_analytics.py` | Clos |

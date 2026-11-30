@@ -12,11 +12,11 @@ import numpy as np
 import pytest
 
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.methods.mh._sampler_target import MHTarget
 from pyages.calibration.methods.mh.sampler import _MHState
 from pyages.calibration.problem import CalibrationProblem
 from pyages.convolution import ConvolutionTracers
 from pyages.lpm import build_lpm
+from tests.calibration._mh_test_support import bind_posterior_target
 
 
 class _RejectRng:
@@ -40,13 +40,8 @@ def _problem() -> CalibrationProblem:
 
 def _prepared_sampler(problem: CalibrationProblem, config: MHConfig):
     sampler = MetropolisHastings(config)
-    sampler._binding.bind(problem)  # noqa: SLF001
+    bind_posterior_target(sampler, problem)
     sampler.prior.load(problem.lpm)
-    sampler._target = MHTarget(  # noqa: SLF001
-        problem,
-        sampler.prior,
-        likelihood=config.likelihood,
-    )
     sampler._proposal = SimpleNamespace(  # noqa: SLF001
         log_hastings_ratio=lambda _current, _candidate: 0.0
     )

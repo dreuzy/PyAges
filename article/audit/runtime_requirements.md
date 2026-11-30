@@ -1,5 +1,11 @@
 # Exigences logicielles, matérielles et documentation
 
+> **Rapport historique.** Cet audit décrit un état antérieur à la release
+> `1.0.2` et ne constitue plus la source active pour l'identité de version ou
+> le gel de dépendances. Utiliser `pyages/_version.py`,
+> `install/environment.yml` et `install/constraints.txt` pour la campagne
+> courante.
+
 ## Verdict
 
 `NEEDS AUTHOR INPUT` pour la nomenclature de release et `BLOCKER` pour l'incohérence du gel SciPy. Le reste est `CONFIRMED`.

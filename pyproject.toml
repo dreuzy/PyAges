@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools==84.0.0", "wheel==0.48.0"]
+requires = ["setuptools==84.1.0", "wheel==0.48.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -58,7 +58,7 @@ docs = [
 examples = [
     "openpyxl>=3.1,<4",
     "ipython>=9.16,<10",
-    "jupyterlab>=4.6.3,<5",
+    "jupyterlab>=4.6.6,<5",
 ]
 
 [project.urls]
@@ -118,6 +118,11 @@ include = [
     "scripts/maintenance",
     "scripts/qualification",
     "scripts/release",
+]
+extraPaths = [
+    "examples/templates/external_lpm_plugin/src",
+    "examples/templates/external_lpm_plugin_scipy/src",
+    "examples/templates/external_tracer_plugin/src",
 ]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"

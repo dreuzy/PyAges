@@ -46,6 +46,10 @@ from examples.natural.holten.holten_four_bin import (
 )
 from examples.natural.holten.holten_prepare import prepare_holten_inputs
 from pyages._scalar_conversion import scalar_float
+from pyages.tracer import (
+    ParentStableDaughterTracer,
+    build_tritium_helium_tracers,
+)
 from pyages.tracer.simple_tracers import SyntheticTracer
 from scripts.common.provenance import git_output
 from scripts.common.provenance import sha256_file as _sha256
@@ -90,19 +94,6 @@ FORWARD_CONVENTIONS = (
 )
 
 
-def parent_daughter_response(
-    initial: Any, age_years: Any, half_life: float
-) -> tuple[np.ndarray, np.ndarray]:
-    """Return 3H and retained tritiogenic 3He for a closed saturated system."""
-
-    initial_array = np.asarray(initial, dtype=float)
-    age_array = np.asarray(age_years, dtype=float)
-    decay_rate = np.log(2.0) / float(half_life)
-    parent = initial_array * np.exp(-decay_rate * age_array)
-    daughter = initial_array - parent
-    return parent, daughter
-
-
 def _reference_year(prepared: PreparedHoltenCase) -> float:
     return scalar_float(prepared.observed_aggregated["date"].median())
 
@@ -131,7 +122,7 @@ def _interpolate_input(
 def build_coupled_tritium_tracers(
     prepared: PreparedHoltenCase,
     convention: ForwardConvention,
-) -> tuple[SyntheticTracer, SyntheticTracer]:
+) -> tuple[ParentStableDaughterTracer, ParentStableDaughterTracer]:
     """Build coupled 3H and 3He synthetic tracers from one input history."""
 
     history = prepared.tracer_histories["3H"]
@@ -139,35 +130,25 @@ def build_coupled_tritium_tracers(
     decay_rate = np.log(2.0) / half_life
 
     def initial_at_saturated_recharge(date: Any, age: Any) -> np.ndarray:
-        recharge_year = np.asarray(date, dtype=float) - np.asarray(age, dtype=float)
-        precipitation_year = recharge_year - convention.vadose_years
+        del age
+        precipitation_year = np.asarray(date, dtype=float) - convention.vadose_years
         initial = _interpolate_input(history, precipitation_year, premodern)
         if convention.decay_during_vadose:
             initial = initial * np.exp(-decay_rate * convention.vadose_years)
         return initial
 
-    def tritium_fn(date: Any, age: Any) -> np.ndarray:
-        parent, _ = parent_daughter_response(
-            initial_at_saturated_recharge(date, age), age, half_life
-        )
-        return parent
-
-    def helium_fn(date: Any, age: Any) -> np.ndarray:
-        _, daughter = parent_daughter_response(
-            initial_at_saturated_recharge(date, age), age, half_life
-        )
-        return daughter
-
     knots = history["date"].to_numpy(dtype=float) + convention.vadose_years
-    common = {
-        "unit": "TU",
-        "datemin": scalar_float(history["date"].min()),
-        "datemax": float(history["date"].max() + convention.vadose_years),
-        "convolution_dates": knots,
-    }
-    return (
-        SyntheticTracer(name="3H", concentration_fn=tritium_fn, **common),
-        SyntheticTracer(name="3He_trit", concentration_fn=helium_fn, **common),
+    input_tracer = SyntheticTracer(
+        name="3H_initial",
+        unit="TU",
+        datemin=scalar_float(history["date"].min()) + convention.vadose_years,
+        datemax=scalar_float(history["date"].max()) + convention.vadose_years,
+        concentration_fn=initial_at_saturated_recharge,
+        convolution_dates=knots,
+    )
+    return build_tritium_helium_tracers(
+        input_tracer,
+        half_life=half_life,
     )
 
 
@@ -187,7 +168,7 @@ def build_reproduction_endmembers(
         for spec in BIN_DEFINITIONS[:-1]:
             ages = np.linspace(float(spec["age_min"]), float(spec["age_max"]), 120)
             values = np.asarray(
-                tracer.get_concentration(reference_year, ages), dtype=float
+                tracer.get_concentration(reference_year - ages, ages), dtype=float
             )
             rows.append(
                 {
@@ -205,7 +186,10 @@ def build_reproduction_endmembers(
         old = BIN_DEFINITIONS[-1]
         old_value = float(
             np.asarray(
-                tracer.get_concentration(reference_year, convention.old_age_years)
+                tracer.get_concentration(
+                    reference_year - convention.old_age_years,
+                    convention.old_age_years,
+                )
             )
         )
         rows.append(
@@ -252,7 +236,7 @@ def build_observations(
                             "element": "3He_trit",
                             "concentration": float(helium["3He_trit_TU"]),
                             "error": float(helium["3He_err"]),
-                            "unit": "TU",
+                            "unit": "TU_equivalent",
                             "date": float(helium["date"]),
                         }
                     ]
@@ -613,10 +597,16 @@ def _response_functions(
     tritium, helium = build_coupled_tritium_tracers(prepared, convention)
     functions: dict[str, Callable[[np.ndarray], np.ndarray]] = {
         "3H": lambda age: np.asarray(
-            tritium.get_concentration(reference_year, age), dtype=float
+            tritium.get_concentration(
+                reference_year - np.asarray(age, dtype=float), age
+            ),
+            dtype=float,
         ),
         "3He_trit": lambda age: np.asarray(
-            helium.get_concentration(reference_year, age), dtype=float
+            helium.get_concentration(
+                reference_year - np.asarray(age, dtype=float), age
+            ),
+            dtype=float,
         ),
     }
     for tracer_name in ("kr85", "39Ar"):

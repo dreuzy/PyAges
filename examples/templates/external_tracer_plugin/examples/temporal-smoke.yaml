@@ -1,0 +1,39 @@
+# Installed temporal-plugin smoke test; illustrative data are not a study.
+schema_version: 3
+
+workflow:
+  kind: temporal
+  mode: span
+
+data:
+  file: temporal.tsv
+  error_rel: 0.2
+  missing_error_rel: 0.01
+
+lpm:
+  models: [exp]
+
+run:
+  deterministic_inversion: true
+  simplex: false
+  metropolis_hastings: false
+
+calibration:
+  exploration_resolution: 3
+  posterior_draw_count: 1
+  deterministic_inversion:
+    loss: l2
+    scale: uncertainty
+    relative_floor: 1.0e-12
+    optimizer: powell
+
+reporting:
+  temporal: false
+  distributions: false
+  concentrations_2d: false
+
+output:
+  use_default: false
+  # Short names also keep isolated Windows test paths below legacy limits.
+  directory: tr
+  study_name: t

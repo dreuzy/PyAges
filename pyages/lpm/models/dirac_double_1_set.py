@@ -6,16 +6,15 @@
 # age is retained as scientific state; convolution evaluates both point masses
 # directly and the finite PDF exists only for plotting.
 
-"""
-LPM Double-Dirac (one fixed spike) distribution model.
+"""Split water between one calibrated age and one age fixed by the study.
 
-Purpose
--------
-Define a constrained parameterization of the Double-Dirac family where one
-spike is fixed (muset) and the other is free (mufree). Its discretized PDF is a
-finite-width approximation for generic sampling and visualization; convolution
-evaluates both masses directly.
+``mufree`` is allowed to vary during calibration, whereas ``muset`` is supplied
+once when the model is created and remains fixed. ``rate`` is the fraction at
+``mufree``; the remaining fraction is at ``muset``.
 
+For ``mufree=10``, ``muset=70``, and ``rate=0.2``, calibration sees two sampled
+parameters (``mufree`` and ``rate``), while the scientific model still records
+the fixed 70-year component in its provenance.
 """
 
 import numpy as np
@@ -30,8 +29,7 @@ from pyages.lpm.models._dirac_approximation import (
 
 @register_lpm("dirac_double_1_set")
 class DiracDouble1SetLpm(LpmBase):
-    """
-    Constrained Double-Dirac parameterization with one fixed spike.
+    """Combine one calibrated exact age with one fixed exact age.
 
     This registered variant uses the same ``DIRAC_DOUBLE`` convolution
     strategy as :class:`DiracDoubleLpm`; it is not a separate scientific LPM
@@ -51,23 +49,26 @@ class DiracDouble1SetLpm(LpmBase):
         muset : float
             Location of the fixed spike (years).
         rate : float
-            Mixing weight for the free spike.
+            Fraction of water assigned to the calibrated age.
         directory_lpm : str or None
             Directory containing LPM parameter files.
         """
         self.__muset = muset
         parameter_values = {"mufree": mufree, "rate": rate}
         parameter_units = {"mufree": "year", "rate": "-"}
-        LpmBase.__init__(
-            self, "dirac_double_1_set", parameter_values, parameter_units, directory_lpm
+        super().__init__(
+            "dirac_double_1_set",
+            parameter_values,
+            parameter_units,
+            directory_lpm,
         )
 
     def get_dirac_double_time(self):
-        """Return the times of the two Dirac spikes."""
+        """Return the calibrated and fixed ages used for tracer lookup."""
         return [self.p["mufree"], self.__muset]
 
     def fixed_scientific_state(self) -> dict[str, float]:
-        """Expose the fixed spike age omitted from sampled parameters."""
+        """Record ``muset`` even though calibration does not sample it."""
         return {"muset": self.__muset}
 
     def set_interp(self):
@@ -114,11 +115,11 @@ class DiracDouble1SetLpm(LpmBase):
         return float(result) if probabilities.ndim == 0 else result
 
     def mean(self):
-        """Return the mean of the distribution."""
+        """Return the two ages averaged using their water fractions."""
         return self.p["rate"] * self.p["mufree"] + (1 - self.p["rate"]) * self.__muset
 
     def std(self):
-        """Return the standard deviation of the distribution."""
+        """Return the age spread created by the two separated water fractions."""
         return np.sqrt(
             self.p["rate"]
             * (1 - self.p["rate"])

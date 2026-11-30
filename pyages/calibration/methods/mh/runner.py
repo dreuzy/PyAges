@@ -18,6 +18,7 @@ draws or mutable model state from leaking from one chain into another.
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -26,6 +27,7 @@ from weakref import WeakSet
 
 import numpy as np
 
+import pyages.calibration.likelihood as likelihoods
 from pyages.calibration.methods.mh._diagnostic_contract import (
     build_diagnostic_quantities,
 )
@@ -492,7 +494,16 @@ class MetropolisHastingsRunner:
         production_prior: dict[str, Any],
     ) -> dict[str, Any]:
         """Combine phase metadata under the persisted naming convention."""
-        metadata: dict[str, Any] = {}
+        likelihood = likelihoods.GaussianIndependent()
+        metadata: dict[str, Any] = {
+            "likelihood_name": likelihood.name,
+            "likelihood_provenance": json.dumps(
+                likelihood.to_dict(),
+                ensure_ascii=True,
+                separators=(",", ":"),
+                sort_keys=True,
+            ),
+        }
         if pilot is None:
             metadata.update(production_proposal)
         else:
@@ -613,6 +624,13 @@ class MetropolisHastingsRunner:
             pilot_proposal_metadata,
             production_proposal_metadata,
             production_prior_metadata,
+        )
+        fixed_parameters = chains[0].samples.lpm_template.calibration_fixed_parameters()
+        resolved_metadata.update(
+            {
+                f"fixed_parameter_{name}": value
+                for name, value in fixed_parameters.items()
+            }
         )
         return MHRunRecord(
             chain_config=self.chain_config,

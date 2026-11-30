@@ -15,7 +15,8 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from pyages._scalar_conversion import scalar_float
+from pyages._scalar_conversion import scalar_float, scalar_int
+from scripts.common.reporting import markdown_table
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RUN = ROOT / "results" / "article_non_ploemeur_final"
@@ -23,20 +24,6 @@ TRACERLPM = ROOT / "validation" / "tracerlpm" / "benchmark"
 HOLTEN = (
     ROOT / "examples" / "natural" / "holten" / "generated" / "benchmark" / "four_bin"
 )
-
-
-def _markdown(frame: pd.DataFrame) -> str:
-    values = frame.copy().replace({np.nan: ""})
-    headers = [str(column).replace("|", "\\|") for column in values.columns]
-    lines = [
-        "| " + " | ".join(headers) + " |",
-        "| " + " | ".join("---" for _ in headers) + " |",
-    ]
-    for row in values.itertuples(index=False, name=None):
-        lines.append(
-            "| " + " | ".join(str(value).replace("|", "\\|") for value in row) + " |"
-        )
-    return "\n".join(lines)
 
 
 def _sha(path: Path) -> str:
@@ -53,7 +40,7 @@ def _table(path: Path, limit: int | None = None) -> str:
     frame = pd.read_csv(path)
     if limit is not None:
         frame = frame.head(limit)
-    return _markdown(frame)
+    return markdown_table(frame)
 
 
 def _column(frame: pd.DataFrame, name: str) -> pd.Series:
@@ -89,7 +76,7 @@ def _tracerlpm_summary(run: Path) -> tuple[str, str]:
         }
     )
     main = f"Campagne appariée: {counts['cases']} cas; modèles {counts['models']}; niveaux de bruit {counts['noise']}.\n\n"
-    main += _markdown(
+    main += markdown_table(
         summary.loc[
             summary["metric"].str.contains("objective|error|boundary", case=False)
         ]
@@ -100,7 +87,7 @@ def _tracerlpm_summary(run: Path) -> tuple[str, str]:
     if no_noise_path.exists():
         no_noise = pd.read_csv(no_noise_path)
         main += "\n\n### Qualification finale sans bruit et contrôles aveugles\n\n"
-        main += _markdown(no_noise)
+        main += markdown_table(no_noise)
     supplement = "# Supplement S2 — qualification PyAges–TracerLPM\n\n"
     supplement += "Les pseudo-observations proviennent de la quadrature Gauss–Legendre indépendante segmentée. "
     supplement += "Les quatre traceurs CFC-11, CFC-12, CFC-113 et SF6 sont utilisés dans la campagne finale.\n\n"
@@ -121,10 +108,10 @@ def _tracerlpm_summary(run: Path) -> tuple[str, str]:
         "Les contrôles aveugles sont dans `inversion-final-four-tracer-blind.yaml`.\n\n"
     )
     supplement += "## Résultats détaillés\n\n"
-    supplement += _markdown(frame)
+    supplement += markdown_table(frame)
     if no_noise_path.exists():
         supplement += "\n\n## Cas sans bruit et départs aveugles\n\n"
-        supplement += _markdown(pd.read_csv(no_noise_path))
+        supplement += markdown_table(pd.read_csv(no_noise_path))
     return main, supplement
 
 
@@ -147,7 +134,7 @@ def _holten_summary(run: Path) -> str:
             "f_old_median",
         ):
             difference = (old_new[f"{metric}_new"] - old_new[f"{metric}_old"]).abs()
-            index = int(difference.idxmax())
+            index = scalar_int(difference.idxmax())
             changes.append(
                 {
                     "fraction": metric.removesuffix("_median"),
@@ -159,7 +146,7 @@ def _holten_summary(run: Path) -> str:
             "Les écarts ancienne/nouvelle calibration ne sont pas négligeables, car "
             "l'ancienne version employait aussi l'observable hélium. La version finale "
             "calibre uniquement 3H, 85Kr et 39Ar; l'hélium reste diagnostique.\n\n"
-            + _markdown(pd.DataFrame(changes))
+            + markdown_table(pd.DataFrame(changes))
         )
     return (
         "### Périmètre et comparaison ancienne/nouvelle\n\n" + old_new_text + "\n\n"

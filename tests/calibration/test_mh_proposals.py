@@ -14,7 +14,6 @@ import pytest
 from scipy.stats import multivariate_normal
 
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.methods.mh._sampler_target import MHTarget
 from pyages.calibration.methods.mh.ig_coordinates import (
     physical_to_scipy_coordinates,
     scipy_to_physical_coordinates,
@@ -29,6 +28,7 @@ from pyages.calibration.methods.mh.proposals import (
     sum_difference_to_native,
 )
 from pyages.calibration.methods.mh.sampler import _MHState
+from tests.calibration._mh_test_support import bind_posterior_target
 
 
 class _BoundedTarget:
@@ -155,24 +155,16 @@ def test_target_and_bounds_do_not_depend_on_proposal_choice():
     )
     for sampler in (componentwise, transformed):
 
-        def objective_function_for_lpm(
-            lpm, params, *_args, return_concentrations=False, **_kwargs
-        ):
+        def predict_for_lpm(lpm, params):
             lpm.set_param_from_array(params)
-            result = float(params[0] ** 2 + 0.5 * params[1] ** 2)
-            return (result, [1.0]) if return_concentrations else result
+            return [float(np.sqrt(params[0] ** 2 + 0.5 * params[1] ** 2))]
 
         problem = SimpleNamespace(
             lpm=_BoundedTarget(),
-            objective_function_for_lpm=objective_function_for_lpm,
+            predict_for_lpm=predict_for_lpm,
             ensure_prepared=lambda: None,
         )
-        sampler._binding.bind(problem)  # noqa: SLF001
-        sampler._target = MHTarget(  # noqa: SLF001
-            problem,
-            sampler.prior,
-            likelihood=True,
-        )
+        bind_posterior_target(sampler, problem)
     args = ([10.0, 30.0], np.array([1.0]), np.array([1.0]))
     componentwise_target = componentwise._log_posterior_eval(*args)  # noqa: SLF001
     transformed_target = transformed._log_posterior_eval(*args)  # noqa: SLF001

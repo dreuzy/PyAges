@@ -6,13 +6,56 @@ contributor interface that must be selected explicitly by a workflow. A new
 workflow must likewise be wired explicitly into the Python facade or CLI if it
 is intended to become supported.
 
-This page documents the current contributor contract. Presence in the selected
-API reference does not make these objects part of the public compatibility
-surface defined in {doc}`../reference/public-api`.
+This page primarily documents the current contributor contract. Presence in
+the selected API reference does not by itself make an object part of the public
+compatibility surface defined in {doc}`../reference/public-api`; the
+deterministic inversion entry point described below is an explicit exception.
 
 All calibration algorithms are composition-based. For a complete MH example
 using fresh problem factories, `MHRunRecord`, and guarded pooling, see
 {ref}`multichain-mh-python-contributor-interface`.
+
+## Deterministic inversion is a separate public route
+
+{py:func}`pyages.calibration.invert_lpm` is the supported point-estimation
+interface for comparing explicit L1 and squared-L2 objectives. It consumes a
+prepared {py:class}`~pyages.calibration.problem.CalibrationProblem`, applies an
+{py:class}`~pyages.calibration.objective.ObjectiveSpec`, and returns an
+{py:class}`~pyages.calibration.inversion.InversionResult`. It does not implement
+the contributor `CalibrationAlgorithm` protocol because it returns one selected
+solution rather than an `LpmSampleTable` for workflow reporting.
+
+Keep these extension decisions distinct:
+
+- a new residual scale, loss, or comparison metric belongs in
+  `pyages/calibration/objective.py`;
+- deterministic optimizer orchestration and provenance belong in
+  `pyages/calibration/inversion.py`;
+- a new Simplex-, FUQ-, or sampler-like workflow method implements the protocol
+  below and retains the workflow result-table contract.
+
+Changing an `ObjectiveSpec` affects only deterministic inversion. It does not
+replace the uncertainty-weighted chi-square convention consumed by existing
+Simplex or FUQ workflows, and it is never interpreted automatically as the
+likelihood consumed by MH.
+
+## Likelihood and posterior-target contracts
+
+`pyages.calibration.likelihood.LikelihoodSpec` is the contributor contract for
+an observation probability model. Its method receives observed values, forward
+predictions, and prepared observation errors; it returns the normalized total
+log likelihood, the proportional-target value, and observation contributions
+when the model factorizes that way. `to_dict()` must return detached,
+JSON-compatible provenance for the family and its parameterization.
+
+`GaussianIndependent` is currently the only supplied family. Its normalized
+log likelihood includes Gaussian constants while its target value is exactly
+the historical `-chi_square / 2`. `PosteriorTarget` independently composes one
+explicit likelihood with calibration-range support and the existing prior.
+Sampling code may consume this target, but likelihood implementations must not
+import or depend on an MH sampler. Pass a spec explicitly as
+`MetropolisHastings(config, likelihood_spec=...)` for contributor code; omitting
+it preserves `GaussianIndependent`. Passing `ObjectiveSpec` is a type error.
 
 ## Calibration method contract
 
@@ -22,8 +65,9 @@ Do not subclass another calibration algorithm. Implement the structural
 1. set a stable `method` string suitable for an output-directory name;
 2. implement `run(problem)` and return a valid
    {py:class}`pyages.lpm.samples.table.LpmSampleTable`;
-3. implement `write_parameters(path)` for the resolved settings;
-4. implement `write_results(path)` for elapsed time and scalar diagnostics.
+3. expose resolved settings through `configuration_metadata()`;
+4. expose scalar diagnostics through `result_metadata()` and store elapsed
+   time in `runtime_seconds`.
 
 This is a typing contract, not a parent class: Python accepts any object with
 these operations. Each implementation explicitly receives and validates its
@@ -48,10 +92,9 @@ LPM domain contract.
 The smallest useful structural example is:
 
 ```python
-from pathlib import Path
 from time import perf_counter
 
-from pyages.calibration.outputs import write_calibrated_result, write_key_values
+from pyages.calibration.outputs import write_calibrated_result
 from pyages.calibration.objective import normalized_residual_norm
 from pyages.lpm.samples import LpmSampleTable
 
@@ -93,17 +136,11 @@ class MyMethod:
         self.runtime_seconds = perf_counter() - started
         return results.add_moments()
 
-    def write_parameters(self, file_name: str | Path) -> None:
-        write_key_values(
-            file_name,
-            {"method": self.method, "tolerance": self.tolerance},
-        )
+    def configuration_metadata(self) -> dict[str, object]:
+        return {"method": self.method, "tolerance": self.tolerance}
 
-    def write_results(self, file_name: str | Path) -> None:
-        write_key_values(
-            file_name,
-            {"runtime_seconds": self.runtime_seconds, "evaluations": self.evaluations},
-        )
+    def result_metadata(self) -> dict[str, object]:
+        return {"evaluations": self.evaluations}
 ```
 
 The example evaluates one point only; it demonstrates the interface rather
@@ -112,7 +149,8 @@ than a scientifically useful optimizer.
 After `results = method.run(problem)`, call
 `write_calibrated_result(method, problem, results)` to write the standard tables
 documented in {doc}`../reference/outputs`. Output is a separate service, not an
-inherited method of the numerical algorithm.
+inherited method of the numerical algorithm: it adds the common runtime field,
+chooses filenames, and serializes both metadata mappings.
 
 ### Method qualification checklist
 
@@ -123,7 +161,8 @@ inherited method of the numerical algorithm.
 - test the returned joint-sample schema and objective convention;
 - test deterministic behavior for fixed seeds;
 - add numerical or golden qualification appropriate to the algorithm;
-- wire the method explicitly into each workflow that supports it;
+- wire the method once into `run_calibration_methods()`, then map its
+  selection, configuration, and result destination in each supporting workflow;
 - update the configuration, output, scientific-method, and compatibility pages
   if the method becomes user-facing.
 
@@ -140,9 +179,13 @@ inherit from them. Follow the sequence below:
    {py:func}`pyages.workflows.runtime.begin_staged_result_run`, then
    place its identity and resolved working/output paths in an explicit,
    preferably immutable context;
-5. construct and prepare `CalibrationProblem`;
-6. call `method.run(problem)` and write standard calibration outputs;
-7. write workflow-specific tables and optional figures;
+5. build a typed calibration request with one scientific target, method
+   selection, validated configurations, and a complete `ResultLayout`;
+6. call `run_calibration_methods()` so it prepares `CalibrationProblem` once,
+   clones it per method or MH stage, runs the selected methods, and writes
+   their standard calibration outputs;
+7. pass the completed typed method results to workflow-specific reporting for tables
+   and optional figures;
 8. write {py:func}`pyages.workflows.runtime.write_result_manifest`
    **last**, passing the run identity;
 9. call {py:func}`pyages.workflows.runtime.promote_result_run` and

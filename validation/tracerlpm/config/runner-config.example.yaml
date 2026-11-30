@@ -18,6 +18,11 @@ work_root: C:\codes\pyages\validation\tracerlpm\work
 # JSON, CSV, and Markdown reports; Git ignores run output.
 output_root: C:\codes\pyages\validation\tracerlpm\output
 
+# Explicit numerical-comparison policy. The committed TracerLPM tolerances are
+# intentionally null until scientific approval; cases therefore remain
+# not_qualified instead of receiving an implicit fallback.
+comparison_config_path: C:\codes\pyages\validation\tracerlpm\benchmark\configs\tolerances.yaml
+
 # Show Excel during computation. Keep true to diagnose dialog boxes.
 excel_visible: true
 # Maximum time, in seconds, allowed for a complete case recalculation.

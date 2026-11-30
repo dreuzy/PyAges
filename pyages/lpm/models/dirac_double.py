@@ -6,15 +6,15 @@
 # statistics; convolution evaluates both tracer responses directly, while the
 # PDF uses a finite approximation only for plotting.
 
-"""
-LPM Double-Dirac distribution model.
+"""Represent a water sample split between two exact transit times.
 
-Purpose
--------
-Define a two-spike (Dirac) LPM where the spikes are separated by ``mu2`` and
-mixed by ``rate``. Its discretized PDF is a finite-width approximation for
-generic sampling and visualization; convolution evaluates both masses directly.
+The first age is ``mu1`` and the second is ``mu1 + mu2``; ``mu2`` is therefore
+an additional delay, not the absolute second age. ``rate`` is the fraction at
+the first age and ``1 - rate`` the fraction at the second.
 
+For ``mu1=10``, ``mu2=5``, and ``rate=0.2``, 20% of the water is exactly
+10 years old and 80% is exactly 15 years old. Convolution evaluates the tracer
+history at those two ages. Finite PDF peaks exist only to make plots readable.
 """
 
 import numpy as np
@@ -29,7 +29,7 @@ from pyages.lpm.models._dirac_approximation import (
 
 @register_lpm("dirac_double")
 class DiracDoubleLpm(LpmBase):
-    """Lumped Parameter Model - Double-Dirac distribution."""
+    """Split water between exact ages ``mu1`` and ``mu1 + mu2``."""
 
     convolution_strategy = ConvolutionStrategy.DIRAC_DOUBLE
 
@@ -43,18 +43,19 @@ class DiracDoubleLpm(LpmBase):
         mu2 : float
             Additional delay from the first atom to the second, in years.
         rate : float
-            Probability mass assigned to the first atom.
+            Fraction of water assigned to the first age; the remainder belongs
+            to the second age.
         directory_lpm : str or None
             Directory containing LPM parameter files.
         """
         parameter_values = {"mu1": mu1, "mu2": mu2, "rate": rate}
         parameter_units = {"mu1": "year", "mu2": "year", "rate": "-"}
-        LpmBase.__init__(
-            self, "dirac_double", parameter_values, parameter_units, directory_lpm
+        super().__init__(
+            "dirac_double", parameter_values, parameter_units, directory_lpm
         )
 
     def get_dirac_double_time(self):
-        """Return the ages of the first and second exact point masses."""
+        """Return the two exact ages used to look up the tracer history."""
         return [self.p["mu1"], self.p["mu1"] + self.p["mu2"]]
 
     def set_interp(self):
@@ -88,9 +89,7 @@ class DiracDoubleLpm(LpmBase):
         return self.f(t)
 
     def cdf(self, t):
-        """p=cdf(t)
-        Cumulative density
-        """
+        """Return the water fraction whose exact age is no greater than ``t``."""
         values = np.asarray(t, dtype=float)
         result = self.p["rate"] * (values >= self.p["mu1"]).astype(int) + (
             1 - self.p["rate"]

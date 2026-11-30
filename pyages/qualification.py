@@ -1,20 +1,44 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
-# This file checks a complete calibration workflow with synthetic observations
-# generated from known model parameters. It recalibrates each case and writes
-# the recovered parameters and errors so scientific regressions can be detected.
+# This file tests a complete calibration chain using observations generated from
+# parameter values that are known in advance.
 
-"""Synthetic recovery qualification for end-to-end calibration checks.
+"""Check whether a full calibration can recover known LPM parameters.
 
-Each case draws or accepts a target LPM, generates internally consistent tracer
-observations, attaches the configured relative uncertainty, and calibrates the
-same model family. The experiment persists both scientific inputs and recovery
-summaries so differences can be attributed to calibration rather than hidden
-data preparation.
+Why this file is at the package root
+------------------------------------
+This experiment crosses several parts of PyAges: it constructs an LPM, combines
+it with tracer histories, creates concentration observations, runs calibration,
+and writes reports. It therefore belongs to no single scientific subpackage.
 
-The experiment is reusable; the automated assertions that qualify it live under
-``tests/``.
+The central idea
+----------------
+With field observations, the true LPM parameters are unknown. That makes it
+difficult to tell whether a calibration result is correct. A *synthetic
+recovery experiment* creates an artificial case whose answer is known:
+
+1. choose a target LPM and retain its parameter values as the known answer;
+2. use that LPM and the tracer histories to generate artificial observations;
+3. attach a stated observation uncertainty;
+4. calibrate the same LPM family from those observations;
+5. compare the estimated parameters with the known target values.
+
+For example, PyAges may generate exponential-model observations with
+``mu=20 years``, hide that value from the calibration, and then check how close
+the estimated ``mu`` comes to 20 years.
+
+What this experiment establishes
+--------------------------------
+Successful recovery is useful evidence that the construction, convolution,
+observation, calibration, and reporting steps work together. It can reveal a
+software regression, meaning that a later code change degraded previously
+working behavior.
+
+It does **not** prove that an LPM family represents a real aquifer, that field
+uncertainties are correctly described, or that every parameter combination can
+be uniquely recovered. The automated pass/fail expectations using this
+experiment live in ``tests/``.
 """
 
 from __future__ import annotations
@@ -32,6 +56,7 @@ from pyages.calibration.methods.protocols import CalibrationAlgorithm
 from pyages.calibration.outputs import (
     display_calibrated_models,
     write_calibrated_result,
+    write_calibration_metadata,
 )
 from pyages.calibration.problem import CalibrationProblem
 from pyages.concentrations import Concentrations
@@ -47,10 +72,16 @@ from pyages.reporting.chronicles import export_calibrated_chronicles
 
 
 class SyntheticRecoveryExperiment:
-    """Exercise a calibration strategy against generated synthetic cases.
+    """Run one or more calibration cases whose correct answer is known.
 
-    Each case generates or accepts a target LPM, convolves it with the chosen
-    tracers, calibrates the same model family, and stores comparison metrics.
+    Each case either generates a target LPM or accepts one supplied by the
+    caller. It produces artificial tracer concentrations from that target,
+    calibrates the same model family, and records the target-versus-estimate
+    comparison.
+
+    Repeating the experiment with several targets checks more than one point in
+    the allowed parameter ranges. A fixed random seed makes the generated
+    sequence reproducible: the same configuration produces the same targets.
     """
 
     def __init__(
@@ -64,33 +95,41 @@ class SyntheticRecoveryExperiment:
         sample_count: int = 10000,
         display_options: DisplayOptions | None = None,
     ) -> None:
-        """Configure reproducible synthetic cases and their output location.
+        """Choose the artificial cases, calibration method, and result directory.
 
         Parameters
         ----------
         calib_strategy
-            Prepared calibration method reused across cases. Its ``run`` method
-            binds a fresh :class:`CalibrationProblem` for each case.
+            Prepared algorithm used to estimate the parameters. It is reused
+            across cases, with a new calibration problem for each case.
         ncase : int
-            Number of independently generated target cases.
+            Number of different target LPMs to generate and recover.
         error : float
-            Relative one-sigma observation uncertainty.
+            Relative uncertainty assigned to every artificial concentration.
+            For example, ``0.05`` means an uncertainty equal to 5% of the
+            concentration. The central values themselves are not randomly
+            perturbed.
         lpm_type : str
-            LPM family generated and recovered.
+            Public name of the LPM family used both to generate and recover the
+            observations.
         tracer_names : iterable of str or None
-            Ordered tracer identifiers; defaults to CFC-11 and krypton-85.
+            Tracers used to create the artificial observations. The defaults
+            are CFC-11 and krypton-85.
         date : float or iterable of float
-            Sampling date or dates passed to the tracer convolutions.
+            Sampling date or dates at which concentrations are calculated.
         sample_count : int
-            Target size for optional systematic parameter exploration.
+            Number of candidate parameter sets used when the selected
+            calibration method requests a systematic exploration.
         display_options : DisplayOptions or None
-            Output and rendering policy copied before case-specific paths are
-            assigned.
+            Choices controlling text, figures, and the parent result directory.
+            The object is copied before case-specific directories are assigned,
+            so the caller's choices are not modified.
 
         Notes
         -----
-        The target-LPM generator uses a fixed random stream. Calibration methods
-        retain their own documented seeds.
+        Target LPMs use a fixed random sequence beginning with seed 1234.
+        Calibration algorithms retain their own separately documented random
+        settings.
         """
         if calib_strategy is None:
             raise ValueError("calib_strategy must provide a non-empty method name")
@@ -175,7 +214,7 @@ class SyntheticRecoveryExperiment:
         lpm_calib: LpmSampleTable,
         i: int,
     ) -> None:
-        """Append target-versus-estimate summaries for one synthetic case."""
+        """Add one case's target and estimated statistics to the result table."""
         data = {"case": i}
         lpm_calib.append_target_statistics(lpm_target, data)
         # The first case establishes dtypes; later cases preserve that schema.
@@ -185,11 +224,16 @@ class SyntheticRecoveryExperiment:
             self.store = pd.concat([self.store, pd.DataFrame(data)])
 
     def get_directory(self) -> Path:
-        """Return the directory where this synthetic experiment writes outputs."""
+        """Return the parent directory containing this experiment's outputs."""
         return self.__directory
 
     def write_results(self) -> None:
-        """Write per-case recovery metrics and their descriptive statistics."""
+        """Write detailed recovery results and an overall numerical summary.
+
+        ``results.txt`` contains the target and estimated statistics for each
+        case and parameter. ``results_stats.txt`` contains pandas descriptive
+        statistics such as count, mean, spread, minimum, and maximum.
+        """
         self.store.to_csv(self.__directory / "results.txt", sep="\t")
         self.store.describe().to_csv(
             self.__directory / "results_stats.txt",
@@ -197,9 +241,11 @@ class SyntheticRecoveryExperiment:
         )
 
     def write_parameters_test(self) -> None:
-        """Write the synthetic experiment controls as tab-separated metadata.
+        """Write the experiment settings to the tab-separated ``parameters.txt``.
 
-        File example::
+        This small file records enough context to understand the result
+        directory: uncertainty, dates, calibration method, LPM family, and
+        tracer names. Example::
 
             error	       0.01
             date	       [1990, 2010]
@@ -234,24 +280,35 @@ class SyntheticRecoveryExperiment:
         LpmSampleTable,
         float,
     ]:
-        """Perform one test case with a supplied or randomly generated LPM.
+        """Generate observations, calibrate them, and compare with one target.
+
+        The complete case follows the five numbered stages shown in the code:
+
+        1. obtain the target LPM;
+        2. generate artificial concentrations and attach their uncertainty;
+        3. prepare a calibration of the same LPM family;
+        4. run and analyse that calibration;
+        5. write the target, estimates, concentrations, and tracer histories.
 
         Parameters
         ----------
         i : int
-            Test-case label.
+            Integer label used for this case's result subdirectory.
         lpm_random : bool
-            Generate an LPM when true; otherwise use ``lpm_target``.
+            When true, generate reproducible random target parameters inside
+            the calibration ranges. When false, use ``lpm_target``.
         lpm_target : LpmBase or None
-            Target LPM used when ``lpm_random`` is false.
+            Model containing the known target parameters. It is required when
+            ``lpm_random`` is false and must belong to the configured family.
 
         Returns
         -------
         tuple
-            Target LPM, calibration strategy, synthetic concentrations,
-            calibrated :class:`~pyages.lpm.samples.table.LpmSampleTable`, and
-            Euclidean
-            distance between the target parameters and their estimated means.
+            Five detailed results: target LPM, calibration algorithm,
+            artificial concentrations, table of calibrated parameter samples,
+            and distance between target parameters and estimated means. That
+            distance is the square root of the summed squared parameter
+            differences.
         """
         # Isolate each case's output directory without mutating shared options.
         display_options_case = copy.deepcopy(self.__display_options)
@@ -327,20 +384,20 @@ class SyntheticRecoveryExperiment:
         return lpm_target, self.__calib_strategy, observations, lpm_results, distance
 
     def perform_ncase(self) -> float:
-        """Run every configured case and return mean parameter-space distance.
+        """Run all configured cases, write summaries, and return mean distance.
 
-        The Euclidean distance is a compact recovery smoke metric in native
-        parameter units. Per-parameter estimates and uncertainties remain the
-        scientifically interpretable outputs written by :meth:`write_results`.
+        The returned number compactly summarizes how far the estimated
+        parameter means are from their targets. It must be interpreted with
+        care because parameters with different physical units contribute to the
+        same distance. The per-parameter estimates and uncertainties written by
+        :meth:`write_results` remain the clearer scientific outputs.
         """
         distances = []
         for i in range(self.__ncase):
             [_, _, _, _, distance] = self.perform_one_case(i)
             distances.append(distance)
         # Write the calibration parameters and aggregate synthetic results.
-        self.__calib_strategy.write_parameters(
-            self.__directory / "parameters_calibration.txt"
-        )
+        write_calibration_metadata(self.__calib_strategy, self.__directory)
         self.write_parameters_test()
         self.write_results()
         if distances:

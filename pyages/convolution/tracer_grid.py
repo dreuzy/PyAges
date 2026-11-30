@@ -1,15 +1,19 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
-# This file turns a tracer history and observation date into reusable response
-# samples indexed by water age. It refines intervals where the tracer changes
-# rapidly and returns immutable arrays consumed by continuous convolution; the
-# grid is independent of the water-age model and can be reused during calibration.
+# This file samples one tracer as a function of water age. It keeps chronicle
+# discontinuities as bin boundaries, refines intervals where the response
+# changes appreciably, and returns a read-only grid reusable by many LPMs.
 
 """Build reusable adaptive samples of a tracer response over water age.
 
-Grid refinement depends only on the tracer, observation date, and settings—not
-on an LPM—so one prepared grid can serve many distributions during calibration.
+For a sample observed in 2010, evaluating age 20 means asking the tracer for
+water recharged in 1990 after 20 years of travel. Grid preparation repeats that
+question at selected ages until the response is locally resolved.
+
+Refinement depends only on the tracer, observation date, and settings, not on
+an LPM. One prepared grid can therefore serve thousands of parameter proposals
+or several different continuous LPM families during calibration.
 """
 
 from __future__ import annotations
@@ -33,16 +37,21 @@ class PreparedTracerGrid:
     record beside its builder makes the grid topology and its construction
     contract explicit in one module.
 
+    With ``edges=[0, 10, 20]``, the record contains two bins. Each of
+    ``k_left``, ``k_mid``, and ``k_right`` must therefore contain two response
+    values, one for each bin.
+
     Attributes
     ----------
     date : float
-        Finite observation date represented by the grid.
+        Finite decimal year at which the sample is observed.
     edges : numpy.ndarray
-        Strictly increasing age-bin edges. A one-element array represents an
-        empty integration window.
+        Strictly increasing water-age edges in years. A one-element array
+        represents an empty integration window.
     k_left, k_mid, k_right : numpy.ndarray
         Tracer responses at the left edge, midpoint, and right edge of every
-        bin. Arrays are copied and marked read-only at construction.
+        bin, in the tracer's concentration unit. Arrays are copied and marked
+        read-only at construction.
     """
 
     date: float
@@ -95,7 +104,7 @@ def evaluate_tracer_response(
     date: float,
     ages: npt.ArrayLike,
 ) -> npt.NDArray[np.float64]:
-    """Evaluate the complete tracer response on a vectorized age grid.
+    """Evaluate a tracer for water of each requested age at one sample date.
 
     ``get_concentration`` receives both recharge date ``date - age`` and age,
     allowing tracer-specific decay or production to remain part of the sampled
@@ -128,7 +137,12 @@ def _initial_age_edges(
     upper_age: float,
     settings: ConvolutionSettings,
 ) -> npt.NDArray[np.float64]:
-    """Seed age-bin edges from known chronicle nodes or a bounded fallback."""
+    """Seed age bins from chronicle dates or a formula tracer's bin count.
+
+    At observation date 2010, a chronicle knot at 1990 becomes an age edge at
+    20 years. A tracer without dated knots instead starts from its declared
+    number of equal-width intervals.
+    """
     if upper_age == 0.0:
         return np.array([0.0], dtype=float)
 
@@ -169,7 +183,7 @@ def _right_edge_values(
     initial_edges: npt.NDArray[np.float64],
     edge_values: npt.NDArray[np.float64],
 ) -> npt.NDArray[np.float64]:
-    """Use the correct one-sided value at the newest chronicle boundary.
+    """Preserve a jump at the newest recorded recharge date.
 
     At age ``date - datemax``, evaluation exactly on ``datemax`` may return the
     first in-record value. For the younger bin ending at that boundary, however,
@@ -322,12 +336,35 @@ def prepare_tracer_grid(
     upper_age: float,
     settings: ConvolutionSettings,
 ) -> PreparedTracerGrid:
-    """Build a validated, immutable tracer-only grid for one observation date.
+    """Build the read-only tracer grid used by continuous convolution.
 
     The finite integration domain is ``[0, upper_age]``. A zero-width domain is
     represented by one edge and no bins; otherwise initial tracer knots are
     refined until every bin meets the response criterion or a safety limit
     raises :class:`ConvolutionError`.
+
+    Parameters
+    ----------
+    tracer : ConvolutionTracerProtocol
+        Response law or recharge chronicle to sample.
+    date : float
+        Observation date. Ages are converted to recharge dates as
+        ``date - age``.
+    upper_age : float
+        Oldest represented water age in years, normally ``date - datemin``.
+    settings : ConvolutionSettings
+        Response tolerances and refinement safety limits.
+
+    Returns
+    -------
+    PreparedTracerGrid
+        Immutable age edges and left, midpoint, and right responses.
+
+    Raises
+    ------
+    ConvolutionError
+        If ``upper_age`` is invalid, the tracer response is non-finite or has
+        the wrong shape, or refinement exceeds a configured safety limit.
     """
     if not np.isfinite(upper_age) or upper_age < 0.0:
         raise ConvolutionError(f"Invalid tracer-grid upper age {upper_age!r}")

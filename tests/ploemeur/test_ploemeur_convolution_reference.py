@@ -15,7 +15,7 @@ from scipy.integrate import IntegrationWarning, quad
 from pyages.config.paths import DIRECTORY_TRACER_DATA
 from pyages.convolution import Convolution
 from pyages.lpm import build_lpm
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer.tracer_from_data import Tracer
 
 LPM_DIRECTORY = "sites/ploemeur/params_lpm"
 POSTERIOR_REGIMES = [

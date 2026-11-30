@@ -1,17 +1,37 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
-# This file provides low-level Matplotlib helpers shared across PyAges.
+# This file contains the basic drawing operations reused by several parts of
+# PyAges. Scientific modules prepare the data; these helpers draw or save it.
 
-"""Create, combine, and finalize the basic figures used by higher-level modules.
+"""Provide a common foundation for PyAges figures.
 
-The helpers centralize common figure labels and sizing, construction of the
-white-to-color map used for objective surfaces, and the save-or-show boundary.
-They also provide a histogram-plus-scatter diagnostic that filters non-finite
-pairs before plotting and can add independent reference coordinates.
+Why this file is at the package root
+------------------------------------
+LPM plots, calibration plots, and result reports all need the same elementary
+operations: create a consistently styled figure, save it, build a readable
+color scale, or compare two series of points. Keeping those operations here
+avoids slightly different figure rules in every scientific subpackage.
 
-This private module knows only about numeric arrays, axes, and output paths. It
-does not interpret calibration objects or perform scientific calculations.
+Matplotlib uses two related objects:
+
+* a *figure* is the complete page or image;
+* an *axis* is the plotting area with its coordinates, labels, and data.
+
+For example::
+
+    figure, axis = create_figure(
+        x_label="Mean age (year)",
+        y_label="Shift (year)",
+        title="Calibration samples",
+    )
+    axis.scatter(mean_ages, shifts)
+    finalize_figure(figure, "results/samples.png")
+
+The underscore in the filename indicates that this is an internal shared
+module, not the preferred scientific plotting API. It receives already prepared
+numbers and paths. It does not interpret an LPM, perform a calibration, or
+decide which scientific figure should be produced.
 """
 
 from __future__ import annotations
@@ -34,7 +54,13 @@ def create_figure(
     title: str | None = None,
     figsize: tuple[float, float] = (6.0, 4.0),
 ) -> tuple[Figure, Axes]:
-    """Create a consistently styled figure and axis."""
+    """Create an empty figure with PyAges's standard labels and grid.
+
+    Each label and the title are optional. ``figsize`` gives width and height in
+    inches, following Matplotlib's convention. The returned axis is where the
+    caller draws curves, points, or histograms; the returned figure represents
+    the complete image.
+    """
     figure, axis = plt.subplots(figsize=figsize)
     if x_label is not None:
         axis.set_xlabel(x_label, fontsize=16, fontweight="bold")
@@ -54,7 +80,21 @@ def finalize_figure(
     close: bool = True,
     dpi: int = 300,
 ) -> Path | None:
-    """Save ``figure`` when requested and optionally close that exact figure."""
+    """Save a completed figure and release its display resources when requested.
+
+    When ``filename`` is omitted, nothing is written. When it is supplied, any
+    missing parent directories are created. If the requested suffix is not a
+    format supported by Matplotlib, PyAges appends the configured default image
+    suffix rather than silently writing a different format under that name.
+
+    ``dpi`` controls saved resolution in dots per inch. When ``close`` is true,
+    this exact figure is closed after the save attempt, even if saving fails.
+    Closing prevents a long calculation from accumulating invisible figures in
+    memory.
+
+    The return value is the path actually selected for writing, or ``None`` when
+    no filename was requested.
+    """
     output = None if filename is None else Path(filename)
     if output is not None:
         requested_format = output.suffix.removeprefix(".").lower()
@@ -78,10 +118,20 @@ def white_low_colormap(
     fade_samples: int = 64,
     color_samples: int = 256,
 ) -> ListedColormap:
-    """Return a colormap whose lowest values fade from white.
+    """Create a color scale in which the smallest values fade in from white.
 
-    ``cividis`` is the perceptually uniform default. Reproduction scripts may
-    explicitly request ``base="jet"`` when matching a qualified legacy figure.
+    A color scale, called a *colormap* by Matplotlib, turns numerical values into
+    colors. Starting at white makes sparse regions of a two-dimensional
+    histogram easy to distinguish from dense regions.
+
+    ``cividis`` is the default because equal numerical changes produce roughly
+    equal visible color changes and it remains readable with common color-vision
+    deficiencies. Reproduction scripts may explicitly request ``base="jet"``
+    when they must match an older qualified figure.
+
+    ``fade_samples`` controls the white-to-first-color transition and
+    ``color_samples`` controls the remainder of the scale. Both must be
+    positive.
     """
     if fade_samples <= 0 or color_samples <= 0:
         raise ValueError("fade_samples and color_samples must be positive")
@@ -104,6 +154,14 @@ def _finite_pairs(
     *,
     layer: str,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]] | None:
+    """Prepare paired X/Y values and remove rows that cannot be plotted.
+
+    Both coordinates must be supplied together and contain the same number of
+    values. A pair is kept only when both numbers are finite; infinities and
+    ``NaN`` values are removed together so X and Y remain aligned. Supplying
+    neither coordinate returns ``None``, meaning that this drawing layer is
+    absent.
+    """
     if x is None and y is None:
         return None
     if x is None or y is None:
@@ -133,17 +191,22 @@ def plot_histogram_scatter(
     title: str | None = None,
     filename: str | Path | None = None,
 ) -> tuple[Figure, Axes]:
-    """Combine an optional density cloud, sample points, and reference point.
+    """Draw up to three complementary views on the same X/Y coordinates.
 
-    Each layer is supplied as an X/Y pair. Providing only one coordinate raises
-    ``ValueError``; paired non-finite coordinates are removed before rendering.
-    ``histogram_*`` values form a two-dimensional histogram with a color bar,
-    ``scatter_*`` values remain individual red crosses, and a finite
-    ``reference_*`` pair is drawn as a larger point.
+    The optional layers are:
+
+    * ``histogram_*``: a two-dimensional count map showing where many points
+      accumulate;
+    * ``scatter_*``: individual red crosses, useful for a smaller selected set;
+    * ``reference_*``: one larger point, such as a known target value.
+
+    Every layer uses an X/Y pair. Providing only X or only Y raises an error.
+    Pairs containing infinity or ``NaN`` are removed before drawing.
 
     Labels are added to the legend only for layers that are both present and
-    named. A new figure and axis are always created and returned. When
-    ``filename`` is supplied, normal figure finalization also saves the image.
+    named. A new figure and axis are always returned. When ``filename`` is
+    supplied, the image is saved and the figure is closed before those objects
+    are returned.
     """
     histogram = _finite_pairs(histogram_x, histogram_y, layer="histogram")
     scatter = _finite_pairs(scatter_x, scatter_y, layer="scatter")

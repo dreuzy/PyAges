@@ -1,0 +1,28 @@
+# Packaging and workflow smoke test; this is not a scientific study.
+schema_version: 3
+
+workflow:
+  kind: single_date
+
+data:
+  name: observations.tsv
+  year: 2010
+  data_dir: .
+  verbose: false
+  missing_error_rel: 0.01
+
+lpm:
+  models: [exp]
+
+run:
+  # Exercise one inexpensive forward calculation without calibration.
+  reachable_concentrations: true
+  objective_function: false
+  deterministic_inversion: false
+  metropolis_hastings: false
+  simplex: false
+
+output:
+  use_default: false
+  directory: results
+  study_name: example_tracer_smoke

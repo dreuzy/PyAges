@@ -23,6 +23,7 @@ from pyages.config.paths import DIRECTORY_LPM_DATA
 from pyages.config.runtime import DisplayOptions
 from pyages.convolution import ConvolutionTracers
 from pyages.lpm import build_lpm
+from pyages.tracer import build_tracer, build_tritium_helium_tracers
 
 
 def _prepared_problem(tmp_path) -> CalibrationProblem:
@@ -72,6 +73,59 @@ def test_scientific_target_signature_is_stable_across_display_paths(tmp_path) ->
     assert first_signature.sha256 == second_signature.sha256
     assert len(first_signature.sha256) == 64
     assert first_signature.differing_category(second_signature) is None
+
+
+def test_problem_accepts_coupled_tracer_objects_with_traceable_signatures() -> None:
+    tritium_input = build_tracer("3H")
+    tritium, helium = build_tritium_helium_tracers(tritium_input)
+    target = build_lpm("exp")
+    target.set_param_from_array([20.0])
+    source_tracers = ConvolutionTracers.from_tracers(
+        [tritium, helium],
+        date=2010.0,
+    )
+    observations = source_tracers.convolve(target, return_type="concentrations")
+    observations.set_relative_errors(0.05)
+
+    problem = CalibrationProblem(
+        observations,
+        "exp",
+        tracer_objects=[tritium, helium],
+        sample_count=3,
+        explore_objective=False,
+        explore_reachable=False,
+    ).prepare()
+
+    assert problem.tracers is not None
+    assert problem.tracers.tracer_names() == ["3H", "3He_trit"]
+    assert problem.predict([20.0]) == pytest.approx(
+        observations.frame["concentration"].to_numpy(dtype=float)
+    )
+    assert len(problem.target_signature().sha256) == 64
+    assert list(problem.sampling.compute_concentrations().columns) == [
+        "3H@2010.0",
+        "3He_trit@2010.0",
+    ]
+
+
+def test_custom_tracer_objects_must_follow_observation_order() -> None:
+    tritium, helium = build_tritium_helium_tracers(build_tracer("3H"))
+    target = build_lpm("exp")
+    observations = ConvolutionTracers.from_tracers(
+        [tritium, helium], date=2010.0
+    ).convolve(target, return_type="concentrations")
+    observations.set_relative_errors(0.05)
+
+    problem = CalibrationProblem(
+        observations,
+        "exp",
+        tracer_objects=[helium, tritium],
+        explore_objective=False,
+        explore_reachable=False,
+    )
+
+    with pytest.raises(ValueError, match="same order"):
+        problem.prepare()
 
 
 def test_lpm_document_signature_ignores_yaml_formatting_and_source_path(
@@ -278,6 +332,31 @@ def test_candidate_objective_does_not_mutate_committed_lpm(tmp_path):
     assert candidate.get_parameters_to_array() == [20.0]
 
 
+def test_forward_prediction_is_available_without_residual_scoring(tmp_path) -> None:
+    problem = _prepared_problem(tmp_path)
+    committed = problem.lpm.get_parameters_to_array()
+    candidate = deepcopy(problem.lpm)
+    parameters = [20.0]
+
+    modeled = problem.predict_for_lpm(candidate, parameters)
+
+    assert len(modeled) == len(problem.observations.frame)
+    assert np.all(np.isfinite(modeled))
+    assert candidate.get_parameters_to_array() == parameters
+    assert problem.lpm.get_parameters_to_array() == committed
+
+
+def test_public_forward_prediction_commits_parameters_to_problem_lpm(tmp_path) -> None:
+    problem = _prepared_problem(tmp_path)
+    parameters = [20.0]
+
+    modeled = problem.predict(parameters)
+
+    assert len(modeled) == len(problem.observations.frame)
+    assert np.all(np.isfinite(modeled))
+    assert problem.lpm.get_parameters_to_array() == parameters
+
+
 def test_problem_rejects_observation_model_unit_mismatch_before_calibration(
     tmp_path,
 ):
@@ -317,7 +396,7 @@ def test_missing_errors_use_each_observation_sampling_date(tmp_path) -> None:
     ).prepare()
 
     expected = 0.05 * np.asarray(
-        problem.tracers.mean_values_at_sampling_dates(), dtype=float
+        problem.tracers.response_scales_at_sampling_dates(), dtype=float
     )
     actual = observations.frame["error"].to_numpy(dtype=float)
     np.testing.assert_allclose(actual, expected)
@@ -339,7 +418,7 @@ def test_resolved_observation_errors_must_be_strictly_positive() -> None:
     )
     tracers = patch("pyages.calibration.problem.ConvolutionTracers")
     with tracers as tracer_class:
-        tracer_class.return_value.mean_values_at_sampling_dates.return_value = [0.0]
+        tracer_class.return_value.response_scales_at_sampling_dates.return_value = [0.0]
         with pytest.raises(ValueError, match="strictly positive"):
             resolve_observation_errors(observations)
 
@@ -361,7 +440,7 @@ def test_disabled_systematic_analysis_performs_no_convolution(tmp_path) -> None:
         "compute_concentrations",
         side_effect=AssertionError("disabled exploration performed convolution"),
     ):
-        sampling.analysis_calibration()
+        sampling.analyze()
 
 
 def test_systematic_output_reports_actual_and_target_grid_sizes(tmp_path) -> None:

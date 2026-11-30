@@ -13,15 +13,15 @@ from examples.natural.holten.holten_reproduction import (
     build_coupled_tritium_tracers,
     build_observations,
     build_reproduction_endmembers,
-    parent_daughter_response,
 )
+from pyages.tracer.parent_daughter import parent_stable_daughter_response
 
 pytest_plugins = ("tests.examples.holten_fixtures",)
 
 
 def test_parent_daughter_response_uses_half_life_and_conserves_parent():
     initial = np.asarray([3.0, 12.0, 100.0])
-    parent, daughter = parent_daughter_response(initial, 12.32, 12.32)
+    parent, daughter = parent_stable_daughter_response(initial, 12.32, 12.32)
 
     assert parent == pytest.approx(initial / 2.0)
     assert daughter == pytest.approx(initial / 2.0)
@@ -36,13 +36,15 @@ def test_coupled_synthetic_tracers_share_one_conservative_response(
     reference_year = float(prepared_holten_case.observed_aggregated["date"].median())
     ages = np.asarray([0.0, 10.0, 30.0, 50.0])
 
-    parent = tritium.get_concentration(reference_year, ages)
-    daughter = helium.get_concentration(reference_year, ages)
+    recharge_dates = reference_year - ages
+    parent = tritium.get_concentration(recharge_dates, ages)
+    daughter = helium.get_concentration(recharge_dates, ages)
 
     assert np.all(np.asarray(parent) >= 0.0)
     assert np.all(np.asarray(daughter) >= 0.0)
     assert np.asarray(daughter)[0] == pytest.approx(0.0)
     assert np.all(np.isfinite(np.asarray(parent) + np.asarray(daughter)))
+    assert helium.unit == "TU_equivalent"
 
 
 def test_reproduction_endmembers_and_observations_include_tritiogenic_helium(

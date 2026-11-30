@@ -18,6 +18,8 @@ Le parcours suivant est qualifié sur cette machine avec Excel Microsoft 365 64 
 - choix de l'échantillon, de deux modèles et des axes par leur libellé ;
 - exécution des événements VBA attendus ;
 - lecture de 61 couples pour chacun des deux modèles ;
+- poursuite du lot et résultat JSON structuré lorsqu'un cas échoue ;
+- qualification numérique par références et tolérances explicites ;
 - comparaison facultative avec des empreintes numériques SHA-256 ;
 - configuration, cartographie et scénarios entièrement pilotés en YAML.
 
@@ -101,7 +103,10 @@ Depuis Visual Studio, ouvrir `TracerLpmRunner.sln`, choisir la cible `x64`, puis
 --config C:\codes\pyages\validation\tracerlpm\config\runner-config.local.yaml --cases C:\codes\pyages\validation\tracerlpm\samples\cases.yaml
 ```
 
-Le code de sortie vaut `0` si tous les cas sont conformes, `1` en cas d'erreur ou de résultat invalide, et `2` n'est pas utilisé actuellement. Les résultats sont également écrits sur la sortie standard.
+Le code de sortie vaut `0` si chaque cas a produit un résultat exploitable, y
+compris lorsqu'il reste `not_qualified` faute de seuils déclarés. Il vaut `1`
+si au moins un cas est en `technical_failure` ou `invalid_output`. Les résultats
+sont également écrits sur la sortie standard.
 
 ## Format des cas YAML
 
@@ -116,7 +121,19 @@ Le code de sortie vaut `0` si tous les cas sont conformes, `1` en cas d'erreur o
   expected_model2_sha256: 2834E84BFD505DEA2E0CC04EBC7A72FF1C756D50AC5ED14B2D10A7E8E71EECC3
 ```
 
-YAML accepte les commentaires et suit la convention `snake_case` déjà utilisée par PyAges. Les extensions `.yaml` et `.yml` sont acceptées. L'identifiant, l'échantillon, les deux modèles et les deux axes sont obligatoires. Les deux hashes attendus sont facultatifs. Sans hash attendu, une série calculée est acceptée mais son empreinte reste enregistrée dans le rapport. Les libellés doivent correspondre aux valeurs proposées par le classeur, sans tenir compte des majuscules/minuscules.
+Cet exemple conserve la baseline technique historique. À lui seul, sans séries
+de référence numériques et tolérances approuvées, il reste `not_qualified`.
+
+YAML accepte les commentaires et suit la convention `snake_case` déjà utilisée
+par PyAges. Les extensions `.yaml` et `.yml` sont acceptées. L'identifiant,
+l'échantillon, les deux modèles et les deux axes sont obligatoires. Les champs
+`expected_model1_points` et `expected_model2_points`, lorsqu'ils sont présents,
+doivent tous les deux fournir la série de référence sous forme d'objets `{x, y}`.
+Ils sont comparés point par point aux sorties. Les deux hashes attendus restent
+facultatifs : leur présence active en plus le contrôle exact correspondant.
+Sans hash attendu, l'empreinte calculée reste enregistrée. Les libellés doivent
+correspondre aux valeurs proposées par le classeur, sans tenir compte des
+majuscules/minuscules.
 
 ## Configuration principale
 
@@ -125,12 +142,27 @@ Copier `config/runner-config.example.yaml` vers `config/runner-config.local.yaml
 - `workbook_path` et `xll_path` : fichiers réellement utilisés ;
 - `workbook_sha256` et `xll_sha256` : empreintes impératives avant exécution ;
 - `workbook_map_path` : cartographie adaptée à cette version précise du classeur ;
+- `comparison_config_path` : YAML versionné portant les tolérances numériques ;
 - `work_root` : répertoire des copies temporaires de travail ;
 - `output_root` : répertoire des rapports ;
 - `excel_visible` : affiche ou masque Excel ;
 - `timeout_seconds` : délai maximal du recalcul Excel.
 
 Les chemins relatifs fournis sur la ligne de commande sont résolus depuis le répertoire courant. Les chemins contenus dans la configuration actuelle sont absolus.
+
+Le runner lit dans ce YAML `comparison.tracerlpm_absolute` et
+`comparison.tracerlpm_relative`. La règle appliquée à chaque coordonnée est :
+
+```text
+abs(actual - expected) <= absolute + relative * abs(expected)
+```
+
+Les deux tolérances doivent être finies, positives ou nulles et explicitement
+renseignées. Si le chemin, une tolérance ou les séries de référence sont absents,
+le calcul peut réussir mais `qualification.status` vaut `not_qualified`. Le
+runner n'insère aucune valeur par défaut. Le fichier versionné
+`benchmark/configs/tolerances.yaml` conserve volontairement des valeurs
+TracerLPM nulles tant qu'elles n'ont pas été approuvées.
 
 ## Cartographie du classeur
 
@@ -142,7 +174,10 @@ Les plages `outputRanges.model1` et `outputRanges.model2` représentent les deux
 
 Chaque fichier `output/<runId>.json` contient notamment :
 
-- `status` : `success` ou `invalid_output` ;
+- `status` : `success`, `technical_failure` ou `invalid_output` ;
+- `qualification.status` : `qualified` ou `not_qualified`, avec un motif stable ;
+- pour une erreur, `error` avec code, type d'exception, message et `HResult` ;
+- le détail des tolérances, écarts maximaux et première valeur hors tolérance ;
 - les paramètres réellement demandés ;
 - le nombre de points de chaque série ;
 - les hashes des valeurs numériques calculées ;
@@ -152,7 +187,13 @@ Chaque fichier `output/<runId>.json` contient notamment :
 - le chemin de la copie de travail et le PID Excel détenu ;
 - les valeurs `x` et `y` de tous les points des deux séries.
 
-Chaque cas produit aussi `<runId>-series.csv`, avec une ligne par point. À la fin du lot, le runner crée `simulation-report-<date>.json`, `.csv` et `.md` : ces trois fichiers consolident les statuts, paramètres, nombres de points, hashes et durées.
+Chaque cas, y compris un échec technique, produit aussi
+`<runId>-series.csv` ; le fichier ne contient que son en-tête si aucune série
+n'a pu être lue. Un échec n'interrompt pas les cas suivants. À la fin du lot,
+le runner crée `simulation-report-<date>-<id>.json`, `.csv` et `.md`, ainsi que
+`simulation-manifest-<date>-<id>.json`. Le manifeste donne séparément les
+comptes `success`, `technical_failure`, `invalid_output`, `qualified` et
+`not_qualified`, et référence le JSON de chaque cas.
 
 L'empreinte d'une série est calculée sur les nombres au format invariant et en double précision, séparés par `|`. Elle sert à détecter une variation exacte du résultat ; elle ne remplace pas une comparaison scientifique avec tolérance.
 
@@ -171,12 +212,17 @@ Les répertoires `work/` et `output/` ne sont pas purgés automatiquement afin d
 ## Limites connues et prochaine étape
 
 - L'automatisation dépend d'Excel desktop et n'est ni multiplateforme ni utilisable côté serveur sans Excel.
-- Un cas défaillant interrompt actuellement le lot ; aucun rapport JSON d'erreur structuré n'est encore créé.
-- La validation par hash exige une égalité bit à bit ; une validation avec tolérances métier reste à ajouter.
+- Les tolérances TracerLPM versionnées sont encore nulles : aucune qualification
+  numérique ne doit être revendiquée avant leur approbation scientifique.
+- Le hash demeure une baseline technique exacte facultative ; il ne remplace pas
+  une référence numérique indépendante et ses tolérances.
 - Le mapping actuel couvre le parcours graphique à deux modèles et les plages de sortie qualifiées.
 - Les optimisations Solver, les autres configurations du classeur et un jeu de non-régression plus large restent à automatiser.
 
-Les valeurs et l'export CSV sont désormais disponibles. La prochaine étape recommandée est d'ajouter des valeurs de référence indépendantes et des tolérances absolues/relatives définies avec un référent métier, puis d'automatiser le parcours Solver.
+Les valeurs, l'export CSV et le mécanisme de comparaison sont disponibles. La
+prochaine étape scientifique reste d'ajouter des valeurs de référence
+indépendantes et de renseigner les tolérances avec un référent métier ;
+l'automatisation de Solver reste hors de cette phase.
 
 ## Provenance des exemples
 
@@ -192,4 +238,16 @@ Les sources USGS décrivent cinq modèles primaires — PFM, EMM, EPM, PEM et DM
 - `Valeur Excel introuvable` : vérifier le libellé dans les listes du classeur ; le message affiche les valeurs disponibles.
 - `Complément Excel introuvable` : vérifier Solver et `xll_path`.
 - `Recalcul Excel non terminé` : augmenter `timeout_seconds` seulement après avoir contrôlé qu'Excel n'affiche pas une boîte de dialogue.
-- `invalid_output` : l'exécution s'est terminée, mais au moins une empreinte ne correspond pas à celle attendue.
+- `technical_failure` : consulter l'objet JSON `error`; les autres cas du lot ont continué.
+- `invalid_output` : l'exécution s'est terminée, mais une sortie est vide/non finie, hors tolérance ou en désaccord avec un hash exact configuré.
+- `not_qualified` : l'exécution est exploitable, mais les références ou les deux tolérances explicites manquent.
+
+## Tests hors Excel
+
+Les tests du traitement de lot, des erreurs structurées, du manifeste et des
+tolérances n'ouvrent ni Excel ni le XLL :
+
+```powershell
+dotnet test .\tests\TracerLpmRunner.Tests\TracerLpmRunner.Tests.csproj `
+  -c Release -p:Platform=x64
+```

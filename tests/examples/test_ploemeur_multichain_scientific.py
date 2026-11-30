@@ -118,7 +118,7 @@ def test_ploemeur_f09_multichain_scientific_qualification(
     # below; disabling it keeps this extensive test headless and focused.
     monkeypatch.setattr(
         single_reporting,
-        "export_concentration_chronicles",
+        "export_calibrated_results",
         lambda *_args, **_kwargs: None,
     )
 
@@ -221,7 +221,7 @@ def test_ploemeur_f09_multichain_scientific_qualification(
     errors = observations.frame["error"].to_numpy(dtype=float)
     np.testing.assert_allclose(
         errors,
-        [1.2560975313040017, 2.5325643787880034, 0.3226725320700005],
+        [1.2584810553040013, 2.5378446067880036, 0.32342230207000056],
         rtol=1.0e-12,
         atol=0.0,
     )
@@ -296,7 +296,7 @@ def test_ploemeur_f09_multichain_scientific_qualification(
         "missing_error_rel": 0.01,
         "transformations": [
             {
-                "method": "tracer_mean_fraction",
+                "method": "tracer_uniform_response_scale_fraction",
                 "fraction": 0.01,
                 "row_indices": [0, 1, 2],
                 "rows_updated": 3,

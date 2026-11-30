@@ -6,14 +6,16 @@
 # the resulting probabilities, robust quantiles, and cumulative moments feed
 # model diagnostics and continuous tracer convolution.
 
-"""
-LPM Shifted Inverse Gaussian distribution model.
+"""Add a minimum transit time to the inverse-Gaussian water-age model.
 
-Purpose
--------
-Wrap the SciPy inverse Gaussian distribution with an added shift parameter,
-providing an LPM-compatible shifted inverse-Gaussian PDF.
+``shift`` moves the entire distribution toward older ages without changing its
+shape. ``mu`` remains the mean of the dispersive component and ``sigma`` its
+standard deviation. The complete distribution therefore has mean
+``shift + mu`` and standard deviation ``sigma``.
 
+For example, ``shift=30``, ``mu=10``, and ``sigma=2`` describe no water younger
+than 30 years, a total mean age of 40 years, and a relatively narrow asymmetric
+spread around the dispersive component.
 """
 
 from pathlib import Path
@@ -33,7 +35,7 @@ from pyages.lpm.models.inverse_gaussian import (
 
 @register_lpm("ig_shifted")
 class InverseGaussianShiftedLpm(LpmScipy):
-    r"""Shifted inverse-Gaussian LPM in physical moment coordinates.
+    r"""Combine a hard minimum age with a physical inverse-Gaussian component.
 
     If :math:`X` has mean ``mu`` and standard deviation ``sigma`` in years,
     transit time is :math:`T=\mathtt{shift}+X`. Thus the total mean age is
@@ -74,11 +76,12 @@ class InverseGaussianShiftedLpm(LpmScipy):
         super().__init__("ig_shifted", parameter_values, parameter_units, directory_lpm)
 
     def _scipy_params(self):
+        """Translate ``mu`` and ``sigma``, then apply ``shift`` as SciPy location."""
         shape, scale = scipy_params_from_mean_std(self.p["mu"], self.p["sigma"])
         return (shape,), self.p["shift"], scale
 
     def cdf_inv(self, p: npt.ArrayLike) -> npt.ArrayLike:
-        """Return robust shifted inverse-Gaussian quantiles."""
+        """Return the age below which each requested water fraction lies."""
         return inverse_gaussian_quantiles(
             self._validated_probabilities(p), self._scipy_params()
         )

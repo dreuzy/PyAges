@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -18,32 +17,38 @@ from pyages.config.models import (
     TemporalCalibrationCfg,
     TemporalOutputCfg,
     TemporalReportingCfg,
+    TemporalRunCfg,
+    TracerSourceCfg,
 )
 from pyages.workflows.runtime import begin_staged_result_run
 from pyages.workflows.runtime import mh as runtime_mh
+from pyages.workflows.runtime.calibration import (
+    CalibrationMethodResult,
+    CalibrationRunResults,
+    record_calibration_failure_state,
+)
 from pyages.workflows.temporal import calibration as temporal_calibration
 from pyages.workflows.temporal import cases as temporal_cases
 from pyages.workflows.temporal import context as temporal_context
+from pyages.workflows.temporal import reporting as temporal_reporting
 from pyages.workflows.temporal import runner as temporal
 
 
 def test_temporal_mh_delegates_one_chain_to_shared_runner(
     tmp_path, monkeypatch
 ) -> None:
-    prepared_problem = object()
-    template = SimpleNamespace()
-    template.prepare = Mock(return_value=template)
-    template.clone_prepared = Mock(return_value=prepared_problem)
-    problem_class = Mock(return_value=template)
     samples = object()
-    calibration_runner = Mock(return_value=samples)
-    monkeypatch.setattr(temporal_calibration, "CalibrationProblem", problem_class)
-    monkeypatch.setattr(
-        temporal_calibration,
-        "run_mh_calibration",
-        calibration_runner,
-    )
     output = tmp_path / "results"
+    run_methods = Mock(
+        return_value=CalibrationRunResults(
+            (
+                CalibrationMethodResult(
+                    "Metropolis_Hastings", output, "target", samples=samples
+                ),
+            )
+        )
+    )
+    monkeypatch.setattr(temporal_calibration, "run_calibration_methods", run_methods)
 
     temporal_calibration.run_model_calibration(
         object(),
@@ -51,55 +56,31 @@ def test_temporal_mh_delegates_one_chain_to_shared_runner(
         output,
         tmp_path / "lpm",
         TemporalCalibrationCfg(metropolis_hastings=MetropolisHastingsCfg(seed=42)),
-        TemporalReportingCfg(),
     )
 
-    calibration_runner.assert_called_once()
-    assert calibration_runner.call_args.args[0].chains == 1
-    assert calibration_runner.call_args.args[1] == output
-    assert calibration_runner.call_args.args[2](output) is prepared_problem
-    problem_class.assert_called_once()
-    template.prepare.assert_called_once_with()
-    assert (
-        Path(template.clone_prepared.call_args.kwargs["display_options"].directory)
-        == output
-    )
+    run_methods.assert_called_once()
+    request = run_methods.call_args.args[0]
+    assert request.methods.metropolis_hastings.chains == 1
+    assert request.layout.metropolis_hastings.directory == output
+    assert request.layout.preparation_directory == output
+    assert request.selection.metropolis_hastings is True
 
 
 def test_temporal_enabled_multichain_delegates_with_fresh_stage_problems(
     tmp_path, monkeypatch
 ) -> None:
-    created: list[tuple[object, object]] = []
-
-    def clone_prepared(*, display_options):
-        prepared = object()
-        created.append((display_options.directory, prepared))
-        return prepared
-
-    template = SimpleNamespace()
-    template.prepare = Mock(return_value=template)
-    template.clone_prepared = Mock(side_effect=clone_prepared)
-    problem_class = Mock(return_value=template)
-
     pooled = object()
-
-    def run(_config, output_directory, problem_builder):
-        problems = [
-            problem_builder(output_directory / "initialization"),
-            problem_builder(output_directory / "pilot" / "chain_001"),
-            problem_builder(output_directory / "chains" / "chain_001"),
-        ]
-        assert len({id(problem) for problem in problems}) == 3
-        return pooled
-
-    calibration_runner = Mock(side_effect=run)
-    monkeypatch.setattr(temporal_calibration, "CalibrationProblem", problem_class)
-    monkeypatch.setattr(
-        temporal_calibration,
-        "run_mh_calibration",
-        calibration_runner,
-    )
     output = tmp_path / "results"
+    run_methods = Mock(
+        return_value=CalibrationRunResults(
+            (
+                CalibrationMethodResult(
+                    "Metropolis_Hastings", output, "target", samples=pooled
+                ),
+            )
+        )
+    )
+    monkeypatch.setattr(temporal_calibration, "run_calibration_methods", run_methods)
 
     temporal_calibration.run_model_calibration(
         object(),
@@ -113,20 +94,12 @@ def test_temporal_enabled_multichain_delegates_with_fresh_stage_problems(
                 diagnostics={"require_convergence": False},
             )
         ),
-        TemporalReportingCfg(),
     )
 
-    assert [Path(directory) for directory, _problem in created] == [
-        output / "initialization",
-        output / "pilot" / "chain_001",
-        output / "chains" / "chain_001",
-    ]
-    assert len({id(problem) for _directory, problem in created}) == 3
-    problem_class.assert_called_once()
-    template.prepare.assert_called_once_with()
-    assert template.clone_prepared.call_count == 3
-    calibration_runner.assert_called_once()
-    assert calibration_runner.call_args.args[1] == output
+    run_methods.assert_called_once()
+    request = run_methods.call_args.args[0]
+    assert request.methods.metropolis_hastings.chains == 2
+    assert request.layout.metropolis_hastings.directory == output
 
 
 def test_temporal_propagates_multichain_qualification_failure(
@@ -134,20 +107,13 @@ def test_temporal_propagates_multichain_qualification_failure(
 ) -> None:
     from pyages.calibration.methods.mh import MHConvergenceError
 
-    calibration_runner = Mock(
+    run_methods = Mock(
         side_effect=MHConvergenceError("mean did not converge; artifacts preserved")
     )
     monkeypatch.setattr(
         temporal_calibration,
-        "run_mh_calibration",
-        calibration_runner,
-    )
-    template = SimpleNamespace()
-    template.prepare = Mock(return_value=template)
-    monkeypatch.setattr(
-        temporal_calibration,
-        "CalibrationProblem",
-        Mock(return_value=template),
+        "run_calibration_methods",
+        run_methods,
     )
 
     with pytest.raises(
@@ -166,10 +132,96 @@ def test_temporal_propagates_multichain_qualification_failure(
                     chains=2,
                 )
             ),
-            TemporalReportingCfg(),
         )
 
-    calibration_runner.assert_called_once()
+    run_methods.assert_called_once()
+
+
+def test_temporal_keeps_multi_method_concentration_figures_unambiguous(
+    tmp_path, monkeypatch
+) -> None:
+    output = tmp_path / "results"
+    simplex_samples = SimpleNamespace(get_param_names=lambda: ["mu"])
+    mh_samples = SimpleNamespace(get_param_names=lambda: ["mu"])
+    results = CalibrationRunResults(
+        (
+            CalibrationMethodResult(
+                "forward_uncertainty_quantification",
+                output / "forward_uncertainty_quantification",
+                "target",
+                samples=simplex_samples,
+            ),
+            CalibrationMethodResult(
+                "Metropolis_Hastings",
+                output,
+                "target",
+                samples=mh_samples,
+            ),
+        )
+    )
+    summary = Mock(return_value=object())
+    diagnostics = Mock()
+    monkeypatch.setattr(temporal_reporting, "plot_parameter_summary", summary)
+    monkeypatch.setattr(
+        temporal_reporting,
+        "plot_concentration_diagnostics",
+        diagnostics,
+    )
+    import matplotlib.pyplot as plt
+
+    monkeypatch.setattr(plt, "close", Mock())
+
+    temporal_reporting.render_calibration_results(
+        object(),
+        "exp",
+        output,
+        results,
+        TemporalReportingCfg(distributions=True, concentrations_2d=True),
+        posterior_draw_count=10,
+    )
+
+    assert [call.kwargs["directory"] for call in diagnostics.call_args_list] == [
+        output / "forward_uncertainty_quantification",
+        output,
+    ]
+
+
+def test_simplex_only_automatic_report_count_does_not_depend_on_mh(
+    tmp_path, monkeypatch
+) -> None:
+    output = tmp_path / "results"
+    samples = SimpleNamespace(
+        frame=pd.DataFrame(index=range(7)),
+        get_param_names=lambda: ["mu"],
+    )
+    results = CalibrationRunResults(
+        (
+            CalibrationMethodResult(
+                "forward_uncertainty_quantification",
+                output / "forward_uncertainty_quantification",
+                "target",
+                samples=samples,
+            ),
+        )
+    )
+    chronicles = Mock()
+    monkeypatch.setattr(
+        temporal_reporting,
+        "export_calibrated_chronicles",
+        chronicles,
+    )
+
+    temporal_reporting.render_calibration_results(
+        object(),
+        "exp",
+        output,
+        results,
+        TemporalReportingCfg(temporal=True),
+        posterior_draw_count=0,
+        historical_mh_nsteps=None,
+    )
+
+    assert chronicles.call_args.kwargs["posterior_draw_count"] == 10
 
 
 def test_temporal_mh_uses_an_explicit_fresh_seed_when_seed_is_null(
@@ -287,6 +339,8 @@ def test_run_temporal_writes_effective_observations_and_manifest(
         output_directory=output,
         params=SimpleNamespace(
             data=SimpleNamespace(error_rel=None, missing_error_rel=0.01),
+            run=TemporalRunCfg(),
+            tracers=TracerSourceCfg(),
             calibration=SimpleNamespace(
                 metropolis_hastings=MetropolisHastingsCfg(seed=1)
             ),
@@ -351,6 +405,8 @@ def test_run_temporal_manifests_a_multichain_convergence_failure(
         output_directory=output,
         params=SimpleNamespace(
             data=SimpleNamespace(error_rel=None, missing_error_rel=0.01),
+            run=TemporalRunCfg(),
+            tracers=TracerSourceCfg(),
             calibration=SimpleNamespace(
                 metropolis_hastings=MetropolisHastingsCfg(seed=1)
             ),
@@ -358,6 +414,19 @@ def test_run_temporal_manifests_a_multichain_convergence_failure(
         ),
     )
     error = MHConvergenceError("mean did not converge; artifacts preserved")
+    record_calibration_failure_state(
+        error,
+        CalibrationRunResults(
+            (
+                CalibrationMethodResult(
+                    "forward_uncertainty_quantification",
+                    output / "span_full" / "exp" / "forward_uncertainty_quantification",
+                    "target",
+                    samples=object(),
+                ),
+            )
+        ),
+    )
     preserve = Mock()
 
     def preserve_evidence(_run, *, error, **_kwargs):
@@ -383,6 +452,12 @@ def test_run_temporal_manifests_a_multichain_convergence_failure(
     assert preserve.call_args.kwargs["error"] is error
     assert preserve.call_args.kwargs["workflow"] == "temporal"
     assert preserve.call_args.kwargs["details"]["case_directories"] == ["span_full"]
+    assert preserve.call_args.kwargs["details"][
+        "calibrations_completed_before_failure"
+    ] == ["forward_uncertainty_quantification"]
+    assert preserve.call_args.kwargs["details"]["calibrations_attempted"] == [
+        "Metropolis_Hastings"
+    ]
     assert error.__notes__ == [
         f"Preserved result evidence: {result_run.result_directory}"
     ]
@@ -400,6 +475,7 @@ def test_prepare_temporal_context_does_not_stage_before_missing_dataset_failure(
             directory=str(results_root),
             study_name="audit",
         ),
+        tracers=TracerSourceCfg(),
         workflow=SimpleNamespace(mode="span"),
     )
     begin = Mock()
@@ -439,6 +515,7 @@ def test_prepare_temporal_context_does_not_precreate_public_leaf(
             directory=str(results_root),
             study_name="audit",
         ),
+        tracers=TracerSourceCfg(),
         workflow=SimpleNamespace(mode="span"),
         lpm=SimpleNamespace(),
     )

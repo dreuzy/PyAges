@@ -21,7 +21,12 @@ import click
 
 @click.group(name="new")
 def new_group():
-    """Generate quickstarts and extension templates."""
+    """Generate editable projects without modifying the installed PyAges code.
+
+    Subcommands create either workflow quickstarts or external extension
+    skeletons. Existing destinations remain protected by each generator's
+    explicit replacement policy.
+    """
     pass
 
 
@@ -73,41 +78,63 @@ def new_config(destination: Path, kind: str) -> None:
     help="Base class to extend (default: scipy).",
 )
 @click.option(
+    "--layout",
+    type=click.Choice(["source", "plugin"]),
+    default="source",
+    show_default=True,
+    help="Generate an in-tree source model or an installable plugin project.",
+)
+@click.option(
     "--output",
     "-o",
     type=click.Path(),
     default=None,
-    help=(
-        "Model-module output directory; params remain under "
-        "./data_core/data_lpm/ (default: ./pyages/lpm/models/)."
-    ),
+    help="Model directory for source layout; complete project for plugin layout.",
 )
-def new_lpm(name: str, base: str, output: str):
-    """Generate a template for a new LPM model.
+def new_lpm(name: str, base: str, layout: str, output: str):
+    """Generate an executable, documented starter for a new LPM model.
 
     NAME is the identifier for the new model (e.g., 'weibull', 'lognormal').
+    It becomes the Python/YAML registry name and must use canonical snake_case.
 
-    Run this source-development command from an editable checkout. A custom
-    output directory must be integrated into pyages.lpm.models for discovery.
+    The default source layout targets an editable PyAges checkout. The plugin
+    layout creates an atomic standalone project that is discovered through the
+    ``pyages.lpms`` entry point after ``pip install``. ``--base scipy`` delegates
+    ordinary distribution methods to SciPy; ``--base root`` shows every method
+    required for a direct NumPy implementation.
+
+    Generated formulas, parameter ranges, priors, and scientific tests are
+    working examples. They must be reviewed or replaced before research use.
 
     \b
     Creates:
-      - pyages/lpm/models/<name>.py
-      - data_core/data_lpm/<name>/params.yaml
+      source: pyages/lpm/models/<name>.py plus packaged parameters
+      plugin: pyproject.toml, model, packaged parameters, README and test
 
     \b
     Examples:
         pyages new lpm weibull
         pyages new lpm lognormal --base scipy
         pyages new lpm custom --base root
+        pyages new lpm custom --layout plugin --base root
     """
     from pyages.cli.templates.lpm_template import generate_lpm_template
 
-    generate_lpm_template(name, output, base)
+    try:
+        generate_lpm_template(name, output, base, layout)
+    except (FileExistsError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @new_group.command(name="tracer")
 @click.argument("name")
+@click.option(
+    "--layout",
+    type=click.Choice(["source", "plugin"]),
+    default="source",
+    show_default=True,
+    help="Generate tracer data or a complete installable plugin project.",
+)
 @click.option(
     "--with-decay",
     is_flag=True,
@@ -124,26 +151,42 @@ def new_lpm(name: str, base: str, output: str):
     type=click.Path(),
     default=None,
     help=(
-        "Tracer root directory; configure tracers.data_directory when custom "
-        "(default: ./data_core/data_tracer/)."
+        "Tracer root for source layout (default: ./data_core/data_tracer/), "
+        "or complete project destination for plugin layout."
     ),
 )
-def new_tracer(name: str, with_decay: bool, no_chronicle: bool, output: str):
-    """Generate a template for a new tracer.
+def new_tracer(
+    name: str,
+    layout: str,
+    with_decay: bool,
+    no_chronicle: bool,
+    output: str,
+):
+    """Generate tracer data or a complete external plugin project.
 
     NAME is the identifier for the new tracer (e.g., 'he4', 'ar39').
 
     \b
     Creates:
-      - data_core/data_tracer/<name>/<name>.yaml
-      - data_core/data_tracer/<name>/recharge.csv (unless --no-chronicle)
+      source: data_core/data_tracer/<name>/<name>.yaml and recharge.csv
+      plugin: pyproject.toml, packaged data, README, tests and examples
 
     \b
     Examples:
         pyages new tracer he4
         pyages new tracer ar39 --with-decay
         pyages new tracer custom --no-chronicle
+        pyages new tracer custom --layout plugin
     """
     from pyages.cli.templates.tracer_template import generate_tracer_template
 
-    generate_tracer_template(name, output, not no_chronicle, with_decay)
+    try:
+        generate_tracer_template(
+            name,
+            output,
+            not no_chronicle,
+            with_decay,
+            layout=layout,
+        )
+    except (FileExistsError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc

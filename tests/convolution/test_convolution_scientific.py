@@ -19,7 +19,7 @@ from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
 from pyages.lpm.models.dirac_double_1_set import DiracDouble1SetLpm
 from pyages.lpm.models.mix_exponential_shifted import MixExponentialShiftedLpm
 from pyages.tracer.simple_tracers import ConstantTracer, SyntheticTracer
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer.tracer_from_data import Tracer
 from tests.utils import paths as test_paths
 
 
@@ -442,6 +442,10 @@ class _MixedWithoutContinuousComponent(_IncompleteStrategyLpm):
         (
             _MixedWithoutContinuousComponent(),
             "continuous_cdf_and_partial_first_moment",
+        ),
+        (
+            _IncompleteStrategyLpm(ConvolutionStrategy.MIXTURE),
+            "weighted_components",
         ),
     ],
 )

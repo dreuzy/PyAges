@@ -45,13 +45,12 @@ from examples.natural.holten.holten_reproduction import (
     build_reproduction_endmembers,
     optimize_well,
 )
-from pyages.calibration.methods.mh.diagnostics import mcse_mean_from_ess
+from pyages._scalar_conversion import scalar_float, scalar_int
+from pyages.calibration.methods.mh import diagnostics as mcmc_diagnostics
 from pyages.calibration.methods.mh.proposals import regularize_empirical_covariance
-from scripts.article.run_final_shifted_exponential import (
-    _iact_ess,
-    _markdown,
-    _split_rhat,
-    _summary,
+from scripts.common.mcmc_descriptive import (
+    autocorrelation_and_integrated_time,
+    summarize_draws,
 )
 from scripts.common.provenance import repository_provenance
 from scripts.common.provenance import sha256_file as _sha256
@@ -60,6 +59,7 @@ from scripts.common.publication_plotting import (
     mm_to_in,
     save_pdf_png,
 )
+from scripts.common.reporting import markdown_table
 
 OUTPUT = ROOT / "results" / "final_article_simulations" / "holten_h4_final"
 CONVENTION = ForwardConvention("two_year_shift_and_decay", 2.0, True, 310.0)
@@ -72,6 +72,9 @@ DIMENSION = 3
 PROPOSAL_MULTIPLIER = 2.38 / math.sqrt(DIMENSION)
 NCHAINS = 5
 MAX_ACF_LAG = 1_000
+MAX_RHAT = 1.01
+MIN_BULK_ESS = 300.0
+MIN_TAIL_ESS = 300.0
 Z_BOUNDS = (-8.0, 8.0)
 # Numerical rescue for two weakly identified latent directions.  Each value is
 # the probability of proposing an independent Uniform[-8, 8] refresh for z1
@@ -313,13 +316,15 @@ def collect_diagnostics(
         for parameter in parameters:
             chains = [_series(data, parameter) for data in loaded]
             local_chains[parameter] = chains
-            pooled = np.concatenate(chains)
-            rhat = _split_rhat(chains)
-            ess_values = []
+            chain_matrix = np.asarray(chains, dtype=float)
+            rhat = mcmc_diagnostics.split_rhat(chain_matrix)
+            bulk_ess = mcmc_diagnostics.bulk_ess(chain_matrix)
+            tail_ess = mcmc_diagnostics.tail_ess(chain_matrix)
             iact_values = []
             for chain, values in enumerate(chains):
-                acf, iact, ess = _iact_ess(values)
-                ess_values.append(ess)
+                acf, iact = autocorrelation_and_integrated_time(
+                    values, max_lag=MAX_ACF_LAG
+                )
                 iact_values.append(iact)
                 acf_rows.extend(
                     {
@@ -331,7 +336,6 @@ def collect_diagnostics(
                     }
                     for lag, value in enumerate(acf[: MAX_ACF_LAG + 1])
                 )
-            total_ess = float(sum(ess_values))
             local_diagnostics.append(
                 {
                     "well": well,
@@ -341,10 +345,15 @@ def collect_diagnostics(
                     else "physical_fraction",
                     "steps_per_chain": steps,
                     "split_rhat": rhat,
-                    "ess_sum_chains": total_ess,
-                    "mcse_mean": mcse_mean_from_ess(pooled, total_ess),
+                    "bulk_ess": bulk_ess,
+                    "tail_ess": tail_ess,
+                    "mcse_mean": mcmc_diagnostics.mcse_mean(chain_matrix),
                     "iact_max_chain": float(max(iact_values)),
-                    "converged": bool(rhat < 1.01 and total_ess >= 300.0),
+                    "converged": bool(
+                        rhat < MAX_RHAT
+                        and bulk_ess >= MIN_BULK_ESS
+                        and tail_ess >= MIN_TAIL_ESS
+                    ),
                 }
             )
         well_converged = all(row["converged"] for row in local_diagnostics)
@@ -359,13 +368,16 @@ def collect_diagnostics(
                 None,
             )
             if diagnostic is None:
-                objective_ess = float(sum(_iact_ess(chain)[2] for chain in chains))
-                mean_mcse = mcse_mean_from_ess(values, objective_ess)
+                chain_matrix = np.asarray(chains, dtype=float)
+                objective_bulk_ess = mcmc_diagnostics.bulk_ess(chain_matrix)
+                objective_tail_ess = mcmc_diagnostics.tail_ess(chain_matrix)
+                mean_mcse = mcmc_diagnostics.mcse_mean(chain_matrix)
             else:
-                objective_ess = diagnostic["ess_sum_chains"]
+                objective_bulk_ess = diagnostic["bulk_ess"]
+                objective_tail_ess = diagnostic["tail_ess"]
                 mean_mcse = diagnostic["mcse_mean"]
             stats = (
-                _summary(values)
+                summarize_draws(values)
                 if well_converged
                 else {
                     name: np.nan
@@ -395,7 +407,8 @@ def collect_diagnostics(
                     "chains": NCHAINS,
                     "pooled_samples": len(values) if well_converged else 0,
                     "well_converged": well_converged,
-                    "ess_sum_chains": objective_ess,
+                    "bulk_ess": objective_bulk_ess,
+                    "tail_ess": objective_tail_ess,
                     "mcse_mean": mean_mcse if well_converged else np.nan,
                     **stats,
                 }
@@ -491,20 +504,20 @@ def _comparison(
                 }
             )
     comparison = pd.DataFrame(rows)
-    errors = np.abs(comparison["pyages_median"] - comparison["visser"])
+    errors = comparison["pyages_median"].sub(comparison["visser"]).abs()
     valid_errors = errors.dropna()
     metrics = pd.DataFrame(
         [
             {
                 "n_fractions": len(errors),
                 "n_valid_fractions": len(valid_errors),
-                "mae": float(valid_errors.mean()),
-                "median_absolute_error": float(valid_errors.median()),
+                "mae": scalar_float(valid_errors.mean()),
+                "median_absolute_error": scalar_float(valid_errors.median()),
                 "rmse": float(np.sqrt(np.mean(valid_errors**2))),
-                "maximum_absolute_error": float(valid_errors.max()),
-                "n_error_le_0p02": int((valid_errors <= 0.02).sum()),
-                "n_error_le_0p05": int((valid_errors <= 0.05).sum()),
-                "n_error_le_0p10": int((valid_errors <= 0.10).sum()),
+                "maximum_absolute_error": scalar_float(valid_errors.max()),
+                "n_error_le_0p02": scalar_int((valid_errors <= 0.02).sum()),
+                "n_error_le_0p05": scalar_int((valid_errors <= 0.05).sum()),
+                "n_error_le_0p10": scalar_int((valid_errors <= 0.10).sum()),
             }
         ]
     )
@@ -627,15 +640,26 @@ def _figure3(comparison: pd.DataFrame, output: Path) -> None:
         plt.close(alternative)
 
 
-def _manifest(output: Path, lengths: dict[str, int]) -> None:
-    prepared, _ = _scientific_inputs()
-    sources = (
+def _manifest_sources() -> tuple[Path, ...]:
+    """Return every versioned source hashed by a new campaign manifest."""
+
+    return (
         Path(__file__).resolve(),
+        ROOT / "scripts" / "common" / "mcmc_descriptive.py",
+        ROOT / "scripts" / "common" / "provenance.py",
+        ROOT / "scripts" / "common" / "publication_plotting.py",
+        ROOT / "scripts" / "common" / "reporting.py",
         ROOT / "examples" / "natural" / "holten" / "holten_reproduction.py",
         ROOT / "examples" / "natural" / "holten" / "holten_prepare.py",
         ROOT / "examples" / "natural" / "holten" / "holten_four_bin.py",
+        ROOT / "pyages" / "calibration" / "methods" / "mh" / "diagnostics.py",
         ROOT / "pyages" / "calibration" / "methods" / "mh" / "proposals.py",
     )
+
+
+def _manifest(output: Path, lengths: dict[str, int]) -> None:
+    prepared, _ = _scientific_inputs()
+    sources = _manifest_sources()
     inputs = (
         prepared.context.paths.sampling_raw_path,
         prepared.context.paths.tritium_raw_path,
@@ -650,6 +674,7 @@ def _manifest(output: Path, lengths: dict[str, int]) -> None:
     ]
     payload = {
         "repository": repository_provenance(ROOT),
+        "evidence_layer": "new_campaign_current_code",
         "created_at": pd.Timestamp.now(tz="Europe/Paris").isoformat(),
         "git_head": subprocess.run(
             ["git", "rev-parse", "HEAD"],
@@ -697,6 +722,15 @@ def _manifest(output: Path, lengths: dict[str, int]) -> None:
             "seed_rule": "pilot=510000+one_based_well; production=520000+100*one_based_well+zero_based_chain",
             "final_steps_by_well": lengths,
             "thinning_for_diagnostics": 1,
+            "diagnostics": (
+                "central rank-normalized folded split-R-hat with bulk/tail ESS "
+                "from pyages.calibration.methods.mh.diagnostics"
+            ),
+            "convergence_thresholds": {
+                "split_rhat": {"operator": "<", "value": MAX_RHAT},
+                "bulk_ess": {"operator": ">=", "value": MIN_BULK_ESS},
+                "tail_ess": {"operator": ">=", "value": MIN_TAIL_ESS},
+            },
         },
         "source_sha256": {_path_label(path): _sha256(path) for path in sources},
         "input_sha256": {_path_label(path): _sha256(path) for path in inputs},
@@ -734,10 +768,11 @@ def analyze_and_extend(output: Path) -> dict[str, pd.DataFrame]:
         _figure3(comparison, output)
     summary = (
         tables["convergence"]
+        .assign(minimum_ess=tables["convergence"][["bulk_ess", "tail_ess"]].min(axis=1))
         .groupby("well", as_index=False)
         .agg(
             max_split_rhat=("split_rhat", "max"),
-            min_ess=("ess_sum_chains", "min"),
+            min_ess=("minimum_ess", "min"),
             steps_per_chain=("steps_per_chain", "max"),
             converged=("converged", "all"),
         )
@@ -755,8 +790,10 @@ def analyze_and_extend(output: Path) -> dict[str, pd.DataFrame]:
         "un mélange MH symétrique documenté : rafraîchissement uniforme de `z1` ou `z2` avec une "
         "probabilité respective de 20 % et 10 % par coordonnée. Les chaînes initiales restent "
         "conservées sans remplacement.\n\n"
-        "## Convergence\n\n" + _markdown(summary) + "\n\n"
-        "## Comparaison aux fractions de Visser\n\n" + _markdown(metrics) + "\n"
+        "## Convergence\n\n" + markdown_table(summary, numeric_round=5) + "\n\n"
+        "## Comparaison aux fractions de Visser\n\n"
+        + markdown_table(metrics, numeric_round=5)
+        + "\n"
     )
     (output / "holten_h4_final_multichain.md").write_text(
         report, encoding="utf-8", newline="\n"

@@ -2,7 +2,7 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Run, resume, and validate the complete article reproduction campaign."""
+"""Run, resume, validate, and compare article reproduction campaigns."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ import shutil
 import site
 import subprocess
 import sys
-import tempfile
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -26,12 +25,18 @@ import yaml
 from packaging.version import Version
 
 from pyages import __version__
+from scripts.common.io import write_json_atomic
 from scripts.common.provenance import git_output
 from scripts.common.provenance import sha256_file as _sha256
 
 ROOT = Path(__file__).resolve().parents[2]
-RELEASE_TAG = "1.0"
-RELEASE_VERSION = "1.0"
+RELEASE_VERSION = "1.0.2"
+RELEASE_TAG = RELEASE_VERSION
+CAMPAIGN_SCHEMA_VERSION = 2
+DIAGNOSTIC_CONTRACT = (
+    "pyages.calibration.methods.mh.diagnostics:"
+    "rank_normalized_folded_rhat_bulk_tail_ess:v1"
+)
 REPRODUCTION_ENVIRONMENT = ROOT / "install/environment.yml"
 ALL_STAGES = (
     "forward",
@@ -404,6 +409,26 @@ print(json.dumps(failures))
     return modules, errors
 
 
+def _check_existing_campaign_contract(output: Path) -> list[str]:
+    """Refuse to append current results to an older campaign identity."""
+
+    manifest = output / "campaign_manifest.json"
+    if not manifest.is_file():
+        return []
+    try:
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as error:
+        return [f"existing campaign manifest is unreadable: {error}"]
+    recorded = payload.get("diagnostic_contract")
+    if recorded == DIAGNOSTIC_CONTRACT:
+        return []
+    return [
+        "existing campaign uses a different diagnostic contract; choose a new "
+        "--output directory and leave its manifest/checksums unchanged "
+        f"(recorded={recorded!r}, current={DIAGNOSTIC_CONTRACT!r})"
+    ]
+
+
 def preflight(
     output: Path,
     stages: dict[str, Stage],
@@ -421,6 +446,7 @@ def preflight(
     errors.extend(
         f"missing input: {path}" for path in _required_inputs() if not path.is_file()
     )
+    errors.extend(_check_existing_campaign_contract(output))
     dirty = _git("status", "--short")
     if dirty and not allow_dirty:
         errors.append(
@@ -441,6 +467,8 @@ def preflight(
         "git_tags_at_head": tags,
         "expected_release_tag": expected_tag,
         "pyages_version": __version__,
+        "evidence_layer": "new_campaign_current_code",
+        "diagnostic_contract": DIAGNOSTIC_CONTRACT,
         "environment": environment,
         "stage_entrypoints": entrypoints,
         "output": str(output),
@@ -451,17 +479,6 @@ def preflight(
     return report
 
 
-def _write_json_atomic(path: Path, payload: dict[str, object]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=path.parent, delete=False, suffix=".tmp"
-    ) as stream:
-        json.dump(payload, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
-        temporary = Path(stream.name)
-    temporary.replace(path)
-
-
 def _load_manifest(path: Path, output: Path) -> dict[str, object]:
     current_head = _git("rev-parse", "HEAD")
     current_tags = [
@@ -469,6 +486,14 @@ def _load_manifest(path: Path, output: Path) -> dict[str, object]:
     ]
     if path.is_file():
         payload = json.loads(path.read_text(encoding="utf-8"))
+        recorded_contract = payload.get("diagnostic_contract")
+        if recorded_contract != DIAGNOSTIC_CONTRACT:
+            raise ValueError(
+                "refusing to resume or rewrite a campaign created under a "
+                "different diagnostic contract; use a new --output directory "
+                "and keep the existing manifest/checksums unchanged "
+                f"(recorded={recorded_contract!r}, current={DIAGNOSTIC_CONTRACT!r})"
+            )
         previous_head = str(payload.get("git_head", current_head))
         payload.setdefault("initial_git_head", previous_head)
         records = payload.get("stages", {})
@@ -482,8 +507,10 @@ def _load_manifest(path: Path, output: Path) -> dict[str, object]:
         payload["pyages_version"] = __version__
         return payload
     return {
-        "schema_version": 1,
+        "schema_version": CAMPAIGN_SCHEMA_VERSION,
         "created_at": _now(),
+        "evidence_layer": "new_campaign_current_code",
+        "diagnostic_contract": DIAGNOSTIC_CONTRACT,
         "git_head": current_head,
         "git_tags_at_head": current_tags,
         "release_tag": RELEASE_TAG,
@@ -642,6 +669,8 @@ def validate_campaign(
         ),
         "campaign_root": str(output),
         "manifest_git_head": manifest.get("git_head"),
+        "evidence_layer": manifest.get("evidence_layer", "historical_or_unspecified"),
+        "diagnostic_contract": manifest.get("diagnostic_contract"),
         "completed_at": manifest.get("completed_at"),
         "stages": stage_results,
         "package_artifacts": package_artifacts,
@@ -710,7 +739,7 @@ def run_campaign(
             "command": list(stage.command),
             "expected": [str(path) for path in stage.expected],
         }
-        _write_json_atomic(manifest_path, manifest)
+        write_json_atomic(manifest_path, manifest)
         code = _run_stage(stage, output / "logs" / f"{name}.log")
         complete = code == 0 and _stage_complete(stage)
         records[name].update(
@@ -721,7 +750,7 @@ def run_campaign(
                 "returncode": code,
             }
         )
-        _write_json_atomic(manifest_path, manifest)
+        write_json_atomic(manifest_path, manifest)
         if not complete:
             print(
                 f"FAILED {name}; see {output / 'logs' / f'{name}.log'}", file=sys.stderr
@@ -729,7 +758,7 @@ def run_campaign(
             return code or 1
     if not dry_run:
         manifest["completed_at"] = _now()
-        _write_json_atomic(manifest_path, manifest)
+        write_json_atomic(manifest_path, manifest)
     return 0
 
 
@@ -746,9 +775,20 @@ def _selected_stages(raw: str | None) -> tuple[str, ...]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "action", choices=("preflight", "run", "resume", "status", "validate")
+        "action",
+        choices=("preflight", "run", "resume", "status", "validate", "compare"),
     )
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        help="historical campaign root (compare only)",
+    )
+    parser.add_argument(
+        "--candidate",
+        type=Path,
+        help="candidate campaign root (compare only)",
+    )
     parser.add_argument(
         "--workers", type=int, default=max(1, min(6, os.cpu_count() or 1))
     )
@@ -769,6 +809,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     output = args.output.resolve()
+    if args.action == "compare":
+        if args.baseline is None or args.candidate is None:
+            parser.error("compare requires --baseline and --candidate")
+        from scripts.article.campaign_comparison import compare_campaigns
+
+        try:
+            comparison = compare_campaigns(
+                args.baseline.resolve(), args.candidate.resolve(), output
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        print(json.dumps(comparison, ensure_ascii=False, indent=2))
+        return 0
     try:
         selected = _selected_stages(args.stages)
     except ValueError as error:

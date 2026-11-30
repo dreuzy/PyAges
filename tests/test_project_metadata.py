@@ -74,7 +74,7 @@ def test_qualified_check_distinguishes_compatible_from_exact(monkeypatch):
     errors = installed_dependency_errors(require_qualified_versions=True)
     assert errors == [
         "installed runtime dependency does not match the qualified pin: "
-        "click==8.4.2, expected 8.5.0"
+        "click==8.4.2, expected 8.5.1"
     ]
 
 
@@ -118,9 +118,9 @@ def test_dependabot_groups_dependency_updates_by_qualification_scope():
 
 
 def test_release_identity_is_aligned():
-    assert release_identity_errors("2.0.0") == []
-    assert release_identity_errors("v2.0.0") == [
-        "tag/version mismatch: tag=v2.0.0, package=2.0.0"
+    assert release_identity_errors("1.0.2") == []
+    assert release_identity_errors("v1.0.2") == [
+        "tag/version mismatch: tag=v1.0.2, package=1.0.2"
     ]
 
 
@@ -169,6 +169,8 @@ def test_repository_scripts_are_grouped_by_responsibility():
         "common": {
             "example_case_utils.py",
             "example_single_date_utils.py",
+            "io.py",
+            "mcmc_descriptive.py",
             "provenance.py",
             "publication_plotting.py",
             "reporting.py",
@@ -178,9 +180,12 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "audit_ploemeur_article_nonregression.py",
             "build_article_non_ploemeur_report.py",
             "build_final_scientific_audit.py",
+            "campaign_comparison.py",
+            "non_ploemeur_cases.py",
             "postprocess_existing.py",
             "postprocess_holten_prior_sensitivity.py",
             "postprocess_shifted_exponential_mtt_uncertainty.py",
+            "postprocess_shifted_exponential_geometry.py",
             "reproduce_article.py",
             "reproduce_manuscript_figure2.py",
             "run_article_non_ploemeur.py",
@@ -191,6 +196,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "run_holten_prior_robustness.py",
             "run_ploemeur_shifted_exponential_final.py",
             "run_ploemeur_targeted_ig_reproduction.py",
+            "run_ploemeur_uncertainty_sensitivity.py",
             "run_remaining_non_ploemeur_simulations.py",
             "run_tracerlpm_article_campaign.py",
             "update_manuscript_figures.py",
@@ -222,6 +228,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "check_qualified_docstrings.py",
             "clean_release_artifacts.py",
             "generate_test_inventory.py",
+            "sync_documentation_figures.py",
         },
     }
 
@@ -240,16 +247,24 @@ def test_repository_scripts_are_grouped_by_responsibility():
 def test_script_tests_mirror_entrypoint_families():
     tests = ROOT / "tests" / "scripts"
     expected_tests = {
-        "common": {"test_structured_data.py"},
+        "common": {
+            "test_io.py",
+            "test_mcmc_descriptive.py",
+            "test_structured_data.py",
+        },
         "article": {
             "test_article_campaign.py",
+            "test_article_campaign_comparison.py",
+            "test_article_helpers.py",
             "test_article_support.py",
             "test_holten_prior_robustness.py",
             "test_ploemeur_shifted_exponential_final.py",
             "test_ploemeur_targeted_ig_reproduction.py",
+            "test_ploemeur_uncertainty_sensitivity.py",
             "test_publication_figures.py",
             "test_remaining_non_ploemeur_simulations.py",
             "test_reproduce_manuscript_figure2.py",
+            "test_shifted_exponential_geometry.py",
         },
         "qualification": {
             "test_ci_multichain_archive.py",

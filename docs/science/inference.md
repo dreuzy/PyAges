@@ -97,6 +97,9 @@ antithetic chains can legitimately produce ESS above the raw draw count, up to
 the implemented $N\log_{10}(N)$ ceiling. These definitions follow Vehtari et
 al. (2021),
 [doi:10.1214/20-BA1221](https://doi.org/10.1214/20-BA1221).
+The full citation and the distinction between numerical convergence and
+hydrogeological adequacy are also summarized in
+{doc}`../reference/scientific-literature`.
 
 The default workflow qualification gates are:
 

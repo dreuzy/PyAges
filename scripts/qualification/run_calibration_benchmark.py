@@ -13,12 +13,12 @@ FUQ and MH outputs, and write figures + summary files for inspection.
 
 """
 
-import os
 from collections.abc import Iterable
 
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
 from pyages.calibration.methods.protocols import CalibrationAlgorithm
 from pyages.calibration.methods.simplex import Simplex
+from pyages.calibration.outputs import write_calibration_metadata
 from pyages.concentrations import Concentrations
 from pyages.config.paths import (
     ROOT_DIRECTORY_RESULTS,
@@ -210,15 +210,9 @@ class comparison_MH_fuq:
                 for experiment, calibration in zip(
                     experiments, calibrations, strict=True
                 ):
-                    calibration.write_parameters(
-                        os.path.join(
-                            experiment.get_directory(), "parameters_calibration.txt"
-                        )
-                    )
-                    calibration.write_results(
-                        os.path.join(
-                            experiment.get_directory(), "results_calibration.txt"
-                        )
+                    write_calibration_metadata(
+                        calibration,
+                        experiment.get_directory(),
                     )
                     experiment.write_parameters_test()
                     experiment.write_results()

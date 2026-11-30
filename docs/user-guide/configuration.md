@@ -7,7 +7,7 @@ All user-facing configuration models are strict: an unknown section or field
 is rejected rather than ignored. Type errors and violated numeric bounds are
 reported before the scientific workflow starts.
 
-PyAges 2.0 uses configuration schema 3. It uses common section names in
+PyAges 1.0.2 uses configuration schema 3. It uses common section names in
 both workflows and always resolves relative paths from the YAML file's
 directory. Generate a complete example with:
 
@@ -31,7 +31,7 @@ output: {}
 ```
 
 The configuration schema number is independent of both the PyAges package
-version (`2.0.0`) and the result-manifest schema; it versions only YAML syntax.
+version (`1.0.2`) and the result-manifest schema; it versions only YAML syntax.
 All maintained workflow files under `examples/` use schema 3 and are current
 starting points. Older layouts and former field names are no longer part of
 PyAges: there is no implicit conversion and no compatibility alias. To update
@@ -40,7 +40,7 @@ values field by field. Runtime loading rejects unknown sections instead of
 guessing what they mean.
 
 For the complete section and field mappings, path rules, random-seed changes,
-and Python API replacements, follow {doc}`migrating-to-2.0`.
+and Python API replacements, follow {doc}`configuration-compatibility`.
 
 ## Single-date workflow configuration
 
@@ -64,7 +64,7 @@ data:
   year: 2010                        # Reference year for labels/metadata
   data_dir: examples/natural/ploemeur/data  # Observation directory
   verbose: true                     # Print diagnostics
-  missing_error_rel: 0.01           # Fill zero errors from tracer means
+  missing_error_rel: 0.01           # Fill zero errors from uniform tracer scales
 ```
 
 | Field | Type | Required | Description |
@@ -74,7 +74,7 @@ data:
 | `year` | integer | No | Reference year for metadata; default `2010` |
 | `data_dir` | path | No | Observation directory; placeholder default `examples/data` |
 | `verbose` | boolean | No | Enable verbose output; default `true` |
-| `missing_error_rel` | number | No | Fraction in `(0, 1)` of the tracer mean used only to replace zero input errors; default `0.01` |
+| `missing_error_rel` | number | No | Fraction in `(0, 1)` of the uniform tracer-response scale used only to replace zero input errors; default `0.01` |
 
 The effective errors are written to `concentrations.txt`. The result manifest
 also records `missing_error_rel` and every row changed by this policy; no
@@ -105,7 +105,9 @@ project, not in the Python installation.
 ### Tracer Data Override
 
 The optional section below selects a site-specific tracer root. Omit it, or
-leave the value null, to use the packaged `data_core/data_tracer` directory.
+leave the value null, to resolve installed tracer plugins and the packaged
+`data_core/data_tracer` catalogue. An explicit path is authoritative: PyAges
+does not consult plugins or fall back to packaged data.
 
 ```yaml
 tracers:
@@ -123,6 +125,7 @@ Tip: for quick overrides without editing YAML, you can use CLI options:
 
 | Model | Parameters | Description |
 |-------|------------|-------------|
+| `beta_bounded` | `alpha`, `beta`, `tmin`, `delta` | Flexible beta density on a finite age interval |
 | `dirac` | `mu` | Single age (piston flow) |
 | `dirac_double` | `mu1`, `mu2`, `rate` | Binary mixing of two ages |
 | `dirac_double_1_set` | `mufree`, `rate` | Constrained Double-Dirac variant with one free and one workflow-supplied fixed age |
@@ -130,11 +133,17 @@ Tip: for quick overrides without editing YAML, you can use CLI options:
 | `exp_shifted` | `mu`, `shift` | Shifted exponential |
 | `ig` | `mu`, `sigma` | Inverse Gaussian |
 | `ig_shifted` | `mu`, `sigma`, `shift` | Shifted inverse Gaussian |
+| `lognormal` | `mu`, `sigma` | Lognormal distribution with physical mean and standard deviation |
 | `gamma` | `k`, `scale` | Gamma distribution |
-| `uniform` | `tmin`, `delta` | Uniform distribution on `[tmin, tmin + delta]` |
+| `generalized_gamma` | `alpha`, `power`, `scale` | Generalized gamma containing gamma and Weibull special cases |
+| `lomax_truncated` | `shape`, `scale`, `max_age` | Heavy-tailed Lomax distribution with explicit finite truncation |
+| `pem` | `tau_aq`, `n1`, `n_delta` | General partial exponential model over a finite screened interval |
+| `uniform` | `tmin`, `delta` | Uniform distribution; equivalent to the linear/linear-piston flow family |
 | `weibull` | `k`, `lambda` | Weibull distribution |
 | `mix_exp_shifted` | `rate`, `mu1`, `mu2`, `shift` | Dirac plus shifted-exponential mixture |
+| `mixture` | `weight`, `first__...`, `second__...` | Generic binary mixture; packaged as exponential plus inverse Gaussian |
 | `shapefree_n_oldbin` | `z1`, `z2`, `z3` by default | Bounded piecewise-uniform shape-free model |
+| `shapefree_smooth` | `z1`, `z2`, `z3` by default | Smooth shape-free Bernstein density on a fixed finite support |
 
 The model-specific meaning of these parameters is defined in
 {doc}`../science/lpm-reference`. The runtime registry remains authoritative:
@@ -146,13 +155,16 @@ use `pyages list lpms` to inspect the installed release.
 run:
   reachable_concentrations: true    # Explore feasible concentration domain
   objective_function: true          # Map objective function on parameter grid
+  deterministic_inversion: false    # Run explicit L1/L2 point estimation
   metropolis_hastings: true  # Run MCMC calibration
   simplex: true         # Run simplex/FUQ calibration
 ```
 
-All four fields are boolean and currently default to `true` when the `run`
-section or a field is omitted. Set unwanted analyses explicitly to `false`,
-especially for a quick or non-interactive run.
+All fields are boolean. The four historical fields default to `true` when the
+`run` section or a field is omitted. `deterministic_inversion` defaults to
+`false`, so existing schema-3 YAML files keep exactly their former execution
+path and cost. Set unwanted analyses explicitly to `false`, especially for a
+quick or non-interactive run.
 
 ### Reachable Concentrations Section
 
@@ -179,6 +191,80 @@ objective_function:
 The mapped column ``half_log_chi_square`` is $\tfrac12\log(\chi^2)$, not the likelihood or
 the normalized residual norm stored in calibration result tables. See
 {doc}`../scientific-methods` for the exact objective conventions.
+
+### Fixed calibration parameters
+
+Any calibration workflow may pin some LPM parameters while leaving the others
+free. Values belong to the run configuration, not to the reusable model
+`params.yaml`:
+
+```yaml
+calibration:
+  fixed_parameters:
+    shift: 12.0
+```
+
+The repository includes a complete runnable configuration that fits `mu` while
+holding `shift` fixed:
+
+```bash
+pyages run examples/natural/ploemeur/exemple_ploemeur_fixed_shift.yaml
+```
+
+Names must be parameters of the selected LPM and values must be finite, inside
+both the mathematical domain and the packaged calibration range. At least one
+parameter must remain free. When omitted, `fixed_parameters` defaults to `{}`
+and all model parameters are calibrated as before.
+
+Deterministic inversion, Simplex/FUQ, and Metropolis--Hastings all operate on
+the reduced free-parameter vector. Fixed parameters remain part of the physical
+LPM state used for every forward calculation, are omitted from posterior sample
+columns and convergence diagnostics, and are recorded as
+`fixed_parameter_<name>` metadata (or in the deterministic result's
+`fixed_parameters` object). For MH `initialization.explicit_starts` therefore
+contains only the free parameter names.
+
+### Deterministic Inversion Section
+
+```yaml
+calibration:
+  deterministic_inversion:
+    loss: l2                         # l1 or squared l2
+    scale: uncertainty              # absolute, relative, or uncertainty
+    relative_floor: 1.0e-12         # Positive floor for relative denominators
+    optimizer: powell               # powell, nelder-mead, or l-bfgs-b
+```
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `loss` | string | `l2` | `l1` minimizes the sum of absolute scaled residuals; `l2` minimizes their sum of squares, not its square root |
+| `scale` | string | `uncertainty` | `absolute` keeps concentration residuals, `relative` divides by `max(abs(observed), relative_floor)`, and `uncertainty` divides by the one-sigma observation error |
+| `relative_floor` | positive finite number | `1.0e-12` | Minimum denominator used only by relative scaling; recorded even for the other scales so the complete specification is reproducible. Choose a value meaningful in the concentration units of the observations |
+| `optimizer` | string | `powell` | Bounded SciPy optimizer; Powell is the derivative-free default and supports both L1 and L2 comparisons |
+
+This section is consumed only when `run.deterministic_inversion: true`.
+The workflow writes `Deterministic_Inversion/inversion_result.json`. Both that
+file and `result_manifest.json` record `objective_name`, `objective_value`,
+`loss`, `scale`, `relative_floor`, `chi_square`, and
+`normalized_residual_rms`. The result also keeps `obj_function` as a
+compatibility alias for `normalized_residual_rms`.
+
+`objective_value` is the scalar actually minimized. `chi_square` is always the
+uncertainty-standardized sum of squares, and `normalized_residual_rms` is
+$\sqrt{\chi^2/n}$ without a fitted-degrees-of-freedom correction. These fields
+therefore remain comparable even when a relative L1 objective selected the
+solution. This deterministic choice is not passed to Simplex, FUQ, or
+Metropolis--Hastings.
+
+The equivalent one-run CLI override is:
+
+```bash
+pyages run config.yaml --deterministic-inversion \
+  --objective-loss l1 --objective-scale relative
+```
+
+The CLI writes a temporary validated configuration beside the original YAML;
+it does not edit the source file.
 
 ### Metropolis-Hastings Section
 
@@ -384,7 +470,7 @@ data:
 |-------|------|----------|-------------|
 | `file` | non-empty string | Yes | Path to an existing multi-date concentration file |
 | `error_rel` | number or null | No | Relative error in `(0, 1)` applied to all rows if any input error is zero; default `null` |
-| `missing_error_rel` | number | No | Fraction in `(0, 1)` of the tracer mean used only for zero errors remaining after `error_rel`; default `0.01` |
+| `missing_error_rel` | number | No | Fraction in `(0, 1)` of the uniform tracer-response scale used only for zero errors remaining after `error_rel`; default `0.01` |
 
 Both transformations are applied before analysis. Their fractions, methods,
 row indices, and counts are written under `details.observation_error_policy`
@@ -418,12 +504,42 @@ workflow:
 | `kind` | string | Yes | Fixed discriminator `temporal` used by `pyages run` |
 | `mode` | string | No (`span`) | Exactly `span` (one joint calibration) or `successive` (one calibration per distinct date) |
 
+### Run Section
+
+```yaml
+run:
+  deterministic_inversion: false   # Deterministic point estimate
+  simplex: false                   # Simplex + forward uncertainty
+  metropolis_hastings: true        # MH posterior sampling
+```
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `deterministic_inversion` | boolean | false | Run the configured deterministic inversion for every date case and LPM |
+| `simplex` | boolean | false | Run Simplex calibration and forward-uncertainty sampling for every date case and LPM |
+| `metropolis_hastings` | boolean | true | Run Metropolis--Hastings for every date case and LPM |
+
+At least one method must be enabled. Omitting the complete `run` section keeps
+the historical temporal behavior exactly: MH is enabled and the two newly
+available methods are disabled. Methods operate on independent clones of one
+prepared tracer/date target, so enabling one cannot alter another method's
+initial state.
+
 ### Calibration Section
 
 ```yaml
 calibration:
+  fixed_parameters: {}             # Optional parameter names and fixed values
   exploration_resolution: 20       # Forward-model preparation sample count
   posterior_draw_count: 10         # Draws used in temporal plots; 0 = automatic
+  deterministic_inversion:         # Same objective as the single-date workflow
+    loss: l2
+    scale: uncertainty
+    relative_floor: 1.0e-12
+    optimizer: powell
+  simplex:
+    init_multiples_n: 3
+    fuq_n: 30
   metropolis_hastings:
     nsteps: 5000                    # Production transitions per chain
     burn_in: 0.2                    # Burn-in fraction
@@ -438,8 +554,11 @@ calibration:
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
+| `fixed_parameters` | object | `{}` | Optional parameter/value mapping applied to deterministic inversion, Simplex/FUQ, and MH; at least one LPM parameter must remain free |
 | `exploration_resolution` | integer | 20 | Sample count used while preparing the temporal forward problem; at least 1 |
-| `posterior_draw_count` | integer | 10 | Posterior draws used for temporal outputs; 0 derives a bounded count from `nsteps` |
+| `posterior_draw_count` | integer | 10 | Draws used for temporal outputs; 0 preserves the historical bounded `nsteps` rule when MH ran, otherwise derives a bounded count from the completed sample table |
+| `deterministic_inversion` | object | `{}` | The exact same deterministic objective and optimizer model documented for the single-date workflow above |
+| `simplex` | object | `{}` | The exact same Simplex/FUQ model documented for the single-date workflow above |
 | `metropolis_hastings` | object | `{}` | The exact same MH model documented for the single-date workflow above |
 
 The retention rule is zero-based and strict: a state is retained when
@@ -447,12 +566,12 @@ The retention rule is zero-based and strict: a state is retained when
 proposals retain the repeated current state, as required for a valid Markov
 chain.
 
-Every field nested below `metropolis_hastings` has exactly the same meaning and
-default in both workflows. A one-chain run is therefore only `chains: 1`, not a
-different execution mode. Temporal studies that use the priors declared in each
-LPM's `params.yaml` must say `prior_option: true`; this scientific choice is
-no longer injected silently by the workflow. LPM calibration ranges remain active
-and restrict the target independently of that option.
+Every method field has exactly the same meaning and default in both workflows.
+A one-chain run is therefore only `chains: 1`, not a different execution mode.
+Temporal studies that use the priors declared in each LPM's `params.yaml` must say `prior_option: true`;
+this scientific choice is no longer injected silently by the workflow. LPM
+calibration ranges remain active and restrict the target independently of that
+option.
 
 ### Reporting Section
 
@@ -542,7 +661,7 @@ notes: "Optional notes about the model."
 |-------|------|----------|-------------|
 | `name` | string | Yes | Internal parameter name |
 | `label` | string | No | Display label |
-| `unit` | string | No | Physical unit |
+| `unit` | string | No | Physical unit; when present it must exactly match the constructor unit and contain no surrounding whitespace |
 | `description` | string | No | Parameter description |
 | `domain` | object | Yes for new files | Mathematical formula domain; `min` or `max` may be `null`, and endpoints are inclusive unless the corresponding `*_inclusive` flag is false |
 | `calibration_range` | array | Yes for new files | Finite inclusive `[min, max]` used by optimizers and samplers |
@@ -564,9 +683,68 @@ The shared YAML loader validates `version`, `name`, `domain`,
 immutable schema. Cache reuse is
 based on the exact file content, so replacing a file while preserving its size
 and timestamp cannot return stale parameters. `ParameterManager` binds that
-schema to the constructor's parameter set and order. Descriptive fields remain
-available in the defensive copy returned by the document loader; proposal
-steps and priors are exposed through the immutable runtime schema.
+schema to the constructor's parameter set and order. A constructed model keeps
+that document and schema snapshot: later file edits affect new models only.
+Descriptive fields remain available in a defensive document copy; proposal
+steps and priors are exposed from the same immutable runtime snapshot.
+
+### Binary mixture parameter files
+
+The registered `mixture` model adds one fixed section to the ordinary numeric
+schema:
+
+```yaml
+model: mixture
+version: 1
+
+mixture:
+  components: [exp, ig]
+
+parameters:
+  - name: weight
+    unit: "-"
+    domain: {min: 0.0, max: 1.0}
+    calibration_range: [0.0, 1.0]
+    init: 0.5
+
+  - name: first__mu
+    unit: year
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 100.0]
+    init: 10.0
+
+  - name: second__mu
+    # ordinary domain/range/init fields...
+
+  - name: second__sigma
+    # ordinary domain/range/init fields...
+```
+
+Exactly two registered component names are required. Their parameters must be
+declared using `first__` and `second__` followed by every native component
+parameter name. The declared units must also match those native parameters.
+Nested mixtures are rejected.
+
+When `lpm.directory` contains `<component>/params.yaml`, that sheet constructs
+the corresponding child. Otherwise the child uses the parameter sheet supplied
+by its own built-in or external provider. The top-level mixture sheet always
+owns the flattened calibration ranges, initial values, steps, and priors used
+for the mixture calibration. Its component ranges must remain inside the
+mathematical domains of the child models.
+
+The packaged `mixture` file is an immediately runnable `exp + ig` example. A
+different pair is selected by supplying a study-specific directory containing
+`mixture/params.yaml`. Current workflow configuration still uses the ordinary
+string form `models: [mixture]`; comparing several differently configured
+mixtures requires separate runs/directories.
+
+A complete local parameter sheet, synthetic observations, and a calibration
+that fixes the component shapes while recovering the weight are maintained in
+`examples/synthetic/mixture_recovery_single_date/`. Run it with:
+
+```bash
+pyages run examples/synthetic/mixture_recovery_single_date/mixture_recovery_single_date.yaml
+```
 
 `step` may be omitted when Metropolis-Hastings derives componentwise proposal
 scales from parameter calibration ranges (the default). It is required for every parameter
@@ -580,14 +758,16 @@ prior:
   type: uniform                     # 'uniform' or 'normal'
   min: 0.0                          # Prior minimum
   max: 100.0                        # Prior maximum
-  unit: year                        # Unit (for documentation)
+  unit: year                        # Must match the parameter unit exactly
 ```
 
 For a normal prior, replace `min` and `max` with `mean` and `std`. A uniform
 prior requires finite values with `min < max`; a normal prior requires a finite
 mean and a finite, strictly-positive standard deviation. Unknown prior types
 and incomplete prior mappings are rejected while loading `params.yaml`. When
-parametric priors are enabled, every model parameter must define one.
+parametric priors are enabled, every model parameter must define one. A prior
+unit is optional, but when present the parameter must also declare a unit and
+the two labels must be identical.
 
 These fields answer three different questions:
 
@@ -601,7 +781,7 @@ The effective MH support is the intersection of the calibration range and the
 prior support. A normal prior is therefore conditioned on the calibration
 range; a uniform prior may narrow it further. Scientific analyses should
 report all three choices. Schema 3 requires `calibration_range`; the former
-`bounds` spelling is rejected. See {doc}`migrating-to-2.0` before updating an
+`bounds` spelling is rejected. See {doc}`configuration-compatibility` before updating an
 old parameter file.
 
 ---
@@ -630,6 +810,12 @@ recharge: true                      # Load from recharge.csv
 # Date range (auto-detected from recharge.csv if recharge: true)
 # datemin: 1940.0
 # datemax: 2025.0
+
+# Optional interpretation record; it is exposed as tracer.scientific_scope
+# scientific_scope:
+#   model: ideal_radioactive_decay
+#   included: [radioactive decay]
+#   excluded: [gas exchange, site-specific corrections]
 ```
 
 ### Fields
@@ -644,11 +830,16 @@ recharge: true                      # Load from recharge.csv
 | `production_rate` | number | No | Geoproduction rate |
 | `datemin` | number | No | Minimum valid date |
 | `datemax` | number | No | Maximum valid date |
+| `scientific_scope` | mapping | No | Human-readable model, included processes, exclusions, and sources; exposed defensively by `Tracer.scientific_scope` |
 
 For a recharge contribution, use either `recharge: true` or
 `recharge_constant`. A programmatic or production-only tracer can omit both,
 but still needs a valid date range.
 `half_life` and `decay_mean_lifetime` are mutually exclusive.
+Scientific numeric fields must be finite and cannot be YAML booleans.
+`recharge` must itself be the boolean `true` or `false`: quoted text such as
+`"false"` is rejected rather than treated as true. When both dates are given,
+`datemin` must be strictly smaller than `datemax`.
 
 ### Recharge Chronicle (recharge.csv)
 
@@ -662,6 +853,9 @@ date,concentration
 
 - First column: decimal year
 - Second column: atmospheric concentration
+- Header must be exactly `date,concentration`
+- At least two finite rows are required
+- Dates must be unique and strictly increasing
 
 ---
 

@@ -16,10 +16,26 @@ workflow:
   kind: temporal
   mode: span
 
+run:
+  # Enable any combination. Omitting this section preserves the historical
+  # temporal default: MH only.
+  deterministic_inversion: false
+  simplex: false
+  metropolis_hastings: true
+
 calibration:
-  # These two controls affect temporal preparation and plots, not MH itself.
+  fixed_parameters: {}
+  # Shared target-preparation and reporting controls, not method selection.
   exploration_resolution: 10
   posterior_draw_count: 10
+  deterministic_inversion:
+    loss: l2
+    scale: uncertainty
+    relative_floor: 1.0e-12
+    optimizer: powell
+  simplex:
+    init_multiples_n: 3
+    fuq_n: 30
   metropolis_hastings:
     nsteps: 200
     burn_in: 0.2

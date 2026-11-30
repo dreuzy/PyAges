@@ -120,6 +120,8 @@ The complete layout is conditional on the `run` flags:
 |-- reachable_concentrations/                 # if enabled
 |   |-- parameters.txt
 |   `-- c_reach.txt
+|-- Deterministic_Inversion/                  # if enabled
+|   `-- inversion_result.json
 |-- Metropolis_Hastings/                      # if enabled
 |   |-- parameters_calibration.txt
 |   |-- results_calibration.txt
@@ -161,6 +163,26 @@ The `reachable_concentrations` directory contains:
 $0.5\log(\chi^2)$; it is not the `obj_function` value stored in calibration
 sample tables. See {doc}`../scientific-methods` for the normative equations.
 
+`Deterministic_Inversion/inversion_result.json` contains the selected parameter
+mapping, residual records, all optimizer attempts, target fingerprint, and the
+complete `ObjectiveSpec`. Its top-level scalar contract is:
+
+| Field | Meaning |
+|---|---|
+| `parameters` | Selected values of the free calibration parameters |
+| `fixed_parameters` | Validated values held constant during every forward evaluation |
+| `objective_name` | Stable `<scale>_<loss>` identifier |
+| `objective_value` | L1 sum or squared-L2 sum actually minimized |
+| `loss`, `scale`, `relative_floor` | Complete deterministic residual specification |
+| `chi_square` | Uncertainty-standardized squared residual sum at the selected solution |
+| `normalized_residual_rms` | $\sqrt{\chi^2/n}$ without a degrees-of-freedom correction |
+| `obj_function` | Compatibility alias for `normalized_residual_rms`, not an alias for `objective_value` |
+
+The same scalar mapping is copied to
+`result_manifest.json` under `details.deterministic_inversion`; the JSON result
+itself is also included in the manifest artifact hashes. Objective choice does
+not alter the Metropolis--Hastings target or its output schema.
+
 ## Temporal layout
 
 `pyages run <config.yaml>` with `workflow.kind: temporal` writes below:
@@ -180,6 +202,11 @@ used, so distinct floating-point dates cannot be merged by fixed rounding.
 |-- span_full/ or date_<year>/
 |   |-- 00_observations_overview.png          # if any figures are enabled
 |   `-- <lpm_type>/
+|       |-- Deterministic_Inversion/           # deterministic enabled
+|       |   `-- inversion_result.json
+|       |-- forward_uncertainty_quantification/ # Simplex enabled
+|       |   |-- calibration_target.json
+|       |   `-- <Simplex/FUQ calibration tables>
 |       |-- parameters_calibration.txt
 |       |-- results_calibration.txt
 |       |-- lpm_dist_calibrated.txt
@@ -197,17 +224,37 @@ used, so distinct floating-point dates cannot be merged by fixed rounding.
 
 The root `concentrations.txt` contains the exact effective errors used by all
 cases. The manifest belongs to the `<mode>` directory and covers every date/LPM
-case below it. `figures.concentrations_2d` has an effect only when
-`figures.distributions` is also true. The `Metropolis_Hastings` presentation
-subdirectory is produced only when `figures.temporal` is true; it is distinct
-from the LPM directory that holds the calibration tables.
+case below it. Deterministic and Simplex/FUQ outputs use explicit method
+subdirectories. For backward compatibility, temporal MH calibration tables stay
+directly in `<case>/<lpm>/`; this path difference is only a result-layout policy,
+represented by the workflow's `ResultLayout`. This small value object states
+the preparation directory and the destination and provenance policy of each
+method; it does not execute a calibration. The path difference is therefore
+not a separate calibration implementation. `figures.concentrations_2d` has an
+effect only when `figures.distributions` is also true. The
+`Metropolis_Hastings` presentation subdirectory is produced only when
+`figures.temporal` is true; it is distinct from the LPM directory that holds the
+MH calibration tables.
+
+When pairwise concentration diagnostics are enabled for several methods, MH
+keeps its historical figures at the LPM root and Simplex/FUQ writes its figures
+inside `forward_uncertainty_quantification/`; one method therefore cannot
+overwrite another method's diagnostics.
+
+`Deterministic_Inversion/inversion_result.json` and temporal MH
+`run_provenance.txt` record `target_sha256`. A temporal Simplex/FUQ directory
+adds `calibration_target.json`, containing the same digest and complete target
+signature. Equality of these digests proves that simultaneously selected
+methods received the same ordered observations, tracer grids, LPM definition,
+parameter bounds, and prior metadata. The case directory and LPM parent identify
+the temporal mode/case and model without duplicating them in every sample row.
 
 ## MH chain artifacts
 
 ```{note}
-In the next-major development source, one-chain and multi-chain runs use the
-same auditable layout. The standard root posterior files remain available for
-one chain, so downstream readers do not need to open the chain subdirectory.
+In PyAges 1.0.2, one-chain and multi-chain runs use the same auditable layout.
+The standard root posterior files remain available for one chain, so downstream
+readers do not need to open the chain subdirectory.
 ```
 
 The MH calibration directory keeps every production chain separate before any
@@ -311,7 +358,9 @@ thinning, derived retained-sample count, proposal, seed, initialization source,
 and resolved prior metadata.
 Simplex/FUQ records the method, tolerances, initialization count and seeds, and
 the uncertainty sample count where applicable. Values that are lists or
-mappings use their Python text representation.
+mappings use their Python text representation. When parameters are fixed for
+calibration, both methods record one `fixed_parameter_<name>` entry per fixed
+value. Fixed parameters are target provenance, not posterior samples.
 
 ### `results_calibration.txt`
 
@@ -330,14 +379,16 @@ Summed sampler runtimes do not prove wall-clock parallelism.
 One row per retained joint sample. Columns appear in this order:
 
 1. a serialized row index;
-2. model parameters in the order declared by `params.yaml`;
+2. free model parameters in their relative order from `params.yaml`; fixed
+   calibration parameters are omitted;
 3. `obj_function`, equal to $\sqrt{\chi^2/n}$;
 4. modeled concentration columns named by tracer and observation date;
 5. optional derived columns such as `param_in_bounds`, `mean`, `std`, `p10`,
    `p25`, `p50`, `p75`, and `p90`.
 
 Rows are joint samples: parameter and concentration values from different rows
-must never be recombined.
+must never be recombined. The corresponding fixed values remain available in
+`parameters_calibration.txt` and the calibration target identity.
 
 Modeled concentration columns are fitted latent responses for each retained
 parameter row. They contain no newly simulated observation error and are not
@@ -400,6 +451,9 @@ and completed calibration methods. If Simplex completes before an MH gate
 rejects the chains, it remains listed as completed; the failed gate separately
 records MH in `calibrations_attempted`. For `temporal`, details record the
 dataset, mode, LPM list, and case directories entered before the terminal state.
+If deterministic inversion or Simplex/FUQ completed in the current case before
+an MH gate failed, `calibrations_completed_before_failure` preserves those typed
+method results and `calibrations_attempted` identifies MH separately.
 
 A failure manifest is evidence that the configured qualification gate rejected
 the preserved chains; it is not a successful result marker. Configuration,

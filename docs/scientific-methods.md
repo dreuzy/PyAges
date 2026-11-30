@@ -24,8 +24,12 @@ C(t;\theta)=\int_{0}^{T_{max}}K(t,\tau)\,dF_\theta(\tau),
 $\tau$ is water age in years, $F_\theta$ is the LPM transit-time probability
 measure, and $K(t,\tau)$ is the complete response supplied by the tracer at
 recharge date $t-\tau$. $K$ includes configured radioactive decay or in-situ
-production. $C$ and $K$ retain the concentration unit declared by the tracer;
-$F$ and all objective values are dimensionless.
+production. $C$ and $K$ retain the concentration unit declared by the tracer,
+whereas $F$ is dimensionless. Uncertainty-scaled and relative residual
+objectives are dimensionless. An absolute L1 objective retains the
+concentration unit and an absolute squared-L2 objective retains its square;
+those absolute objectives are scientifically comparable across observations
+only when their units and scales are commensurable.
 
 Observation units are explicit and must match the corresponding tracer unit
 exactly. This contract is checked once when the calibration or temporal-plot
@@ -176,7 +180,10 @@ E[T1(T\leq t)]
 The CDF's reflected normal term is evaluated in log space to avoid overflow
 for narrow distributions. The historical coordinate migration and result
 impact are in {doc}`scientific-migration-ig-decay`. The density convention
-follows Waugh and Hall (2002), [doi:10.1029/2000RG000101](https://doi.org/10.1029/2000RG000101).
+follows Waugh and Hall (2002),
+[doi:10.1029/2000RG000101](https://doi.org/10.1029/2000RG000101). This is a
+mathematical age-spectrum reference from atmospheric transport, not a
+groundwater field validation; see {doc}`reference/scientific-literature`.
 
 ## Objective and likelihood conventions
 
@@ -189,21 +196,75 @@ objective is
 \left(\frac{m_i(\theta)-y_i}{\sigma_i}\right)^2.
 ```
 
-This assumes independent, unbiased Gaussian errors with known standard
-deviations. PyAges does not currently represent an observation-error covariance
-matrix. Mathematical domains, calibration ranges, and priors are separate from
-$\chi^2$.
+The default `GaussianIndependent` likelihood assumes independent, unbiased
+Gaussian errors with known standard deviations. Its normalized log likelihood
+includes $-\log(\sigma_i\sqrt{2\pi})$ for every observation and exposes those
+observation-level contributions. Its posterior-target contribution omits only
+these parameter-independent constants and is therefore exactly
+$-\chi^2/2$, preserving the historical numerical target. PyAges does not
+currently provide another likelihood family or represent an observation-error
+covariance matrix. Mathematical domains, calibration ranges, and priors are
+separate from $\chi^2$.
 
 Three objective quantities must not be interchanged:
 
 | Context | Stored name | Quantity |
 | --- | --- | --- |
 | optimization and MH target internally | not exported directly | $\chi^2$ |
-| ``LpmSampleTable`` result tables | ``obj_function`` | $\sqrt{\chi^2/n}$, dimensionless; no degrees-of-freedom correction |
+| ``LpmSampleTable`` result tables | ``obj_function`` | Historical compatibility name for $\sqrt{\chi^2/n}$, dimensionless; no degrees-of-freedom correction. It is a fit diagnostic, not the MH log target and not a configurable deterministic objective value. |
+| Deterministic inversion result | ``objective_value`` | Exact scalar selected by `ObjectiveSpec`: an L1 sum or squared-L2 sum on the declared absolute, relative, or uncertainty scale |
+| Deterministic inversion result and manifest | ``chi_square`` | $\sum_i[(m_i-y_i)/\sigma_i]^2$, reported independently of the selected deterministic objective |
+| Deterministic inversion result and manifest | ``normalized_residual_rms`` | $\sqrt{\chi^2/n}$; the explicit name for the value historically stored as `obj_function` |
 | systematic parameter maps | ``half_log_chi_square`` | $\tfrac12\log(\max(\chi^2,\mathrm{tiny}))$ |
 
 The function ``normalized_residual_norm`` computes $\sqrt{\chi^2/n}$ after
 normalization by uncertainty; it is not an RMSE in concentration units.
+
+### Deterministic L1/L2 inversion
+
+The public deterministic inversion API keeps the forward prediction
+$m_i(\theta)$ fixed and varies only residual scoring. Its three residual scales
+are
+
+```{math}
+r_i^{(\mathrm{absolute})}=m_i-y_i,\qquad
+r_i^{(\mathrm{relative})}=
+\frac{m_i-y_i}{\max(|y_i|,\epsilon)},\qquad
+r_i^{(\mathrm{uncertainty})}=\frac{m_i-y_i}{\sigma_i},
+```
+
+with a finite positive relative floor $\epsilon$. Its default is $10^{-12}$ in
+the observation concentration units and should be configured when a tracer's
+detection limit requires another meaningful zero-observation scale. For any
+selected scale $s$, the two supported losses are
+
+```{math}
+J_{L1}^{(s)}(\theta)=\sum_i|r_i^{(s)}(\theta)|,
+\qquad
+J_{L2}^{(s)}(\theta)=\sum_i(r_i^{(s)}(\theta))^2.
+```
+
+The L2 value is the sum of squares, not its square root. Consequently,
+uncertainty-scaled L2 is exactly $\chi^2$, while relative L1 and relative L2
+give a controlled comparison with the same prepared observations, tracer
+histories, LPM, convolution, calibration ranges, initial points, and optimizer.
+Absolute L1/L2 aggregation is not dimensionless and is scientifically valid
+only when the participating concentrations have commensurable units and
+scales.
+
+Every deterministic result additionally evaluates common diagnostics at the
+selected optimum: relative L1, relative mean absolute residual, relative
+squared L2, relative RMS, maximum absolute relative residual, standardized L1,
+mean absolute standardized residual, $\chi^2$, normalized-residual RMS, and
+maximum absolute standardized residual. These diagnostics describe one fitted
+state; they do not retroactively change the criterion that selected it. A
+target fingerprint and the full set of named optimizer starts and outcomes are
+retained so paired L1/L2 runs can be audited and serialized.
+
+This deterministic choice is not a likelihood switch. `ObjectiveSpec` has no
+implicit conversion to `LikelihoodSpec`. Simplex/FUQ keep their existing
+uncertainty-weighted squared-L2 definitions, and the explicit MH likelihood
+below remains Gaussian unless a contributor supplies a likelihood explicitly.
 
 ## Metropolis-Hastings target and sampling
 
@@ -253,6 +314,20 @@ not convergence diagnostics: publication runs should report multiple-chain
 $\hat R$, effective sample size, and Monte Carlo uncertainty. Proposal
 qualification evidence is in {doc}`reports/mh_proposal_qualification` and the
 operational checklist is in {doc}`user-guide/calibration`.
+
+The implementation mirrors these mathematical boundaries.
+`GaussianIndependent` implements `LikelihoodSpec` and evaluates both the
+normalized total log likelihood and its per-observation terms.
+`PosteriorTarget` applies calibration-range support and composes that likelihood
+with the existing prior on a private LPM copy. It has no dependency on MH.
+The sampler consumes this target directly and converts each
+`PosteriorEvaluation` into its private
+``(log target, chi-square, modeled concentrations)`` transition state. There
+is no second MH-specific target class.
+`MHConfig.likelihood` remains the backward-compatible enable/disable switch;
+the default enabled spec remains `GaussianIndependent`. Sampler parameter
+output records `likelihood_name` and JSON `likelihood_provenance`, including
+the mean/error parameterization and target-normalization convention.
 
 ### Multi-chain pilot covariance and random streams
 
@@ -306,7 +381,7 @@ quantity, and qualification conventions are defined in
 | adaptive tracer-grid semantics | ``pyages/convolution/tracer_grid.py`` and ``settings.py`` | this page | ``tests/convolution/test_convolution_settings.py`` |
 | independent forward acceptance | ``validation/tracerlpm/benchmark/scripts/compare_pyages.py`` | this page | ``validation/tracerlpm/benchmark/tests/test_compare_pyages.py``; {doc}`reports/forward_qualification_2026-08-27` |
 | IG physical moments and shift | ``pyages/lpm/models/inverse_gaussian*.py`` | this page; {doc}`user-guide/adding-lpm` | ``tests/lpm/test_inverse_gaussian_analytics.py``; {doc}`scientific-migration-ig-decay` |
-| normalized-residual objective | ``pyages/calibration/problem.py`` and ``pyages/calibration/objective.py`` | this page | ``tests/calibration/test_calibration_problem.py`` |
+| deterministic L1/L2 objectives and common comparison metrics | ``pyages/calibration/inversion.py``, ``problem.py``, and ``objective.py`` | {doc}`user-guide/calibration`; this page | ``tests/calibration/test_inversion.py``, ``test_objective_metrics.py``, and ``test_calibration_problem.py`` |
 | MH target, priors, proposals, and retention | ``pyages/calibration/methods/mh/sampler.py``, ``prior.py``, ``proposals.py``, and ``config.py`` | {doc}`user-guide/configuration`; this page | ``tests/calibration/test_calibration_scientific_contracts.py`` and ``test_mh_proposals.py``; {doc}`reports/mh_proposal_qualification` |
 | one-to-many-chain initialization, pilot covariance, diagnostics, and pooling gate | ``pyages/calibration/methods/mh/initialization.py``, ``pilot.py``, ``diagnostics.py``, ``runner.py``, and ``pyages/data_io/mh_results.py`` | {doc}`user-guide/multichain-mh`; this page | ``tests/calibration/test_mh_*.py`` and the four extensive example tests; {doc}`reports/multichain-mh-qualification-2026-08-31` |
 

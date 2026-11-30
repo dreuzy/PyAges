@@ -6,14 +6,18 @@
 # the model returns probabilities, age statistics, and exact cumulative moments
 # consumed by continuous tracer convolution.
 
-"""
-LPM Shifted Exponential distribution model.
+"""Represent a system with a minimum water age and an exponential older tail.
 
-Purpose
--------
-Wrap the SciPy exponential distribution with an added shift parameter,
-providing an LPM-compatible shifted exponential PDF.
+The ordinary exponential model includes water arbitrarily close to age zero.
+This shifted version moves the entire distribution to the right: ``shift`` is
+the youngest possible transit time, then ``mu`` controls how quickly the amount
+of older water decreases. Its total mean transit time is therefore
+``shift + mu``.
 
+This probability family is the exponential-piston flow model (EPM). It also
+represents the special partial exponential model (PEM) whose screened interval
+extends to the aquifer base. Use the registered ``pem`` model when both screen
+boundaries are finite and their geometry must be represented explicitly.
 """
 
 from pathlib import Path
@@ -31,7 +35,14 @@ from pyages.lpm.models.exponential import (
 
 @register_lpm("exp_shifted")
 class ExponentialShiftedLpm(LpmScipy):
-    """Lumped Parameter Model - Shifted Exponential distribution."""
+    """Combine a piston delay with an exponential age tail (EPM).
+
+    For ``shift=30`` and ``mu=10``, no water is younger than 30 years. Beyond
+    that point the density decreases exponentially on a 10-year scale, and the
+    mean transit time is 40 years. This distinction is important in calibration:
+    increasing ``shift`` delays every parcel, whereas increasing ``mu`` mainly
+    lengthens the old-water tail.
+    """
 
     scipy_dist = expon
     convolution_strategy = ConvolutionStrategy.CONTINUOUS
@@ -42,17 +53,19 @@ class ExponentialShiftedLpm(LpmScipy):
         shift: float = 10.0,
         directory_lpm: str | Path | None = None,
     ) -> None:
-        """
-        Initialize a shifted-exponential transit-time distribution.
+        """Initialize a shifted-exponential transit-time distribution.
 
         Parameters
         ----------
         mu : float
-            Mean of the exponential distribution (scale parameter).
+            Mean of the exponential component in years. This is the scale of
+            the tail, not the mean of the complete shifted distribution.
         shift : float
-            Location shift (loc parameter).
-        directory_lpm : str
-            Directory for LPM parameter files.
+            Youngest possible transit time in years. The density and cumulative
+            probability are zero for younger ages.
+        directory_lpm : str or pathlib.Path
+            Root containing ``exp_shifted/params.yaml``. The factory normally
+            supplies the packaged root; direct construction must provide one.
         """
         parameter_values = {"mu": mu, "shift": shift}
         parameter_units = {"mu": "year", "shift": "year"}
@@ -61,10 +74,11 @@ class ExponentialShiftedLpm(LpmScipy):
         )
 
     def _scipy_params(self):
+        """Map readable ``shift`` and ``mu`` values to SciPy ``loc`` and scale."""
         return (), self.p["shift"], self.p["mu"]  # (args), loc, scale
 
     def cdf_and_partial_first_moment(self, t: npt.ArrayLike):
-        """Return exact cumulative mass and raw truncated first moment."""
+        """Return exact cumulative and age-weighted mass through each age."""
         return cdf_and_partial_first_moment_from_scale_shift(
             t,
             self.p["mu"],

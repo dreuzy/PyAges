@@ -80,7 +80,7 @@ def test_synthetic_example_multichain_recovers_known_parameters(
     )
     monkeypatch.setattr(
         single_reporting,
-        "export_concentration_chronicles",
+        "export_calibrated_results",
         lambda *_args, **_kwargs: None,
     )
 

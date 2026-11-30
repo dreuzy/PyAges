@@ -1,0 +1,69 @@
+# Local parameter sheet used by the synthetic mixture-recovery example.
+
+model: mixture
+version: 1
+
+mixture:
+  components: [exp, ig]
+
+parameters:
+  - name: weight
+    label: exponential_fraction
+    unit: "-"
+    description: "Probability assigned to the exponential component."
+    domain: {min: 0.0, max: 1.0}
+    calibration_range: [0.0, 1.0]
+    init: 0.65
+    step: 0.05
+    prior:
+      type: uniform
+      min: 0.0
+      max: 1.0
+      unit: "-"
+
+  - name: first__mu
+    label: exponential_mean_age
+    unit: year
+    description: "Mean age of the first, exponential component."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 100.0]
+    init: 18.0
+    step: 0.2
+    prior:
+      type: uniform
+      min: 0.1
+      max: 100.0
+      unit: year
+
+  - name: second__mu
+    label: inverse_gaussian_mean_age
+    unit: year
+    description: "Mean age of the second, inverse-Gaussian component."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 70.0]
+    init: 24.0
+    step: 1.5
+    prior:
+      type: uniform
+      min: 0.1
+      max: 70.0
+      unit: year
+
+  - name: second__sigma
+    label: inverse_gaussian_std_age
+    unit: year
+    description: "Standard deviation of the inverse-Gaussian component."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 70.0]
+    init: 6.0
+    step: 1.0
+    prior:
+      type: uniform
+      min: 0.1
+      max: 30.0
+      unit: year
+
+notes: >-
+  The calibration example fixes all three component parameters and estimates
+  only weight. Remove fixed_parameters selectively only when the observations
+  contain enough independent information for the enlarged inverse problem.

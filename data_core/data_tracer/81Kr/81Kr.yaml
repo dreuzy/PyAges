@@ -1,0 +1,38 @@
+# Krypton-81 ideal radioactive tracer
+#
+# Scientific scope
+# ----------------
+# This built-in definition represents 81Kr as a fraction of modern atmospheric
+# krypton at recharge. It assumes a constant initial ratio, negligible
+# underground production, closed-system transport, and radioactive decay only.
+# An observation reported in percent modern krypton must be divided by 100
+# before comparison with this ``fraction_modern`` response.
+
+unit: fraction_modern
+
+# Modern recharge is the reference value 1.0 (100% modern krypton).
+recharge_constant: 1
+
+# IAEA TECDOC 2061 gives 229,000 years for the 81Kr half-life.
+half_life: 229000
+
+# The broad computational interval covers the IAEA's approximate 50,000 to
+# 2,000,000-year application range. These are model bounds, not a claim that
+# every aquifer can be dated throughout this complete interval.
+datemin: -2000000
+datemax: 2100
+
+scientific_scope:
+  model: ideal_constant_recharge_radioactive_decay
+  included:
+    - constant modern atmospheric 81Kr/Kr ratio at recharge
+    - radioactive decay in a closed groundwater parcel
+  excluded:
+    - sampling and analytical corrections
+    - gas loss or exchange after recharge
+    - site-specific mixing and contamination
+  source:
+    title: IAEA TECDOC 2061
+    url: https://www-pub.iaea.org/MTCD/Publications/PDF/TE-2061web.pdf
+    half_life_years: 229000
+    approximate_application_range_years: 50000-2000000

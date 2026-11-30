@@ -17,7 +17,7 @@ from PIL import Image
 
 from pyages.concentrations import Concentrations
 from pyages.config.paths import DIRECTORY_TRACER_DATA
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer import Tracer
 from sites.ploemeur.observations.ploemeur import observation_path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[5]

@@ -477,10 +477,10 @@ class MHParameterDiagnostics:
 class MHRunRecord:
     """Immutable configuration and results for one complete MH ensemble run.
 
-    ``resolved_metadata`` contains detached proposal/prior values captured by
-    the samplers immediately after preparation and before their transition
-    loops.  Keeping this snapshot on the result prevents later input-file
-    changes from altering the provenance eventually serialized for the run.
+    ``resolved_metadata`` contains detached likelihood, proposal, and prior
+    values captured for the run. Keeping this snapshot on the result prevents
+    later input-file changes from altering the provenance eventually
+    serialized for the run.
     """
 
     chain_config: MHConfig

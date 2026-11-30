@@ -217,17 +217,17 @@ def test_error_assignment_validates_shape_fraction_and_sign() -> None:
     with pytest.raises(ValueError, match="non-negative"):
         concentrations.set_relative_errors(-0.1)
     with pytest.raises(ValueError, match="exactly one value"):
-        concentrations.fill_missing_errors_from_means([1.0])
+        concentrations.fill_missing_errors_from_scales([1.0])
     with pytest.raises(ValueError, match="finite and non-negative"):
-        concentrations.fill_missing_errors_from_means([1.0, np.nan])
+        concentrations.fill_missing_errors_from_scales([1.0, np.nan])
 
 
-def test_error_assignment_from_mean_preserves_existing_errors() -> None:
+def test_error_assignment_from_response_scale_preserves_existing_errors() -> None:
     concentrations = Concentrations.from_dataframe(_frame().assign(error=[3.0, 0.0]))
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", FutureWarning)
-        updated = concentrations.fill_missing_errors_from_means(
+        updated = concentrations.fill_missing_errors_from_scales(
             [10.0, 20.0], fraction=0.1
         )
 
@@ -235,12 +235,24 @@ def test_error_assignment_from_mean_preserves_existing_errors() -> None:
     assert concentrations.frame["error"].tolist() == [3.0, 2.0]
     assert concentrations.error_provenance == [
         {
-            "method": "tracer_mean_fraction",
+            "method": "tracer_uniform_response_scale_fraction",
             "fraction": 0.1,
             "row_indices": [1],
             "rows_updated": 1,
         }
     ]
+
+
+def test_historical_mean_method_forwards_to_response_scales() -> None:
+    concentrations = Concentrations.from_dataframe(_frame().assign(error=[0.0, 1.0]))
+
+    updated = concentrations.fill_missing_errors_from_means([10.0, 20.0], fraction=0.1)
+
+    assert updated == 1
+    assert concentrations.frame["error"].tolist() == [1.0, 1.0]
+    assert concentrations.error_provenance[0]["method"] == (
+        "tracer_uniform_response_scale_fraction"
+    )
 
 
 def test_error_provenance_records_relative_override_and_is_defensive() -> None:

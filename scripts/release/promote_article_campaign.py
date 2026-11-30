@@ -375,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("create", "validate"))
     parser.add_argument("--campaign", type=Path, required=True)
-    parser.add_argument("--expected-tag", default="1.0")
+    parser.add_argument("--expected-tag", default=__version__)
     parser.add_argument("--attestation")
     parser.add_argument(
         "--attestation-source",

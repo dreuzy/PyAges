@@ -13,6 +13,7 @@ public sealed record RunnerConfig
     public required string WorkbookMapPath { get; init; }
     public required string WorkRoot { get; init; }
     public required string OutputRoot { get; init; }
+    public string? ComparisonConfigPath { get; init; }
     public bool ExcelVisible { get; init; } = true;
     public bool ReuseExcelSession { get; init; } = false;
     public int TimeoutSeconds { get; init; } = 180;
@@ -99,6 +100,8 @@ public sealed record CaseDefinition
     public required string YAxis { get; init; }
     public string? ExpectedModel1Sha256 { get; init; }
     public string? ExpectedModel2Sha256 { get; init; }
+    public ExpectedSeriesPoint[]? ExpectedModel1Points { get; init; }
+    public ExpectedSeriesPoint[]? ExpectedModel2Points { get; init; }
     public InputHistoryDefinition? InputHistory { get; init; }
     public FitDefinition? Fit { get; init; }
 }
@@ -128,14 +131,18 @@ public sealed record InputHistoryDefinition
 
 public sealed record RunResult
 {
+    public int SchemaVersion { get; init; } = 1;
     public required string Status { get; init; }
+    public required QualificationResult Qualification { get; init; }
+    public required ExactHashComparisonResult ExactHashComparison { get; init; }
+    public ExecutionError? Error { get; init; }
     public required string CaseId { get; init; }
     public required string RunId { get; init; }
     public required DateTimeOffset StartedAt { get; init; }
     public required double DurationSeconds { get; init; }
-    public required string WorkbookSha256 { get; init; }
-    public required string XllSha256 { get; init; }
-    public required string WorkingWorkbook { get; init; }
+    public string? WorkbookSha256 { get; init; }
+    public string? XllSha256 { get; init; }
+    public string? WorkingWorkbook { get; init; }
     public string? InputHistoryPath { get; init; }
     public string? InputHistorySha256 { get; init; }
     public required string Sample { get; init; }
@@ -148,15 +155,15 @@ public sealed record RunResult
     public required string YAxis { get; init; }
     public required int Model1PointCount { get; init; }
     public required int Model2PointCount { get; init; }
-    public required string Model1Sha256 { get; init; }
-    public required string Model2Sha256 { get; init; }
+    public string? Model1Sha256 { get; init; }
+    public string? Model2Sha256 { get; init; }
     public string? ExpectedModel1Sha256 { get; init; }
     public string? ExpectedModel2Sha256 { get; init; }
-    public required bool Model1MatchesExpected { get; init; }
-    public required bool Model2MatchesExpected { get; init; }
-    public required double SampleX { get; init; }
-    public required double SampleY { get; init; }
-    public required int ExcelProcessId { get; init; }
+    public bool? Model1MatchesExpected { get; init; }
+    public bool? Model2MatchesExpected { get; init; }
+    public double? SampleX { get; init; }
+    public double? SampleY { get; init; }
+    public int? ExcelProcessId { get; init; }
     public required IReadOnlyList<SeriesPoint> Model1Points { get; init; }
     public required IReadOnlyList<SeriesPoint> Model2Points { get; init; }
     public required IReadOnlyList<double> ModelAges { get; init; }
@@ -197,4 +204,121 @@ public sealed record SeriesPoint
     public required int Index { get; init; }
     public required double X { get; init; }
     public required double Y { get; init; }
+}
+
+public sealed record ExpectedSeriesPoint
+{
+    public required double X { get; init; }
+    public required double Y { get; init; }
+}
+
+public sealed record ToleranceConfigurationFile
+{
+    public ComparisonToleranceDefinition? Comparison { get; init; }
+}
+
+public sealed record ComparisonToleranceDefinition
+{
+    public double? TracerlpmAbsolute { get; init; }
+    public double? TracerlpmRelative { get; init; }
+}
+
+public sealed record QualificationResult
+{
+    public required string Status { get; init; }
+    public required string Reason { get; init; }
+    public ComparisonTolerances? Tolerances { get; init; }
+    public NumericalComparisonResult? NumericalComparison { get; init; }
+}
+
+public sealed record ComparisonTolerances
+{
+    public required double Absolute { get; init; }
+    public required double Relative { get; init; }
+    public required string Rule { get; init; }
+}
+
+public sealed record NumericalComparisonResult
+{
+    public required bool Matches { get; init; }
+    public required SeriesComparisonResult Model1 { get; init; }
+    public required SeriesComparisonResult Model2 { get; init; }
+}
+
+public sealed record SeriesComparisonResult
+{
+    public required bool Matches { get; init; }
+    public required int ActualPointCount { get; init; }
+    public required int ExpectedPointCount { get; init; }
+    public required int ComparedValueCount { get; init; }
+    public required int FailedValueCount { get; init; }
+    public double? MaximumAbsoluteDifference { get; init; }
+    public double? MaximumRelativeDifference { get; init; }
+    public ComparisonFailure? FirstFailure { get; init; }
+}
+
+public sealed record ComparisonFailure
+{
+    public required int PointIndex { get; init; }
+    public required string Coordinate { get; init; }
+    public required double Expected { get; init; }
+    public required double Actual { get; init; }
+    public required double AbsoluteDifference { get; init; }
+    public required double AllowedDifference { get; init; }
+}
+
+public sealed record ExactHashComparisonResult
+{
+    public required bool Enabled { get; init; }
+    public bool? Matches { get; init; }
+    public bool? Model1Matches { get; init; }
+    public bool? Model2Matches { get; init; }
+}
+
+public sealed record ExecutionError
+{
+    public required string Code { get; init; }
+    public required string ExceptionType { get; init; }
+    public required string Message { get; init; }
+    public required int HResult { get; init; }
+    public string? Details { get; init; }
+}
+
+public sealed record OutputAssessment
+{
+    public required string Status { get; init; }
+    public required QualificationResult Qualification { get; init; }
+    public required ExactHashComparisonResult ExactHashComparison { get; init; }
+}
+
+public sealed record BatchManifest
+{
+    public required int SchemaVersion { get; init; }
+    public required string ManifestId { get; init; }
+    public required DateTimeOffset GeneratedAt { get; init; }
+    public required string Status { get; init; }
+    public required BatchCounts Counts { get; init; }
+    public required IReadOnlyList<BatchManifestCase> Cases { get; init; }
+}
+
+public sealed record BatchCounts
+{
+    public required int Total { get; init; }
+    public required int Success { get; init; }
+    public required int TechnicalFailure { get; init; }
+    public required int InvalidOutput { get; init; }
+    public required int Qualified { get; init; }
+    public required int NotQualified { get; init; }
+}
+
+public sealed record BatchManifestCase
+{
+    public required string CaseId { get; init; }
+    public required string RunId { get; init; }
+    public required string Status { get; init; }
+    public required string QualificationStatus { get; init; }
+    public required string QualificationReason { get; init; }
+    public string? ErrorCode { get; init; }
+    public required string ResultJson { get; init; }
+    public required string SeriesCsv { get; init; }
 }

@@ -5,7 +5,10 @@
 """Cross-check prose contracts that are not exercised by Sphinx."""
 
 import ast
+import hashlib
 import json
+import re
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +16,121 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _first_python_block(section: str) -> str:
     return section.split("```python", 1)[1].split("```", 1)[0].strip()
+
+
+def _sha256(path: Path) -> str:
+    value = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            value.update(block)
+    return value.hexdigest()
+
+
+def test_scientific_documentation_figures_are_current_and_traceable() -> None:
+    """Keep explanatory figures tied to reviewed numerical evidence."""
+    figure_source = (ROOT / "docs/figures/figure1_overview.md").read_text(
+        encoding="utf-8"
+    )
+    provenance = json.loads(
+        (ROOT / "docs/figures/example_figures_provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    for label in (
+        "Deterministic inversion",
+        "Simplex / FUQ",
+        "Metropolis-Hastings",
+        "target fingerprint",
+        "checksums, manifest",
+    ):
+        assert label in figure_source
+    assert "Calibration (Metropolis-Hastings)" not in figure_source
+
+    assert provenance["schema_version"] == 1
+    assert len(provenance["figures"]) == 3
+    for record in provenance["figures"]:
+        figure = ROOT / "docs/figures" / record["documentation_file"]
+        generator = ROOT / record["source_generator"]
+        assert figure.is_file()
+        assert generator.is_file()
+        assert _sha256(figure) == record["sha256"]
+
+
+def test_scientific_overview_matches_finite_measure_and_objective_units() -> None:
+    """Prevent compact overview prose from contradicting normative equations."""
+    overview = (ROOT / "docs/scientific-overview.md").read_text(encoding="utf-8")
+    methods = (ROOT / "docs/scientific-methods.md").read_text(encoding="utf-8")
+
+    assert "\\int_0^{T_{max}}K(t,\\tau)\\,dF_\\theta(\\tau)" in overview
+    assert "older probability mass" in overview
+    assert "is not renormalized" in overview
+    assert "\\int_0^\\infty C_{in}" not in overview
+    assert "`invert_lpm()`" in overview
+    assert "Simplex/FUQ" in overview
+    assert "absolute L1 objective retains the" in methods
+    assert "absolute squared-L2 objective retains its square" in methods
+    assert "$F$ and all objective values are dimensionless" not in methods
+
+
+def test_lpm_reference_covers_every_packaged_model_in_both_tables() -> None:
+    """Keep the scientific summary and packaged-range table complete."""
+    reference = (ROOT / "docs/science/lpm-reference.md").read_text(encoding="utf-8")
+    summary, remainder = reference.split("## Mathematical definitions", 1)
+    _, ranges = remainder.split("## Packaged calibration ranges", 1)
+    ranges, _ = ranges.split("## Parameter conventions that require care", 1)
+    pattern = re.compile(r"^\| `([^`]+)` \|", flags=re.MULTILINE)
+    packaged = {
+        path.name
+        for path in (ROOT / "data_core/data_lpm").iterdir()
+        if path.is_dir() and (path / "params.yaml").is_file()
+    }
+
+    assert set(pattern.findall(summary)) == packaged
+    assert set(pattern.findall(ranges)) == packaged
+
+
+def test_radioactive_tracer_pages_are_in_the_published_documentation_tree() -> None:
+    guide = (ROOT / "docs/user-guide/radioactive-tracer-pairs.md").read_text(
+        encoding="utf-8"
+    )
+    user_index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    api_index = (ROOT / "docs/api/index.md").read_text(encoding="utf-8")
+    public_api = (ROOT / "docs/reference/public-api.md").read_text(encoding="utf-8")
+    release = (ROOT / "docs/dev/releasing.md").read_text(encoding="utf-8")
+
+    assert "radioactive-tracer-pairs" in user_index
+    assert "   pyages.tracer\n" in api_index
+    assert "pyages.tracer.tracer_from_data" not in api_index
+    assert "pyages.tracer.parent_daughter" not in api_index
+    assert "pyages.tracer.response_scale" not in api_index
+    assert "build_tritium_helium_tracers" in public_api
+    assert "uniform_response_scale" in public_api
+    assert "currently a Python interface" in guide
+    assert "krypton81.scientific_scope" in guide
+    assert "/en/latest/user-guide/radioactive-tracer-pairs.html" in release
+    assert "/api/generated/pyages.tracer.html" in release
+    assert "pyages.tracer.tracer_root" not in release
+
+
+def test_radioactive_tracer_guide_runs_its_complete_public_examples() -> None:
+    guide = (ROOT / "docs/user-guide/radioactive-tracer-pairs.md").read_text(
+        encoding="utf-8"
+    )
+    blocks = [
+        fragment.split("```", 1)[0].strip() for fragment in guide.split("```python")[1:]
+    ]
+    namespace: dict[str, object] = {}
+
+    # Blocks 1 and 3 construct and convolve the coupled pair. Blocks 5 and 6
+    # construct ideal krypton-81 and inspect its interpretation record. Other
+    # blocks deliberately continue from caller-owned objects or observations.
+    for index in (1, 3, 5, 6):
+        exec(blocks[index], namespace)  # noqa: S102 - maintained local examples
+
+    assert namespace["remaining"] == 0.5
+    assert len(namespace["modeled"]) == 2
+    assert namespace["scope"]["model"] == ("ideal_constant_recharge_radioactive_decay")
 
 
 def test_article_evidence_roots_are_consolidated() -> None:
@@ -48,6 +166,114 @@ def test_lpm_extension_examples_include_the_continuous_convolution_contract() ->
     compile(_first_python_block(lognormal_example), "adding-lpm:lognormal", "exec")
 
 
+def test_extension_and_testing_guides_are_published_and_actionable() -> None:
+    """Keep LPM, tracer, test, and Read the Docs guidance connected."""
+    user_index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    extension = (ROOT / "docs/user-guide/extending.md").read_text(encoding="utf-8")
+    lpm = (ROOT / "docs/user-guide/adding-lpm.md").read_text(encoding="utf-8")
+    tracer = (ROOT / "docs/user-guide/adding-tracer.md").read_text(encoding="utf-8")
+    testing = (ROOT / "docs/dev/testing.md").read_text(encoding="utf-8")
+    read_the_docs = (ROOT / ".readthedocs.yaml").read_text(encoding="utf-8")
+    docs_home = (ROOT / "docs/index.md").read_text(encoding="utf-8")
+
+    assert user_index.index("extending") < user_index.index("adding-lpm")
+    assert "pyages new lpm my_model --base scipy" in extension
+    assert "pyages new tracer my_tracer --layout plugin" in extension
+    assert "pyages check lpm my_model" in extension
+    assert "pyages check tracer my_tracer" in extension
+    assert "not proof" in extension
+    assert "pyages check lpm weibull" in lpm
+    assert "tests/lpm/test_extended_distribution_families.py" in lpm
+    assert "pyages check tracer mytracer" in tracer
+    assert "tests/tracer/test_tracer_checks.py" in tracer
+    assert "## Extension test recipes" in testing
+    assert "tests/examples/test_extended_lpm_families.py" in testing
+    assert "fail_on_warning: true" in read_the_docs
+    assert "## Capabilities included in PyAges 1.0.2" in docs_home
+    assert "examples/extended-lpm-families" in docs_home
+    assert "examples/mixture-recovery" in docs_home
+    assert "user-guide/radioactive-tracer-pairs" in docs_home
+    assert "user-guide/extending" in docs_home
+
+
+def test_tracer_user_guides_use_the_single_public_facade() -> None:
+    """Prevent implementation-module imports from becoming user guidance."""
+    guide_paths = (
+        ROOT / "docs/user-guide/adding-lpm.md",
+        ROOT / "docs/user-guide/adding-tracer.md",
+        ROOT / "docs/user-guide/convolution.md",
+        ROOT / "docs/user-guide/external-tracers.md",
+        ROOT / "docs/user-guide/radioactive-tracer-pairs.md",
+    )
+    guides = "\n".join(path.read_text(encoding="utf-8") for path in guide_paths)
+
+    assert "from pyages.tracer import" in guides
+    assert "pyages.tracer.tracer_from_data" not in guides
+    assert "pyages.tracer.parent_daughter" not in guides
+    assert "pyages.tracer.response_scale" not in guides
+    assert "pyages.tracer.tracer_root" not in guides
+
+
+def test_external_lpm_guides_are_navigable_and_task_oriented() -> None:
+    """Keep the quickstart, reference, example, and user-guide index connected."""
+    index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    quickstart = (ROOT / "docs/user-guide/external-lpm-quickstart.md").read_text(
+        encoding="utf-8"
+    )
+    reference = (ROOT / "docs/user-guide/external-lpm-models.md").read_text(
+        encoding="utf-8"
+    )
+    parameter_reference = (ROOT / "docs/user-guide/adding-lpm.md").read_text(
+        encoding="utf-8"
+    )
+    example_readmes = tuple(
+        (ROOT / relative_path).read_text(encoding="utf-8")
+        for relative_path in (
+            "examples/templates/external_lpm_plugin/README.md",
+            "examples/templates/external_lpm_plugin_scipy/README.md",
+        )
+    )
+
+    assert index.index("external-lpm-quickstart") < index.index("external-lpm-models")
+    assert "pyages new lpm my_model --layout plugin" in quickstart
+    assert "pyages check lpm my_model" in quickstart
+    assert "scientifically appropriate" in quickstart
+    assert "Mental model: an installed catalogue entry" in reference
+    assert "Parameter-directory precedence" in reference
+    assert "actual temporary installations" in reference
+    assert "Compare the two maintained examples" in quickstart
+    assert "external_lpm_plugin_scipy" in quickstart
+    assert "`min_inclusive: false` means `value > min`" in quickstart
+    assert "external-lpm-integration-checking" in quickstart
+    assert "(lpm-parameter-file-reference)=" in parameter_reference
+    assert "Mathematical domain and calibration range" in parameter_reference
+    for example in example_readmes:
+        assert "## Read the files in this order" in example
+        assert "Ce répertoire" not in example
+    scipy_example = example_readmes[1]
+    assert "## Understand the model step by step" in scipy_example
+    assert "## Read `params.yaml`" in scipy_example
+    assert "## Understand the tests" in scipy_example
+
+
+def test_external_lpm_examples_publish_complete_compatible_metadata() -> None:
+    """Keep both maintained plugin packages installable with the public LPM API."""
+    for relative_path in (
+        "examples/templates/external_lpm_plugin/pyproject.toml",
+        "examples/templates/external_lpm_plugin_scipy/pyproject.toml",
+    ):
+        pyproject_path = ROOT / relative_path
+        pyproject = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+        project = pyproject["project"]
+
+        assert "pyages>=1.0.2,<2" in project["dependencies"]
+        assert project["readme"] == "README.md"
+        assert project["license"] == "CECILL-2.1"
+        assert project["authors"]
+        assert set(project["urls"]) == {"Documentation", "Source"}
+        assert pyproject["project"]["entry-points"]["pyages.lpms"]
+
+
 def test_readmes_describe_configurable_temporal_result_layout() -> None:
     for relative_path in ("README.md", "scripts/README.md"):
         document = (ROOT / relative_path).read_text(encoding="utf-8")
@@ -75,6 +301,64 @@ def test_site_studies_are_discoverable_without_becoming_packaged_api() -> None:
     assert "not installed in the PyAges" in studies
     assert "sites/ploemeur/studies/HYP-26-0172/README.md" in ploemeur
     assert "not installed with the `pyages` wheel" in local
+
+
+def test_hydrologist_routes_explain_examples_and_cite_external_sources() -> None:
+    """Keep the public guide interpretive, referenced, and free of audit clutter."""
+    home = (ROOT / "docs/index.md").read_text(encoding="utf-8")
+    running = (ROOT / "docs/user-guide/running-examples.md").read_text(encoding="utf-8")
+    literature = (ROOT / "docs/reference/scientific-literature.md").read_text(
+        encoding="utf-8"
+    )
+    reference_index = (ROOT / "docs/reference/index.md").read_text(encoding="utf-8")
+    reports = (ROOT / "docs/reports/index.md").read_text(encoding="utf-8")
+    archive = (ROOT / "docs/archive/index.md").read_text(encoding="utf-8")
+    contextual_pages = "\n".join(
+        (ROOT / relative_path).read_text(encoding="utf-8")
+        for relative_path in (
+            "docs/scientific-overview.md",
+            "docs/science/forward-model.md",
+            "docs/science/lpm-reference.md",
+            "docs/science/case-studies.md",
+        )
+    )
+
+    for heading in (
+        "## Which example should I use?",
+        "### Meaning of the configuration parameters",
+        "### Meaning of the temporal parameters",
+        "## Example 4: Albuquerque (a useful negative result)",
+    ):
+        assert heading in running
+    for field in (
+        "`data.missing_error_rel`",
+        "`lpm.models`",
+        "`workflow.mode`",
+        "`posterior_draw_count`",
+        "`burn_in`",
+        "`thinning`",
+        "`prior_option`",
+    ):
+        assert field in running
+
+    for doi in (
+        "10.1007/978-1-4615-4557-6",
+        "10.1016/0022-1694(82)90147-0",
+        "10.3133/tm4F3",
+        "10.1007/s10040-011-0810-6",
+        "10.1002/2013WR014012",
+        "10.1214/20-BA1221",
+    ):
+        assert doi in literature
+    assert "scientific-literature" in reference_index
+    assert contextual_pages.count("reference/scientific-literature") >= 3
+
+    assert "reports/index" not in home
+    assert "archive/index" not in home
+    assert reports.startswith(":orphan:")
+    assert archive.startswith(":orphan:")
+    assert ":hidden:" in reports
+    assert ":hidden:" in archive
 
 
 def test_reproduction_docs_distinguish_historical_and_fresh_evidence() -> None:
@@ -239,6 +523,33 @@ def test_contributor_extension_contract_is_navigable_and_compilable() -> None:
     compile(_first_python_block(document), "extending-calibration-workflows", "exec")
 
 
+def test_developer_architecture_is_visual_and_preserves_detailed_routes() -> None:
+    """Keep code orientation visual without hiding the retained technical record."""
+    dev_index = (ROOT / "docs/dev/index.md").read_text(encoding="utf-8")
+    code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
+    architecture = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
+    versioning = (ROOT / "docs/dev/versioning-citation.md").read_text(encoding="utf-8")
+
+    for route in (
+        "{doc}`../architecture`",
+        "{doc}`../reference/public-api`",
+        "{doc}`../api/index`",
+        "{doc}`../reports/index`",
+        "{doc}`../archive/index`",
+    ):
+        assert route in dev_index
+    assert "(developer-run-sequence)=" in code_tour
+    assert "sequenceDiagram" in code_tour
+    assert "run_calibration_methods(request)" in code_tour
+    assert "write manifest last" in code_tour
+    assert "Package dependency diagram" in architecture
+    assert "Runtime diagram" in architecture
+    assert "Exhaustive UML class diagrams are intentionally omitted" in architecture
+    assert "one current release identity: ``1.0.2``" in versioning
+    assert "former ``2.0.0`` development label was an error" in versioning
+    assert "fresh ``1.0.2`` campaign" in versioning
+
+
 def test_developer_onboarding_is_navigable_and_environment_safe() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
@@ -353,7 +664,87 @@ def test_calibration_guide_covers_operational_and_scientific_gates() -> None:
     assert "retained_sample_count" in document
     assert "result_manifest.json" in document
     assert "split-$\\hat R$" in document
-    assert "Only `CalibrationProblem`" in document
+    assert "`CalibrationProblem`, `ObjectiveSpec`, `invert_lpm()`" in document
+    assert "only residual scoring changes" in document
+
+
+def test_fixed_parameter_calibration_is_visible_from_entry_points() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    examples = (ROOT / "examples/README.md").read_text(encoding="utf-8")
+    calibration = (ROOT / "docs/user-guide/calibration.md").read_text(encoding="utf-8")
+    configuration = (ROOT / "docs/user-guide/configuration.md").read_text(
+        encoding="utf-8"
+    )
+    outputs = (ROOT / "docs/reference/outputs.md").read_text(encoding="utf-8")
+    code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
+    command = "pyages run examples/natural/ploemeur/exemple_ploemeur_fixed_shift.yaml"
+
+    assert "## Fixed-parameter calibration" in readme
+    assert command in readme
+    assert "calibration.fixed_parameters" in examples
+    assert "## Fit only selected parameters" in calibration
+    assert command in configuration
+    assert "fixed_parameter_<name>" in configuration
+    assert "free model parameters" in outputs
+    assert "LpmBase.configure_fixed_parameters()" in code_tour
+
+
+def test_temporal_documentation_describes_shared_calibration_execution() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    cli = (ROOT / "docs/user-guide/cli-flags.md").read_text(encoding="utf-8")
+    configuration = (ROOT / "docs/user-guide/configuration.md").read_text(
+        encoding="utf-8"
+    )
+    outputs = (ROOT / "docs/reference/outputs.md").read_text(encoding="utf-8")
+    code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
+    extending = (ROOT / "docs/dev/extending-calibration-workflows.md").read_text(
+        encoding="utf-8"
+    )
+
+    combined = "\n".join((readme, cli, configuration, outputs, code_tour, extending))
+    assert "Temporal calibration launcher" in readme
+    assert "deterministic inversion" in combined
+    assert "Simplex/FUQ" in combined
+    assert "ResultLayout" in combined
+    assert "run_calibration_methods()" in combined
+    assert "Workflow execution vocabulary" in code_tour
+    assert "common method dispatcher" not in combined
+    assert "temporal/reporting.py" in code_tour
+    assert "historical MH calibration tables remain" in readme
+    assert "directly in `<case>/<lpm>/`" in outputs
+    assert "temporal inference remains MH" not in combined
+    assert "canonical multi-date MH workflow" not in combined
+    assert "Temporal MH launcher" not in combined
+
+
+def test_architecture_explains_remaining_inheritance_and_workflow_roles() -> None:
+    architecture = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
+    code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
+
+    assert "### Inheritance policy" in architecture
+    for contract in ("BaseConfigModel", "LpmBase", "Protocol", "FrozenMapping"):
+        assert contract in architecture
+    for role in (
+        "**runner**",
+        "**workflow calibration adapter**",
+        "**`run_calibration_methods()`**",
+        "**`ResultLayout`**",
+        "**reporting**",
+    ):
+        assert role in code_tour
+
+
+def test_deterministic_inversion_is_navigable_for_contributors() -> None:
+    code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
+    architecture = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
+    inventory = (ROOT / "docs/dev/test-inventory.md").read_text(encoding="utf-8")
+
+    for document in (code_tour, architecture):
+        assert "ObjectiveSpec" in document
+        assert "invert_lpm" in document
+        assert "deterministic" in document.lower()
+    assert "`tests/calibration/test_inversion.py`" in inventory
+    assert "`tests/calibration/test_objective_metrics.py`" in inventory
 
 
 def test_generic_multichain_archive_is_documented_outside_article_tooling() -> None:
