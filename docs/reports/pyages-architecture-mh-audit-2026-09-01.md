@@ -287,6 +287,9 @@ calibration/
 config/
 ├── models.py                  façade des modèles de configuration
 ├── _models_base.py            base, chemins, nombres non booléens
+├── _models_calibration.py     contrôles partagés des méthodes
+├── _models_single_date.py     schéma du workflow mono-date
+├── _models_temporal.py        schéma du workflow temporel
 └── _models_cli.py             modèles CLI/check
 
 workflows/runtime/

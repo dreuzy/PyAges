@@ -2,16 +2,50 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Discover built-in and installed external LPMs without eager plugin imports.
+"""Connect each public LPM name to the Python class that implements it.
 
-Built-in models retain their simple ``@register_lpm`` decorator. External
-packages advertise definitions through the standard ``pyages.lpms`` entry-point
-group. Entry-point metadata is catalogued immediately, but external code is
-loaded only when its model is built, inspected explicitly, or checked.
+A user asks for a model with a short name such as ``exp_shifted`` or ``ig``.
+The object called a *registry* in the code acts like a catalogue: it knows which
+Python class provides that name and where the accompanying parameter sheet
+lives. A class is the Python recipe used to construct a model.
 
-One canonical name may have exactly one provider. A built-in/external or
-external/external collision makes that name unusable while leaving unrelated
-models available.
+The complete hand-off can be read as::
+
+    "exp_shifted" -> registry.py -> class + parameter directory
+                  -> factory.py  -> constructed LPM
+
+Concrete example
+----------------
+When another part of PyAges calls ``build_lpm("exp_shifted")``:
+
+1. the file ``models/exponential_shifted.py`` has already associated the name
+   ``"exp_shifted"`` with the class ``ExponentialShiftedLpm``;
+2. :func:`get_lpm_definition` returns that class, the parent directory of
+   ``exp_shifted/params.yaml``, and the PyAges version;
+3. ``factory.py`` creates the model from those pieces;
+4. only then does the model read and check its parameter sheet.
+
+This file therefore performs the catalogue work. It does **not** calculate the
+probability density or the fraction of water below an age, read the contents of
+``params.yaml``, calibrate a model, or combine the model with a tracer history.
+
+Built-in and external models
+----------------------------
+Models shipped with PyAges associate their class with a name by placing
+``@register_lpm("model_name")`` immediately above the class definition. This
+``@...`` line is called a *decorator*: Python runs it when the model file is
+loaded.
+
+A separately installed package can advertise another model through an
+installation marker named ``pyages.lpms``. Python calls such a marker an
+*entry point*. The external package is often called a *plugin*; here that
+simply means an add-on installed separately from PyAges. PyAges can list its
+advertised name without running its model code. It loads the add-on only when a
+user actually chooses that model.
+
+One name must have one clear owner. If two installed packages both claim
+``my_model``, PyAges reports the conflict instead of choosing one according to
+installation order, which would make scientific results unpredictable.
 """
 
 from __future__ import annotations
@@ -26,6 +60,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Literal, TypeVar, cast
 
 from pyages import __version__
+from pyages._extension_catalog import (
+    ExtensionCatalog,
+    ExternalProvider,
+)
 from pyages.config.paths import DIRECTORY_LPM_DATA
 from pyages.lpm.extensions import (
     LPM_ENTRY_POINT_GROUP,
@@ -38,12 +76,31 @@ if TYPE_CHECKING:
 
 
 RegisteredLpm = TypeVar("RegisteredLpm")
+# The variable name uses the usual programming term "canonical". In the prose
+# below, this simply means the single spelling that PyAges accepts.
 _CANONICAL_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 @dataclass(frozen=True, slots=True)
 class LpmCatalogItem:
-    """Describe one advertised model without loading external Python code.
+    """Describe one model name visible in the current PyAges installation.
+
+    This is a catalogue row, not a constructed LPM. It can say that a name is
+    available, invalid, or claimed by several packages before any external
+    model code is executed.
+
+    For example, the built-in model might produce a row equivalent to::
+
+        LpmCatalogItem(
+            name="exp_shifted",
+            status="available",
+            providers=("pyages 1.2.3 (built-in)",),
+            targets=("pyages.lpm.models.exponential_shifted:ExponentialShiftedLpm",),
+            built_in=True,
+        )
+
+    This row answers "where would the model come from?". It is not the model
+    itself and contains no parameter values.
 
     Parameters
     ----------
@@ -51,19 +108,22 @@ class LpmCatalogItem:
         Entry-point or built-in registration name.
     status : {"available", "conflict", "invalid"}
         Whether the name has one unambiguous advertisement, several competing
-        providers, or syntax incompatible with the canonical ``snake_case``
-        convention. External code is not loaded to prove runtime usability.
+        packages, or an invalid spelling. The required spelling starts with a
+        lowercase letter and then uses only lowercase letters, digits, and
+        underscores, as in ``exp_shifted``. External code is not loaded yet.
     providers : tuple of str
-        Human-readable distribution names and versions claiming the name.
+        Human-readable package names and versions claiming the name.
     targets : tuple of str
-        Corresponding ``module:object`` targets or built-in class addresses.
+        Corresponding Python addresses, written ``module:object``, or built-in
+        class addresses.
     built_in : bool
-        Whether PyAges itself is one of the providers.
+        Whether PyAges itself is one of the supplying packages.
 
     Notes
     -----
-    Catalogue rows intentionally contain metadata only. They are safe for
-    ``pyages list lpms`` even when an installed plugin cannot be imported.
+    Catalogue rows intentionally contain only names, versions, and addresses.
+    They are safe for ``pyages list lpms`` even when an installed add-on cannot
+    be loaded.
     """
 
     name: str
@@ -75,12 +135,15 @@ class LpmCatalogItem:
 
 @dataclass(frozen=True, slots=True)
 class ResolvedLpmDefinition:
-    """Combine a validated model definition with provider identity.
+    """Give the factory everything needed after one model name is selected.
 
-    The registry creates this record after resolving conflicts and, for an
-    external model, loading and validating the selected entry point. The
-    factory consumes it to choose parameter data and attach reproducible
-    provenance to the constructed model.
+    The record identifies the class to construct, its parameter-sheet root, and
+    the package and version supplying it. The construction function uses these
+    facts to build the LPM and record a reproducible identity card.
+
+    Compared with :class:`LpmCatalogItem`, this is the usable result: an
+    external class has now been loaded and checked, or a built-in class has
+    been found. The LPM itself has still not been constructed.
     """
 
     name: str
@@ -90,54 +153,44 @@ class ResolvedLpmDefinition:
     entry_point_target: str | None
 
 
-@dataclass(frozen=True, slots=True)
-class _ExternalCandidate:
-    """Retain one external advertisement before its target is imported.
-
-    ``entry_point`` supplies the lazy ``load()`` operation. Distribution name
-    and version are copied during discovery so listing and conflict messages do
-    not need to execute plugin code.
-    """
-
-    entry_point: metadata.EntryPoint
-    provider_distribution: str
-    provider_version: str
-
-    @property
-    def target(self) -> str:
-        """Return the advertised ``module:object`` address without importing it.
-
-        Reading this string is safe during catalogue listing: it comes from
-        installed package metadata and therefore does not execute provider code.
-        """
-        return self.entry_point.value
-
-
-_LPM_REGISTRY: dict[str, type[LpmBase]] = {}
-_EXTERNAL_CANDIDATES: dict[str, list[_ExternalCandidate]] = {}
-_LOADED_DEFINITIONS: dict[str, ResolvedLpmDefinition] = {}
+# The catalogue keeps three different stages separate:
+#
+# * builtins: actual classes shipped inside PyAges;
+# * external: installed advertisements whose model code has not yet run;
+# * loaded: definitions already loaded and checked after a model was selected.
+#
+# Keeping external advertisements separate lets "pyages list lpms" remain
+# useful even if one optional package is broken.
+_catalog = ExtensionCatalog[type, ResolvedLpmDefinition](
+    builtin_provider=lambda _name, _model: f"pyages {__version__} (built-in)",
+    builtin_target=lambda _name, model: f"{model.__module__}:{model.__qualname__}",
+)
+_LPM_REGISTRY = cast("dict[str, type[LpmBase]]", _catalog.builtins)
+_EXTERNAL_CANDIDATES = _catalog.external
+_LOADED_DEFINITIONS = _catalog.loaded
 _builtins_discovered = False
-_entry_points_discovered = False
 
 
 class LpmRegistryError(ValueError):
-    """Base class for actionable failures at the LPM extension boundary.
+    """Common error type for failures while finding an LPM implementation.
 
-    Callers may catch this class when they want one error path for unknown
-    names, conflicting providers, import failures, and invalid definitions.
+    Calling code may catch this class when it wants to handle unknown names,
+    packages claiming the same name, loading failures, and invalid definitions
+    in the same place.
     """
 
 
 class UnknownLPMType(LpmRegistryError):
-    """Report that no built-in model or installed provider advertises a name.
+    """Report that no built-in model or installed package advertises a name.
 
     The message includes the conflict-free names visible in the current
-    environment so a CLI or API caller can correct the requested identifier.
+    installation so a command-line or Python user can correct the requested
+    name.
     """
 
 
 class LpmNameConflict(LpmRegistryError):
-    """Report several installed distributions claiming one canonical name.
+    """Report several installed packages claiming the same model name.
 
     PyAges does not select a winner implicitly because installation order is
     not a reliable or scientifically meaningful precedence rule.
@@ -145,33 +198,35 @@ class LpmNameConflict(LpmRegistryError):
 
 
 class LpmPluginLoadError(LpmRegistryError):
-    """Wrap an exception raised while importing one selected plugin target.
+    """Report a problem while loading the Python object for one selected add-on.
 
-    Discovery itself remains metadata-only; this error is raised only when a
-    caller asks to construct or otherwise load the advertised model.
+    Listing the advertised names does not load their code. This error is raised
+    only when a caller selects this particular model.
     """
 
 
 class InvalidLpmPlugin(LpmRegistryError):
-    """Report a loaded provider that violates the public extension contract.
+    """Report an add-on that does not satisfy the published extension rules.
 
-    Typical causes are a mismatched canonical name, a non-``LpmBase`` model
-    class, or a missing parameter-resource directory.
+    Typical causes are a mismatched model name, a class that is not based on
+    ``LpmBase``, or a missing parameter directory.
     """
 
 
 def _validate_canonical_name(name: str) -> None:
-    """Require the single naming convention shared by APIs and entry points.
+    """Require one unambiguous spelling wherever an LPM name appears.
 
-    A canonical name starts with a lowercase letter and then contains only
-    lowercase letters, digits, or underscores. Using one portable spelling for
-    registry keys, YAML directories, configuration, and package metadata
-    prevents platform-dependent lookup behavior.
+    The single accepted spelling starts with a lowercase letter and then
+    contains only lowercase letters, digits, or underscores. Python commonly
+    calls this style ``snake_case``. Using one spelling for catalogue keys,
+    YAML directories, configuration, and installed-package information
+    prevents ``Exp-Shifted``, ``exp shifted``, and ``exp_shifted`` from being
+    mistaken for different or equivalent models in different places.
 
     Raises
     ------
     ValueError
-        If ``name`` is not a string in canonical ``snake_case`` form.
+        If ``name`` does not follow the lowercase-and-underscores rule above.
     """
     if not isinstance(name, str) or _CANONICAL_NAME.fullmatch(name) is None:
         raise ValueError(
@@ -183,18 +238,30 @@ def _validate_canonical_name(name: str) -> None:
 def register_lpm(
     name: str,
 ) -> Callable[[type[RegisteredLpm]], type[RegisteredLpm]]:
-    """Create the decorator that registers one model shipped inside PyAges.
+    """Associate a built-in model class with its public configuration name.
+
+    The relevant part of the shifted-exponential file looks like::
+
+        @register_lpm("exp_shifted")
+        class ExponentialShiftedLpm(LpmScipy):
+            ...
+
+    When Python loads that file, the ``@register_lpm(...)`` line stores the
+    association ``"exp_shifted" -> ExponentialShiftedLpm`` in this catalogue.
+    A later call to ``build_lpm("exp_shifted")`` can then find the class without
+    knowing its file or class name.
 
     Parameters
     ----------
     name : str
-        Canonical public model name. The same name must be used by the model
+        Single accepted public model name. The same name must be used by the model
         constructor and its ``data_core/data_lpm/<name>/params.yaml`` path.
 
     Returns
     -------
     callable
-        Class decorator that stores the class and returns it unchanged.
+        A function used by the ``@...`` line. It stores the class in the
+        catalogue, then returns the same class unchanged.
 
     Raises
     ------
@@ -203,18 +270,19 @@ def register_lpm(
 
     Notes
     -----
-    External packages must not call this decorator. They advertise an
-    :class:`~pyages.lpm.extensions.LpmDefinition` through ``pyages.lpms`` so
-    discovery can remain lazy and conflicts can be reported explicitly.
+    External packages do not call this class marker. They advertise an
+    :class:`~pyages.lpm.extensions.LpmDefinition` through the installed
+    ``pyages.lpms`` marker, so PyAges can list names without loading external
+    code and can report conflicts explicitly.
     """
     _validate_canonical_name(name)
 
     def decorator(cls: type[RegisteredLpm]) -> type[RegisteredLpm]:
-        """Store the decorated built-in class under ``name`` and return it.
+        """Place the model class in the built-in catalogue under ``name``.
 
-        Reapplying the decorator to the same class is harmless. A different
-        class using the same key raises immediately so the built-in registry
-        can never depend on import order.
+        Loading the same class twice is harmless. A different class using the
+        same name raises immediately: the model selected by a user must not
+        depend on which file happened to load first.
         """
         existing = _LPM_REGISTRY.get(name)
         if existing is not None and existing is not cls:
@@ -229,11 +297,11 @@ def register_lpm(
 
 
 def _discover_builtins() -> None:
-    """Import each built-in model module once so its decorator can run.
+    """Load every built-in model file once so its ``@register_lpm`` line runs.
 
-    The module scan is limited to :mod:`pyages.lpm.models`. The completion flag
-    avoids repeated imports on catalogue queries; Python's module cache remains
-    the final safeguard against executing a module twice.
+    Merely having a Python file on disk does not execute the class marker shown
+    above. This function visits the files in ``pyages/lpm/models`` so names such
+    as ``exp``, ``exp_shifted``, and ``dirac`` enter the catalogue.
     """
     global _builtins_discovered
     if _builtins_discovered:
@@ -245,95 +313,61 @@ def _discover_builtins() -> None:
     _builtins_discovered = True
 
 
-def _distribution_identity(entry_point: metadata.EntryPoint) -> tuple[str, str]:
-    """Extract provider distribution name and version from entry-point metadata.
-
-    Missing metadata is represented by ``"unknown"`` rather than making the
-    whole catalogue unavailable. The entry-point target is not loaded.
-    """
-    distribution = getattr(entry_point, "dist", None)
-    if distribution is None:
-        return "unknown", "unknown"
-    name = distribution.metadata.get("Name") or getattr(distribution, "name", None)
-    version = getattr(distribution, "version", None)
-    return str(name or "unknown"), str(version or "unknown")
-
-
 def _installed_entry_points() -> tuple[metadata.EntryPoint, ...]:
-    """Return installed advertisements from the sole supported LPM group.
-
-    Keeping this metadata query behind a function makes discovery testable and
-    centralizes the Python 3.12+ :mod:`importlib.metadata` API call.
-    """
+    """Return installed markers advertising external LPM packages."""
     return tuple(metadata.entry_points(group=LPM_ENTRY_POINT_GROUP))
 
 
 def _discover_entry_points() -> None:
-    """Cache external advertisements without importing their target modules.
+    """Remember external advertisements without yet running their model code.
 
-    Candidates are grouped by public name so duplicate providers can be shown
-    as a conflict before either provider executes. Repeated discovery calls are
-    no-ops for the lifetime of the process unless tests explicitly reset the
-    cache.
+    Grouping them by name reveals competing packages before either package is
+    trusted to construct a scientific model. At this stage PyAges stores only
+    facts provided during installation: model name, package, version, and the
+    Python address to load later.
     """
-    global _entry_points_discovered
-    if _entry_points_discovered:
-        return
-    candidates: dict[str, list[_ExternalCandidate]] = {}
-    for entry_point in _installed_entry_points():
-        provider_name, provider_version = _distribution_identity(entry_point)
-        candidates.setdefault(entry_point.name, []).append(
-            _ExternalCandidate(
-                entry_point=entry_point,
-                provider_distribution=provider_name,
-                provider_version=provider_version,
-            )
-        )
-    _EXTERNAL_CANDIDATES.clear()
-    _EXTERNAL_CANDIDATES.update(candidates)
-    _entry_points_discovered = True
+    _catalog.discover_entry_points(_installed_entry_points())
 
 
 def discover_lpms() -> None:
-    """Populate the complete process-local LPM catalogue.
+    """Collect the built-in and externally advertised LPM names.
 
-    Built-in modules are imported to execute their decorators. External
-    packages contribute metadata only at this stage; their code is loaded later
-    by :func:`get_lpm_definition` when a specific model is selected.
+    This function performs two deliberately different actions:
+
+    1. it loads PyAges's own model files so their ``@register_lpm`` lines run;
+    2. it reads the installed advertisements for external models but does not
+       load those models.
+
+    External code is loaded later by :func:`get_lpm_definition`, and only for
+    the particular model selected by the user.
     """
     _discover_builtins()
     _discover_entry_points()
 
 
 def _providers_for(name: str) -> tuple[str, ...]:
-    """Return display labels for every built-in or external provider of a name."""
-    providers: list[str] = []
-    if name in _LPM_REGISTRY:
-        providers.append(f"pyages {__version__} (built-in)")
-    providers.extend(
-        f"{candidate.provider_distribution} {candidate.provider_version}"
-        for candidate in _EXTERNAL_CANDIDATES.get(name, ())
-    )
-    return tuple(providers)
+    """Return display labels for every package supplying a model name."""
+    return _catalog.providers_for(name)
 
 
 def _targets_for(name: str) -> tuple[str, ...]:
-    """Return import targets aligned with :func:`_providers_for` output."""
-    targets: list[str] = []
-    built_in = _LPM_REGISTRY.get(name)
-    if built_in is not None:
-        targets.append(f"{built_in.__module__}:{built_in.__qualname__}")
-    targets.extend(candidate.target for candidate in _EXTERNAL_CANDIDATES.get(name, ()))
-    return tuple(targets)
+    """Return the Python addresses matching the supplying-package labels."""
+    return _catalog.targets_for(name)
 
 
 def _has_conflict(name: str) -> bool:
-    """Return whether more than one installed provider claims ``name``."""
-    return int(name in _LPM_REGISTRY) + len(_EXTERNAL_CANDIDATES.get(name, ())) > 1
+    """Return whether more than one installed package claims ``name``."""
+    return _catalog.has_conflict(name)
 
 
 def list_lpm_catalog() -> list[LpmCatalogItem]:
-    """Return a sorted metadata catalogue including unusable advertisements.
+    """Return every advertised name, including conflicts and invalid spellings.
+
+    Each name receives one of three plain statuses:
+
+    * ``available``: exactly one package supplies a correctly spelled name;
+    * ``conflict``: several packages claim the same correctly spelled name;
+    * ``invalid``: the name does not follow the lowercase spelling rule.
 
     Returns
     -------
@@ -346,9 +380,11 @@ def list_lpm_catalog() -> list[LpmCatalogItem]:
     names and conflicts so the CLI can explain why they are unavailable.
     """
     discover_lpms()
-    names = sorted(set(_LPM_REGISTRY) | set(_EXTERNAL_CANDIDATES))
+    names = _catalog.names()
     items: list[LpmCatalogItem] = []
     for name in names:
+        # A catalogue entry can fail for its spelling or because two packages
+        # claim it. Only a correctly spelled, uniquely supplied name is usable.
         valid_name = _CANONICAL_NAME.fullmatch(name) is not None
         status: Literal["available", "conflict", "invalid"]
         if not valid_name:
@@ -370,17 +406,17 @@ def list_lpm_catalog() -> list[LpmCatalogItem]:
 
 
 def list_available_lpms() -> list[str]:
-    """Return sorted names that have exactly one valid, unambiguous advertisement.
+    """Return the sorted model names that a user can safely select.
 
     Reading this list imports built-in modules but does not load external
-    entry-point targets. Invalid and conflicting advertisements are omitted and
-    remain visible through :func:`list_lpm_catalog`.
+    model code. Invalid and disputed names are omitted; the more detailed
+    :func:`list_lpm_catalog` still shows them and explains their status.
     """
     return [item.name for item in list_lpm_catalog() if item.status == "available"]
 
 
 def _unknown_lpm(name: str) -> UnknownLPMType:
-    """Build the standard unknown-model error with current available names."""
+    """Explain that a requested name is unknown and show valid alternatives."""
     available = ", ".join(list_available_lpms())
     return UnknownLPMType(
         f"Unknown LPM type: '{name}'. Available types: {available or '(none)'}"
@@ -389,26 +425,35 @@ def _unknown_lpm(name: str) -> UnknownLPMType:
 
 def _validate_external_definition(
     name: str,
-    candidate: _ExternalCandidate,
+    candidate: ExternalProvider,
     loaded: object,
 ) -> ResolvedLpmDefinition:
-    """Validate a loaded entry-point object and bind its provider metadata.
+    """Check that an external package supplies a constructible LPM and its data.
 
-    Validation covers the public record type, API version, inheritance from
-    :class:`LpmBase`, and presence of ``<name>/params.yaml``. Parsing the YAML
-    and matching its parameter names are deliberately deferred to normal model
-    construction so built-in and external providers use the same path.
+    After loading the selected external object, PyAges checks four concrete
+    requirements:
+
+    1. the object is an :class:`LpmDefinition` information sheet;
+    2. it follows the extension-rules version understood by this PyAges;
+    3. its model class is based on :class:`LpmBase` and can be constructed with
+       the parameter parent directory;
+    4. that directory contains ``<name>/params.yaml``.
+
+    The contents of the YAML file are checked later, when the model is actually
+    constructed, exactly as for a built-in model.
 
     Raises
     ------
     InvalidLpmPlugin
-        If any structural requirement of the external-provider contract fails.
+        If the external package misses any required element.
     """
     from pyages.lpm.core.lpm_base import LpmBase
 
+    # The installed address must lead to the small LpmDefinition information
+    # sheet, not directly to a class, function, or already constructed model.
     if not isinstance(loaded, LpmDefinition):
         raise InvalidLpmPlugin(
-            f"LPM plugin '{name}' from {candidate.provider_distribution} must expose "
+            f"LPM plugin '{name}' from {candidate.distribution} must expose "
             "an instance of pyages.lpm.extensions.LpmDefinition"
         )
     if (
@@ -419,6 +464,8 @@ def _validate_external_definition(
             f"LPM plugin '{name}' uses api_version={loaded.api_version}; "
             f"PyAges supports api_version={LPM_PLUGIN_API_VERSION}"
         )
+    # The supplied class must answer the common scientific questions defined by
+    # LpmBase, and it must be complete rather than only a partial base class.
     if not isinstance(loaded.model_class, type) or not issubclass(
         loaded.model_class, LpmBase
     ):
@@ -427,6 +474,9 @@ def _validate_external_definition(
         )
     if inspect.isabstract(loaded.model_class):
         raise InvalidLpmPlugin(f"LPM plugin '{name}' model_class must be concrete")
+
+    # PyAges must be able to create the model after choosing only its parameter
+    # parent directory; all scientific parameters therefore need defaults.
     parameter_directory = Path(loaded.parameter_directory)
     try:
         inspect.signature(loaded.model_class).bind(directory_lpm=parameter_directory)
@@ -435,6 +485,8 @@ def _validate_external_definition(
             f"LPM plugin '{name}' model_class must be constructible with only "
             "the keyword argument directory_lpm"
         ) from exc
+    # Check that the advertised directory has the expected file layout. The
+    # scientific contents of the file are checked during model construction.
     parameter_file = parameter_directory / name / "params.yaml"
     if not parameter_file.is_file():
         raise InvalidLpmPlugin(
@@ -443,43 +495,54 @@ def _validate_external_definition(
     return ResolvedLpmDefinition(
         name=name,
         definition=loaded,
-        provider_distribution=candidate.provider_distribution,
-        provider_version=candidate.provider_version,
+        provider_distribution=candidate.distribution,
+        provider_version=candidate.version,
         entry_point_target=candidate.target,
     )
 
 
 def get_lpm_definition(name: str) -> ResolvedLpmDefinition:
-    """Resolve one model name to a validated, provenance-ready definition.
+    """Find the single class and parameter root belonging to a model name.
 
-    The function first discovers metadata, rejects invalid or ambiguous names,
-    and returns a process-local cached result when available. Built-in classes
-    are wrapped in the same :class:`LpmDefinition` contract used by plugins.
-    For an external provider, only the selected entry point is imported and its
-    loaded object is validated before caching.
+    This is the main lookup used by ``factory.py``. It proceeds in this order:
+
+    1. collect all built-in names and installed external advertisements;
+    2. reject an invalid spelling, an unknown name, or a name claimed twice;
+    3. reuse an already checked definition when the same model was requested
+       earlier in this program;
+    4. for a built-in name, return the registered class and PyAges data root;
+    5. for an external name, load only that add-on and apply the four checks in
+       :func:`_validate_external_definition`.
+
+    The result tells the construction function what to build. No LPM object has
+    yet been created, and no YAML contents have yet been read.
 
     Parameters
     ----------
     name : str
-        Canonical model identifier used in configuration and ``build_lpm``.
+        Single accepted model name used in configuration and ``build_lpm``.
 
     Returns
     -------
     ResolvedLpmDefinition
-        Validated definition plus provider distribution, version, and target.
+        Checked definition plus supplying package, version, and Python address.
 
     Raises
     ------
     UnknownLPMType
-        If no unambiguous provider advertises ``name`` or its syntax is invalid.
+        If no single package advertises ``name`` or its spelling is invalid.
     LpmNameConflict
-        If several installed providers claim the same name.
+        If several installed packages claim the same name.
     LpmPluginLoadError
-        If importing the selected external target raises an exception.
+        If loading the selected external Python object raises an exception.
     InvalidLpmPlugin
-        If the loaded entry-point object violates the public plugin contract.
+        If the loaded object does not satisfy the published extension rules.
     """
+    # Fill the catalogue before trying to answer the lookup.
     discover_lpms()
+
+    # Reject spelling mistakes and ambiguous ownership before loading any
+    # external model code.
     if _CANONICAL_NAME.fullmatch(name) is None:
         raise _unknown_lpm(name)
     if _has_conflict(name):
@@ -488,10 +551,14 @@ def get_lpm_definition(name: str) -> ResolvedLpmDefinition:
             f"LPM name '{name}' is provided more than once: {providers}. "
             "Uninstall or rename one provider; PyAges will not choose silently."
         )
+    # If this model was already selected earlier in the same program, its
+    # checked definition can be reused.
     cached = _LOADED_DEFINITIONS.get(name)
     if cached is not None:
         return cached
 
+    # Built-in names already point to real classes; wrap the class and PyAges's
+    # parameter root in the same result format used for external models.
     built_in = _LPM_REGISTRY.get(name)
     if built_in is not None:
         resolved = ResolvedLpmDefinition(
@@ -508,6 +575,8 @@ def get_lpm_definition(name: str) -> ResolvedLpmDefinition:
         _LOADED_DEFINITIONS[name] = resolved
         return resolved
 
+    # No built-in class matched. Load the one external advertisement that
+    # survived the unknown-name and conflict checks above.
     candidates = _EXTERNAL_CANDIDATES.get(name, ())
     if not candidates:
         raise _unknown_lpm(name)
@@ -517,7 +586,7 @@ def get_lpm_definition(name: str) -> ResolvedLpmDefinition:
     except Exception as exc:
         raise LpmPluginLoadError(
             f"Could not load LPM plugin '{name}' from "
-            f"{candidate.provider_distribution} ({candidate.target}): {exc}"
+            f"{candidate.distribution} ({candidate.target}): {exc}"
         ) from exc
     resolved = _validate_external_definition(name, candidate, loaded)
     _LOADED_DEFINITIONS[name] = resolved
@@ -525,7 +594,7 @@ def get_lpm_definition(name: str) -> ResolvedLpmDefinition:
 
 
 def is_registered(name: str) -> bool:
-    """Return whether ``name`` has one valid, unambiguous advertisement.
+    """Return whether a user can select ``name`` without ambiguity.
 
     A duplicate or malformed advertisement returns ``False`` even though it is
     visible in the diagnostic catalogue. External target code is not loaded.
@@ -534,17 +603,14 @@ def is_registered(name: str) -> bool:
 
 
 def _reset_registry_state_for_tests() -> None:
-    """Clear external metadata and loaded definitions for isolated tests.
+    """Forget external-package information and loaded definitions during tests.
 
     Built-in registrations remain because their modules stay imported and
     decorators will not run again. This private hook must not be used as a
-    runtime plugin-refresh API; restart the process after changing installed
-    entry-point metadata.
+    way to refresh add-ons in a running program; restart the program after
+    changing installed-package markers.
     """
-    global _entry_points_discovered
-    _EXTERNAL_CANDIDATES.clear()
-    _LOADED_DEFINITIONS.clear()
-    _entry_points_discovered = False
+    _catalog.reset_external()
 
 
 __all__ = [

@@ -22,7 +22,10 @@ Use this guide by task:
   live.
 - {doc}`cli-flags` lists command-line overrides.
 - {doc}`running-examples` describes the maintained examples.
-- {doc}`adding-tracer` and {doc}`adding-lpm` cover scientific extensions.
+- {doc}`extending` selects the right layout for LPM and tracer extensions;
+  {doc}`adding-lpm` and {doc}`adding-tracer` give the detailed contracts.
+- {doc}`radioactive-tracer-pairs` gives practical examples for coupled
+  tritium/helium-3, ideal krypton-81, and ideal chlorine-36 responses.
 - {doc}`external-lpm-quickstart` creates and verifies a separately installed
   LPM package; {doc}`external-lpm-models` is the complete plugin reference.
 - {doc}`external-tracers` documents separately installed, data-only tracer
@@ -53,9 +56,11 @@ convolution
 calibration
 multichain-mh
 cli-flags
+extending
 adding-lpm
 external-lpm-quickstart
 external-lpm-models
 adding-tracer
+radioactive-tracer-pairs
 external-tracers
 ```

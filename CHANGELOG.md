@@ -7,18 +7,81 @@ Before 1.0, incompatible public changes are identified explicitly below.
 
 ## Unreleased
 
+### Added
+
+- Added bounded-beta, generalized-gamma, explicitly truncated Lomax, and
+  smooth Bernstein shape-free LPMs. All four provide exact cumulative first
+  moments for continuous convolution, packaged parameter sheets, scientific
+  identities, and a runnable comparison example.
+- Added `calibration.fixed_parameters` for fitting a selected subset of LPM
+  parameters with deterministic inversion, Simplex/FUQ, or
+  Metropolis--Hastings. Fixed values are validated against model domains and
+  calibration ranges, preserved in target provenance, and demonstrated by a
+  runnable Ploemeur example.
+- Added reusable conserved radioactive-parent/stable-daughter responses,
+  including a public tritium/tritiogenic-helium-3 builder now used by the
+  Holten reproduction. Coupled responses can be passed directly to batch
+  convolution and calibration, and their scientific signatures retain the
+  common input identity, selected component, and half-life.
+- Added normalized built-in `81Kr` and explicitly idealized `36Cl_ideal`
+  definitions for old-groundwater decay calculations, with scientific-scope
+  metadata and IAEA provenance.
+- Added the general finite-screen partial exponential model (`pem`) with
+  independently valid `tau_aq`, `n1`, and `n_delta` calibration coordinates,
+  plus a lognormal LPM parameterized by physical mean and standard deviation.
+  Both provide exact partial first moments for continuous convolution.
+- Documented that `exp_shifted` is the EPM and the base-reaching PEM special
+  case, while `uniform` already represents the linear/linear-piston family.
+- Added the generic binary `mixture` LPM with qualified component parameters,
+  recursive convolution across existing continuous or discrete strategies,
+  finite-window diagnostics, and recursive component provenance. The packaged
+  definition combines `exp` and `ig`; study parameter sheets can select other
+  non-nested pairs. A runnable known-truth example demonstrates a local
+  parameter sheet and fixed-component calibration of the mixture weight.
+
 ### Fixed
 
+- Reject non-finite half-lives and mean lifetimes before tracer calculations.
+- Validate tracer YAML values and recharge chronicles before construction:
+  booleans can no longer stand in for numbers, scientific numbers must be
+  finite, recharge sources cannot be ambiguous, and recharge dates must be
+  finite, unique, and strictly increasing. The built-in carbon-14 chronicles
+  now carry their explicit header and retain the formerly skipped 2020 value.
+- Protect tracer provenance from accidental mutation by returning independent
+  convolution-date arrays, and expose defensive copies of optional
+  `scientific_scope` metadata.
+- Use one documented, uniformly sampled response scale when missing
+  observation errors are derived from tracer responses, including simple and
+  coupled tracers. Historical method names remain available as aliases.
 - Hardened the external-LPM boundary by validating declared YAML units against
   constructor units, rejecting boolean numeric fields, unknown domain keys,
   non-integral plugin API versions, abstract models, and constructors that
   require undisclosed scientific arguments.
 - Stabilized LPM parameter roots as absolute paths and derive construction
   provenance from the exact cached bytes used to parse the parameter schema,
-  avoiding working-directory drift and a parameter-file hashing race.
+  avoiding working-directory drift and a parameter-file hashing race. Priors,
+  proposal steps, and calibration target signatures now consume that same
+  immutable construction snapshot instead of rereading a possibly changed
+  file.
+- Reject leading or trailing whitespace in LPM units, require any documented
+  prior unit to match its parameter unit, and validate complete constructor
+  unit mappings before parameter-file access.
 - Clarified that YAML `init` values are calibration starts rather than implicit
   replacements for constructor defaults, and added an installable `test` extra
   to generated and maintained external-LPM projects.
+
+### Changed
+
+- Centralized lazy provider discovery, conflict detection, and caches for LPM
+  and tracer extensions in one internal catalogue while retaining their
+  domain-specific naming and validation rules.
+- Made calibration algorithms expose configuration and diagnostic metadata in
+  memory; the calibration output service now owns paths and serialization.
+  Single-date and temporal reporting likewise consume completed sample tables
+  through one exporter instead of rebuilding models or rereading results.
+- Replaced the private LPM parameter tuple and duplicated manager maps with one
+  named construction snapshot, and decomposed deterministic inversion and CLI
+  override orchestration into focused internal operations.
 
 ## 1.0.2 - 2026-11-29
 
@@ -75,6 +138,10 @@ Before 1.0, incompatible public changes are identified explicitly below.
   sections directly, removing defensive fallback objects for incomplete
   internal contexts. Focused fixtures now use the same typed configuration
   contract as production.
+- Split the configuration implementation into shared calibration, single-date,
+  and temporal schema modules behind the unchanged `pyages.config.models`
+  facade. Single-date workflows now consume the validated LPM directory
+  override directly instead of maintaining four test-oriented fallbacks.
 - Reduced the single-date calibration adapter to its two current entry points,
   `reachable_concentrations()` and `run_all_calibrations()`. Removed four
   internal compatibility relays and the non-canonical `SingleDateSimplexCfg`

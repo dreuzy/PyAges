@@ -67,6 +67,7 @@ def _context(tmp_path, *, staged=False, **overrides):
         lpm=SimpleNamespace(
             models=[parameters["lpm_model_name"]],
             directory=parameters["directory_lpm"],
+            directory_override=parameters["directory_lpm"],
         ),
         tracers=SimpleNamespace(data_directory=parameters["tracer_data_dir"]),
         run=SimpleNamespace(
@@ -390,24 +391,24 @@ def test_objective_analysis_builds_table_and_figure(tmp_path, monkeypatch) -> No
     context.plots.close.assert_called_once_with(figure)
 
 
-def test_concentration_output_builds_model_and_exports_result_directory(
+def test_concentration_output_exports_completed_results_without_reloading_files(
     tmp_path, monkeypatch
 ) -> None:
     context = _context(tmp_path)
-    model = object()
-    build = Mock(return_value=model)
+    results = object()
     export = Mock()
-    monkeypatch.setattr(single_reporting, "build_lpm", build)
-    monkeypatch.setattr(single_reporting, "export_concentration_chronicles", export)
+    monkeypatch.setattr(single_reporting, "export_calibrated_results", export)
 
-    single_reporting.write_concentration_outputs(context)
+    single_reporting.write_concentration_outputs(context, {"MH": results})
 
-    build.assert_called_once_with("exp", directory_lpm=context.params.lpm.directory)
     export.assert_called_once_with(
-        [context.output_directory],
-        model,
+        context.observations,
+        results,
+        "MH",
         context.saved_display,
+        posterior_draw_count=10,
         tracer_data_dir=context.params.tracers.data_directory,
+        include_concentration_histories=False,
     )
 
 
@@ -451,7 +452,7 @@ def test_run_single_date_orchestrates_steps_and_manifest(tmp_path, monkeypatch) 
     assert result == context.result_run.result_directory
     render.assert_called_once_with(context, reachable, calibrated)
     objective.assert_called_once_with(context, calibrated)
-    concentration_outputs.assert_called_once_with(context)
+    concentration_outputs.assert_called_once_with(context, calibrated)
     context.plots.finish.assert_called_once_with()
     context.plots.close_all.assert_not_called()
     assert manifest.call_args.kwargs["details"]["dataset_year"] == 2010

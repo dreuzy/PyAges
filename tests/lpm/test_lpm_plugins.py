@@ -115,7 +115,7 @@ parameters:
     calibration_range: [1.0, 100.0]
     init: {initial}
     step: 1.0
-    prior: {{type: uniform, min: 1.0, max: 100.0, unit: year}}
+    prior: {{type: uniform, min: 1.0, max: 100.0, unit: {unit}}}
 """,
         encoding="utf-8",
     )

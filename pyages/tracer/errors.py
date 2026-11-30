@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CECILL-2.1
 # This file defines the two failure categories used while constructing tracers.
 
-"""Distinguish invalid tracer definitions from unavailable or unusable data.
+"""Tell configuration mistakes apart from missing or unusable tracer data.
 
 ``TracerConfigError`` reports a definition that was read successfully but asks
 for an unsupported tracer type, option, unit, or decay configuration.
@@ -13,12 +13,16 @@ recharge histories.
 
 Keeping these categories separate lets callers explain whether the user should
 correct the YAML definition or inspect the underlying files and measurements.
+
+For example, an unsupported decay option is a :class:`TracerConfigError`. A
+missing ``recharge.csv`` file or a non-numeric concentration column is a
+:class:`TracerDataError`.
 """
 
 
 class TracerConfigError(Exception):
-    """A readable tracer definition contains an invalid or unsupported choice."""
+    """The YAML was readable but contains an invalid scientific choice."""
 
 
 class TracerDataError(Exception):
-    """Tracer configuration or chronicle data is unavailable or unusable."""
+    """A required file or a value in the recharge history cannot be used."""

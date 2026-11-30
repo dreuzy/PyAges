@@ -49,3 +49,27 @@ def test_explicit_chronicle_requires_canonical_columns(tmp_path: Path) -> None:
         finding.check == "recharge.csv" and finding.level == "ERROR"
         for finding in report.findings
     )
+
+
+def test_explicit_chronicle_requires_unique_increasing_dates(tmp_path: Path) -> None:
+    name = "unordered_chronicle"
+    tracer_dir = tmp_path / name
+    tracer_dir.mkdir()
+    (tracer_dir / f"{name}.yaml").write_text(
+        "unit: pptv\nrecharge: true\n",
+        encoding="utf-8",
+    )
+    (tracer_dir / "recharge.csv").write_text(
+        "date,concentration\n2000,1\n1990,2\n1990,3\n",
+        encoding="utf-8",
+    )
+
+    report = check_tracer(name, directory=tmp_path)
+
+    assert report.failed
+    assert any(
+        finding.check == "recharge.csv"
+        and finding.level == "ERROR"
+        and "strictly increasing" in finding.message
+        for finding in report.findings
+    )

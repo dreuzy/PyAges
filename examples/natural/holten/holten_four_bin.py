@@ -39,6 +39,7 @@ from examples.natural.holten.holten_four_bin_plots import (
     plot_modeled_vs_observed,
 )
 from pyages._scalar_conversion import scalar_float
+from pyages.tracer import parent_stable_daughter_response
 from pyages.tracer.decay import rate_from_config
 
 BIN_DEFINITIONS = (
@@ -94,16 +95,11 @@ def tritium_parent_daughter(
     removed from Visser's ``3He_trit_TU`` observations.
     """
 
-    if half_life_years <= 0.0:
-        raise ValueError("Tritium half-life must be positive")
-    initial = np.asarray(initial_tritium, dtype=float)
-    ages = np.asarray(age_years, dtype=float)
-    if np.any(ages < 0.0):
-        raise ValueError("Transit ages must be non-negative")
-    decay_rate = np.log(2.0) / float(half_life_years)
-    parent = initial * np.exp(-decay_rate * ages)
-    daughter = initial * (1.0 - np.exp(-decay_rate * ages))
-    return parent, daughter
+    return parent_stable_daughter_response(
+        initial_tritium,
+        age_years,
+        half_life_years,
+    )
 
 
 def _local_4bin_observations(

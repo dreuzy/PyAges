@@ -2,7 +2,22 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Deterministic technical checks for one data-backed tracer definition."""
+"""Perform a quick practical health check on one data-backed tracer.
+
+The check answers concrete questions:
+
+* Can the tracer be constructed through the normal catalogue and factory?
+* Was an identity card attached?
+* If it uses ``recharge.csv``, are the two columns correctly named and are the
+  dates finite, unique, and increasing?
+* Does a constant or production-only tracer declare a usable source term?
+* Can the tracer return finite concentrations for one or several inputs?
+
+Running the check twice uses the same input values and therefore gives the same
+answer for unchanged files. Passing means the tracer is technically usable. It
+does not prove that its recharge history is scientifically correct for a site
+or that it is informative for a particular groundwater-age study.
+"""
 
 from __future__ import annotations
 
@@ -11,8 +26,9 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-import pandas as pd
 
+from pyages.tracer._recharge_history import load_recharge_history
+from pyages.tracer.errors import TracerDataError
 from pyages.tracer.factory import build_tracer
 
 CheckLevel = Literal["OK", "WARNING", "ERROR"]
@@ -20,7 +36,11 @@ CheckLevel = Literal["OK", "WARNING", "ERROR"]
 
 @dataclass(frozen=True, slots=True)
 class TracerCheckFinding:
-    """One named diagnostic emitted by :func:`check_tracer`."""
+    """Record the answer to one health-check question.
+
+    ``level`` is ``OK``, ``WARNING``, or ``ERROR``. A warning draws attention to
+    a non-blocking situation; an error makes the complete report fail.
+    """
 
     check: str
     level: CheckLevel
@@ -29,7 +49,7 @@ class TracerCheckFinding:
 
 @dataclass(frozen=True, slots=True)
 class TracerCheckReport:
-    """Complete deterministic validation report for one tracer."""
+    """Collect all quick-check answers for one named tracer."""
 
     name: str
     findings: tuple[TracerCheckFinding, ...]
@@ -46,51 +66,29 @@ class TracerCheckReport:
 
 
 def _finding(check: str, level: CheckLevel, message: str) -> TracerCheckFinding:
+    """Create one compact result row used throughout this module."""
     return TracerCheckFinding(check, level, message)
 
 
 def _check_chronicle(path: Path) -> list[TracerCheckFinding]:
+    """Check the basic structure and numerical order of ``recharge.csv``.
+
+    Exactly two columns are expected: ``date`` and ``concentration``. At least
+    two finite rows are needed for interpolation, and dates must be strictly
+    increasing so each date has one unambiguous concentration.
+    """
     findings: list[TracerCheckFinding] = []
     try:
-        frame = pd.read_csv(path, comment="#")
-    except Exception as exc:
+        frame = load_recharge_history(path)
+    except TracerDataError as exc:
         return [_finding("recharge.csv", "ERROR", str(exc))]
-    if list(frame.columns) != ["date", "concentration"]:
-        return [
-            _finding(
-                "recharge.csv",
-                "ERROR",
-                "columns must be exactly 'date,concentration'",
-            )
-        ]
-    if len(frame) < 2:
-        findings.append(
-            _finding("recharge.csv", "ERROR", "at least two rows are required")
+    findings.append(
+        _finding(
+            "recharge.csv",
+            "OK",
+            f"{len(frame)} finite rows with strictly increasing dates",
         )
-        return findings
-    try:
-        dates = frame["date"].to_numpy(dtype=float)
-        values = frame["concentration"].to_numpy(dtype=float)
-    except (TypeError, ValueError) as exc:
-        return [_finding("recharge.csv", "ERROR", f"non-numeric values: {exc}")]
-    if not np.all(np.isfinite(dates)) or not np.all(np.isfinite(values)):
-        findings.append(_finding("recharge.csv", "ERROR", "all values must be finite"))
-    if not np.all(np.diff(dates) > 0.0):
-        findings.append(
-            _finding(
-                "recharge.csv",
-                "ERROR",
-                "dates must be unique and strictly increasing",
-            )
-        )
-    if not findings:
-        findings.append(
-            _finding(
-                "recharge.csv",
-                "OK",
-                f"{len(frame)} finite rows with strictly increasing dates",
-            )
-        )
+    )
     return findings
 
 
@@ -98,14 +96,24 @@ def check_tracer(
     name: str,
     directory: str | Path | None = None,
 ) -> TracerCheckReport:
-    """Build and technically validate one tracer through normal resolution."""
+    """Construct one tracer and run all quick technical checks.
+
+    ``directory`` may select a study-specific parent directory. When omitted,
+    normal catalogue rules choose built-in or externally installed data.
+    Expected construction and data problems are returned as report findings
+    rather than raised, so a command-line diagnostic can display one coherent
+    result.
+    """
     findings: list[TracerCheckFinding] = []
     try:
         tracer = build_tracer(name, directory=directory)
     except Exception as exc:
+        check_name = (
+            "recharge.csv" if "Recharge chronicle" in str(exc) else "construction"
+        )
         return TracerCheckReport(
             name,
-            (_finding("construction", "ERROR", str(exc)),),
+            (_finding(check_name, "ERROR", str(exc)),),
         )
 
     provenance = tracer.provenance

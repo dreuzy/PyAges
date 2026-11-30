@@ -9,8 +9,9 @@ from __future__ import annotations
 import copy
 import hashlib
 import math
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Sequence, cast
 
 import numpy as np
 import pandas as pd
@@ -26,6 +27,12 @@ from pyages.calibration.methods.mh._prior_marginals import (
     parametric_marginal,
 )
 from pyages.data_io.lpm_distribution import read_histogram
+
+
+def _parameter_names(lpm: Any) -> list[str]:
+    """Return active names, retaining compatibility with minimal test doubles."""
+    getter = getattr(lpm, "get_param_names", None)
+    return list(cast(Iterable[str], getter())) if callable(getter) else list(lpm.p)
 
 
 class Prior:
@@ -104,7 +111,7 @@ class Prior:
         if rng is None:
             rng = np.random.default_rng()
         parameters = []
-        for name in lpm.p:
+        for name in _parameter_names(lpm):
             minimum, maximum = lpm.get_calibration_range(name)
             parameters.append(
                 self._marginal(name).initial_value(
@@ -118,11 +125,8 @@ class Prior:
 
     def _load_parametric_priors(self, lpm: Any) -> None:
         """Load validated parametric definitions in native parameter order."""
-        from pyages.data_io import lpm_params
-
         self._marginals = {}
-        schema = lpm_params.load_parameter_schema(lpm.name, lpm.lpm_data_directory)
-        for name, prior in lpm_params.get_priors(schema).items():
+        for name, prior in lpm.configured_parameter_priors().items():
             prior_type = prior.get("type")
             if not prior_type:
                 continue
@@ -132,9 +136,9 @@ class Prior:
                 prior_type,
                 [prior.get(field) for field in fields],
             )
-        expected = list(lpm.p)
+        expected = _parameter_names(lpm)
         missing = [name for name in expected if name not in self._marginals]
-        extra = [name for name in self._marginals if name not in lpm.p]
+        extra = [name for name in self._marginals if name not in expected]
         if missing or extra:
             raise ValueError(
                 "Configured parametric priors must match the LPM parameters "
@@ -146,7 +150,7 @@ class Prior:
         if not self.prior_file:
             raise ValueError("prior_file must be non-empty for an empirical prior")
         self._marginals = {}
-        for parameter in lpm.get_param_names():
+        for parameter in _parameter_names(lpm):
             source = Path(f"{self.prior_file}_{parameter}.txt")
             source_bytes = source.read_bytes()
             histogram = read_histogram(f"{self.prior_file}.txt", parameter).to_numpy()
@@ -193,7 +197,7 @@ class Prior:
         metadata: dict[str, str | int] = {}
         if not self.option:
             return metadata
-        for name in lpm.get_param_names():
+        for name in _parameter_names(lpm):
             minimum, maximum = lpm.get_calibration_range(name)
             for field, value in self._marginal(name).metadata(minimum, maximum).items():
                 metadata[f"prior_{field}_{name}"] = value
@@ -202,7 +206,7 @@ class Prior:
     def evaluate(self, lpm: Any, params: list[float]) -> float:
         """Evaluate the factorized prior density in probability space."""
         probability = 1.0
-        for index, name in enumerate(lpm.p):
+        for index, name in enumerate(_parameter_names(lpm)):
             value = params[index]
             probability *= self._marginal(name).density(value)
             if probability == 0.0:
@@ -212,7 +216,7 @@ class Prior:
     def log_evaluate(self, lpm: Any, params: list[float]) -> float:
         """Evaluate the factorized log-density with exact zero support."""
         log_probability = 0.0
-        for index, name in enumerate(lpm.p):
+        for index, name in enumerate(_parameter_names(lpm)):
             value = params[index]
             contribution = self._marginal(name).log_density(value)
             if contribution == -math.inf:
@@ -231,14 +235,14 @@ class Prior:
                 np.nanmean(path[name].to_numpy(), dtype="float"),
                 np.nanvar(path[name].to_numpy(), dtype="float"),
             ]
-            for name in lpm.p
+            for name in _parameter_names(lpm)
         }
         theory = {
             name: list(self._marginal(name).moments(*lpm.get_calibration_range(name)))
-            for name in lpm.p
+            for name in _parameter_names(lpm)
         }
         differences = copy.deepcopy(sampled)
-        for name in lpm.p:
+        for name in _parameter_names(lpm):
             for index in (0, 1):
                 reference = theory[name][index]
                 differences[name][index] = (

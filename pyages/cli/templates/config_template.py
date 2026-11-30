@@ -41,6 +41,7 @@ run:
   simplex: false
 
 calibration:
+  fixed_parameters: {}
   deterministic_inversion:
     loss: l2
     scale: uncertainty
@@ -79,6 +80,7 @@ lpm:
   models: [exp_shifted]
 
 calibration:
+  fixed_parameters: {}
   exploration_resolution: 10
   posterior_draw_count: 10
   metropolis_hastings:

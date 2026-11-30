@@ -1,14 +1,16 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
-# This file defines the numerical accuracy and safety limits for convolution.
+# This file defines how closely the adaptive grid follows a tracer response and
+# how much work it may spend before reporting that the requested resolution was
+# not reached.
 
 """Configure adaptive tracer-grid preparation and continuous LPM integration.
 
-Absolute and relative tolerances determine where a tracer response needs more
-age-grid resolution. Initial resolution and minimum bin width set the starting
-and smallest useful intervals, while maximum refinement depth and total grid
-size provide hard resource limits.
+Absolute and relative tolerances decide where a tracer response needs more
+age-grid resolution. Maximum refinement depth and total grid size provide hard
+resource limits. Separate curvature and floating-point controls govern how the
+prepared grid is integrated against an LPM.
 
 ``ConvolutionSettings`` is immutable and validates all controls at construction.
 If the requested accuracy cannot be reached within its limits, convolution code
@@ -40,6 +42,11 @@ class ConvolutionSettings:
     integration on the prepared grid. The response tolerances are intentionally
     shared by both stages.
 
+    For example, if the largest response seen anywhere is ``100`` and the
+    largest response in one bin is ``10``, the defaults accept a response range
+    up to ``5e-4 * 100 + 2e-2 * 10 = 0.25`` in that bin. A larger range causes
+    bisection.
+
     Parameters
     ----------
     absolute_tolerance_factor : float
@@ -69,6 +76,21 @@ class ConvolutionSettings:
     and test sensitivity for publication calculations. The algorithm and its
     validation are described in ``docs/scientific-methods.md`` and
     ``docs/convolution-method-evolution-report.md``.
+
+    Examples
+    --------
+    Tighten both response tolerances while keeping the safety limits explicit::
+
+        settings = ConvolutionSettings(
+            absolute_tolerance_factor=2.5e-4,
+            relative_tolerance=1.0e-2,
+            max_subdivisions=24,
+            max_bins=40_000,
+        )
+
+    Pass this object as ``grid_settings`` to :class:`Convolution`. Smaller
+    tolerances usually create more bins; they are not a direct bound on the
+    final concentration error.
     """
 
     absolute_tolerance_factor: float = 5.0e-4

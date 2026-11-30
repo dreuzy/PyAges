@@ -87,6 +87,23 @@ used alone. The standard suite collects extensive tests but skips them unless
 `--run-extensive` is present. It is therefore not the complete scientific
 qualification by itself.
 
+## Extension test recipes
+
+Use the checker and the focused pytest surface together. The checker exercises
+the installed integration boundary; pytest supplies deeper scientific and
+regression evidence.
+
+| Extension | Minimum focused commands | Additional evidence before acceptance |
+| --- | --- | --- |
+| Built-in LPM | `pyages check lpm NAME`; `python -m pytest -q tests/lpm tests/convolution` | Analytical or limiting identities, independent quadrature or reference values, reviewed parameter domains and goldens |
+| External LPM | In the provider environment: provider `pytest`, `pyages list lpms`, and `pyages check lpm NAME` | Provider-owned scientific references and installed-package smoke test; run PyAges plugin-boundary modules when changing the core contract |
+| Built-in or project tracer | `pyages check tracer NAME [--directory ROOT]`; `python -m pytest -q tests/tracer tests/convolution` | Cited input chronology, unit and transformation audit, analytical decay/production checks, representative convolution values |
+| External tracer | In the provider environment: provider `pytest`, `pyages list tracers`, and `pyages check tracer NAME` | Installed single-date and temporal workflow smoke tests plus provider-owned scientific references |
+
+Finish a PyAges source contribution with
+`python -m scripts.maintenance.check_dev full`. Brackets in the command table
+mark an optional argument; do not type the brackets themselves.
+
 ## Traceability matrix
 
 This matrix explains why each family exists and how it contributes evidence.
@@ -102,6 +119,18 @@ It complements the generated module-by-module {doc}`test-inventory`.
 | Examples and field cases | Detect changes in runnable examples and qualify known-truth recovery or field-data coherence where possible | `tests/examples/`, `tests/ploemeur/` | Standard suite; synthetic recovery and selected single-date, prior-active, and temporal Ploemeur cases require `--run-extensive` | Reviewed golden fixtures, the maintained multi-chain qualifications, published or internally consistent case data, {doc}`../science/case-studies` | Known-truth recovery applies only to the versioned synthetic realization; a converged field posterior is not a ground-truth parameter validation |
 | Reproducibility orchestration | Verify article registries, campaign preparation, qualification helpers, paths, and resumable execution contracts | `tests/scripts/` | Standard suite; complete campaigns run through documented reproduction commands | {doc}`../science/reproducibility`, case manifests, checksums, and expected artifacts | Unit tests cannot replace absent raw chains, external archives, or independent review |
 | TracerLPM cross-software validation | Verify parameter mappings, inputs, observations, reference outputs, pilots, comparisons, and robustness summaries | `validation/tracerlpm/benchmark/tests/`; `validation/tracerlpm/tests/` | Dedicated `TracerLPM validation` Python job; .NET build and tests run in a separate CI job | Benchmark README, reference fixtures, mapped synthetic cases | CI does not run the proprietary Excel/XLL integration or rank optimizer quality |
+
+### Built-in LPM distribution evidence
+
+The generic registry, moment, and convolution suites cover every registered
+model. Extended distribution families also have focused evidence:
+
+| Module | Purpose |
+| --- | --- |
+| `tests/lpm/test_extended_distribution_families.py` | Analytical special cases, limiting regimes, support behavior, normalization, and parameter validation for beta-bounded, generalized-gamma, truncated-Lomax, and smooth shape-free families |
+| `tests/examples/test_extended_lpm_families.py` | The published extended-family example remains executable and produces the documented summary |
+| `tests/lpm/test_continuous_partial_moments.py` | Analytical partial first moments agree with independent quadrature across continuous models |
+| `tests/convolution/test_convolution_scientific.py` | Distribution-independent constant, affine, truncation, mixture, and strategy contracts |
 
 ### External LPM extension evidence
 

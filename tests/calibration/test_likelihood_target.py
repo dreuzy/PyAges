@@ -23,6 +23,7 @@ from pyages.calibration.methods.mh.runner import MetropolisHastingsRunner
 from pyages.calibration.methods.mh.sampler import _MHState
 from pyages.calibration.objective import ObjectiveSpec
 from pyages.calibration.posterior import PosteriorTarget
+from tests.calibration._mh_test_support import bind_posterior_target
 
 
 class _FakeLpm:
@@ -189,12 +190,7 @@ def test_objective_spec_is_not_accepted_as_a_likelihood() -> None:
 def test_mh_sampler_preserves_the_historical_numeric_target_and_tuple() -> None:
     problem = _FakeProblem()
     sampler = MetropolisHastings(MHConfig(prior_option=True, likelihood=True))
-    sampler._binding.bind(problem)  # noqa: SLF001
-    sampler._target = PosteriorTarget(  # noqa: SLF001
-        problem,
-        likelihood=sampler.likelihood_spec,
-        prior=_QuadraticPrior(),
-    )
+    bind_posterior_target(sampler, problem, prior=_QuadraticPrior())
 
     log_target, chi_square, concentrations = sampler._log_posterior_eval(  # noqa: SLF001
         [3.0],
@@ -213,12 +209,7 @@ def test_mh_rejects_an_out_of_range_proposal_without_committing_it(
 ) -> None:
     problem = _FakeProblem()
     sampler = MetropolisHastings(MHConfig(prior_option=False, likelihood=True))
-    sampler._binding.bind(problem)  # noqa: SLF001
-    sampler._target = PosteriorTarget(  # noqa: SLF001
-        problem,
-        likelihood=sampler.likelihood_spec,
-        prior=sampler.prior,
-    )
+    bind_posterior_target(sampler, problem)
     sampler._proposal = SimpleNamespace(  # noqa: SLF001
         log_hastings_ratio=lambda _current, _proposed: 0.0
     )
@@ -256,12 +247,7 @@ def test_seeded_mh_transitions_are_unchanged_by_target_refactoring() -> None:
             seed=20261128,
         )
     )
-    sampler._binding.bind(problem)  # noqa: SLF001
-    sampler._target = PosteriorTarget(  # noqa: SLF001
-        problem,
-        likelihood=sampler.likelihood_spec,
-        prior=sampler.prior,
-    )
+    bind_posterior_target(sampler, problem)
     sampler._proposal = GaussianRandomWalk.diagonal((0.75,))  # noqa: SLF001
     observed, errors = problem.prepared_observation_arrays()
     log_posterior, chi_square, concentrations = sampler._log_posterior_eval(  # noqa: SLF001
@@ -304,7 +290,7 @@ def test_seeded_mh_transitions_are_unchanged_by_target_refactoring() -> None:
 def test_mh_parameter_provenance_includes_serialized_likelihood() -> None:
     sampler = MetropolisHastings(MHConfig(prior_option=False, likelihood=True))
 
-    payload = sampler._parameters_payload()  # noqa: SLF001
+    payload = sampler.configuration_metadata()
 
     assert payload["likelihood_name"] == "gaussian_independent"
     assert json.loads(payload["likelihood_provenance"]) == (

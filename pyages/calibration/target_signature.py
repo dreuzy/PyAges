@@ -24,33 +24,18 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, is_dataclass
-from typing import TYPE_CHECKING, Any, Protocol, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
-
-from pyages.data_io import lpm_params
 
 if TYPE_CHECKING:
     from pyages.concentrations import Concentrations
     from pyages.convolution import ConvolutionTracers
     from pyages.lpm.core.lpm_base import LpmBase
-    from pyages.tracer.tracer_root import TracerScientificSignature
+    from pyages.tracer.protocols import CalibrationTracerProtocol
 
 
 CALIBRATION_TARGET_SIGNATURE_VERSION = 1
-
-
-class _TargetSignatureTracer(Protocol):
-    """Additional tracer state required by calibration target fingerprints."""
-
-    name: str
-    unit: str
-    datemin: float
-    datemax: float
-
-    def scientific_signature(self) -> TracerScientificSignature:
-        """Return the tracer's stable scientific identity."""
-        ...
 
 
 def _qualified_class_name(value: object) -> str:
@@ -258,7 +243,7 @@ def _lpm_target_signature(lpm: LpmBase) -> LpmTargetSignature:
     initial = lpm.param_init()
     if not (
         len(names) == len(lower) == len(upper) == len(initial)
-        and set(units) == set(names)
+        and set(names).issubset(units)
     ):
         raise ValueError("prepared LPM exposes inconsistent parameter metadata")
     parameters = tuple(
@@ -275,11 +260,14 @@ def _lpm_target_signature(lpm: LpmBase) -> LpmTargetSignature:
     )
     strategy = lpm.convolution_strategy
     strategy_name = getattr(strategy, "name", str(strategy))
-    params_document = lpm_params.load_parameter_document(
-        lpm.name,
-        lpm.lpm_data_directory,
-    )
+    params_document = lpm.parameter_document()
     fixed_state = lpm.fixed_scientific_state()
+    calibration_fixed = lpm.calibration_fixed_parameters()
+    if calibration_fixed:
+        fixed_state = {
+            "model_fixed_state": dict(fixed_state),
+            "calibration_fixed_parameters": calibration_fixed,
+        }
     return LpmTargetSignature(
         class_name=_qualified_class_name(lpm),
         name=str(lpm.name),
@@ -359,7 +347,7 @@ def _tracer_grid_target_signatures(
             raise TypeError(
                 "calibration target tracers must expose unit and scientific_signature"
             )
-        tracer = cast(_TargetSignatureTracer, raw_tracer)
+        tracer = cast("CalibrationTracerProtocol", raw_tracer)
         scientific_signature = tracer.scientific_signature()
         grid = convolution.prepared_grid
         if grid is None:

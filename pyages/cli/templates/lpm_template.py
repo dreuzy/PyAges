@@ -284,6 +284,9 @@ def _plugin_readme(name: str, module_name: str, base: str) -> str:
         configuration. `min_inclusive: false` means `value > min`; `true` means
         `value >= min`. `max_inclusive` has the analogous meaning. Keep `init`
         inside the calibration range and the calibration range inside the domain.
+        Unit labels are compared exactly with the constructor and cannot contain
+        leading or trailing whitespace. If `prior.unit` is present, it must match
+        the parameter `unit`.
 
         ## Install and verify
 
@@ -303,6 +306,9 @@ def _plugin_readme(name: str, module_name: str, base: str) -> str:
         `init` values are calibration starts. `build_lpm()` initially preserves
         the model constructor defaults; call `load_initial_parameters()` when a
         forward calculation should explicitly use the YAML starts.
+
+        A constructed model keeps one immutable parameter snapshot. Editing the
+        YAML later affects newly constructed models, not an existing instance.
 
         ## How discovery works
 

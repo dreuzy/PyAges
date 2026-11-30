@@ -17,6 +17,7 @@ existing optimizers and posterior samplers.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -34,28 +35,48 @@ from pyages.lpm.factory import build_lpm
 if TYPE_CHECKING:
     from pyages.concentrations import Concentrations
     from pyages.lpm.core.lpm_base import LpmBase
+    from pyages.tracer.protocols import BatchConvolutionTracerProtocol
 
 
 def resolve_observation_errors(
     observations: Concentrations,
     *,
     tracer_data_directory: str | Path | None = None,
+    tracer_objects: Iterable[BatchConvolutionTracerProtocol] | None = None,
     missing_error_relative_fraction: float = 0.01,
 ) -> ConvolutionTracers:
-    """Validate units and resolve zero observation errors from tracer means.
+    """Validate units and resolve zero errors from uniform response scales.
 
     This is the shared scientific input boundary used by calibration and by
     workflows that must persist or analyse the exact effective uncertainties
-    before constructing a :class:`CalibrationProblem`.
+    before constructing a :class:`CalibrationProblem`.  ``tracer_objects`` is
+    used for responses that were constructed together and cannot be recovered
+    as independent catalogue names.
     """
-    tracers = ConvolutionTracers(
-        names=observations.observation_tracer_names(),
-        date=observations.frame["date"],
-        tracer_data_dir=tracer_data_directory,
-    )
+    observation_names = observations.observation_tracer_names()
+    if tracer_objects is None:
+        tracers = ConvolutionTracers(
+            names=observation_names,
+            date=observations.frame["date"],
+            tracer_data_dir=tracer_data_directory,
+        )
+    else:
+        if tracer_data_directory is not None:
+            raise ValueError(
+                "tracer_data_directory cannot be combined with tracer_objects"
+            )
+        tracers = ConvolutionTracers.from_tracers(
+            tracer_objects,
+            date=observations.frame["date"],
+        )
+        if tracers.tracer_names() != observation_names:
+            raise ValueError(
+                "Tracer objects must match observation rows in the same order: "
+                f"{tracers.tracer_names()} != {observation_names}"
+            )
     tracers.validate_observation_units(observations)
-    observations.fill_missing_errors_from_means(
-        tracers.mean_values_at_sampling_dates(),
+    observations.fill_missing_errors_from_scales(
+        tracers.response_scales_at_sampling_dates(),
         fraction=missing_error_relative_fraction,
     )
     errors = observations.frame["error"].to_numpy(dtype=float)
@@ -87,14 +108,19 @@ class CalibrationProblem:
         display_options: DisplayOptions | None = None,
         lpm_directory: str | Path | None = None,
         tracer_data_directory: str | Path | None = None,
+        tracer_objects: Iterable[BatchConvolutionTracerProtocol] | None = None,
         missing_error_relative_fraction: float = 0.01,
         sample_count: int = 1000,
         explore_objective: bool = True,
         explore_reachable: bool = True,
+        fixed_parameters: Mapping[str, float] | None = None,
     ) -> None:
         """Store calibration inputs without preparing scientific objects yet.
 
-        Construction is deliberately cheap.  Call :meth:`prepare` or
+        Construction is deliberately cheap.  ``tracer_objects`` may contain
+        already constructed coupled responses in exact observation-row order;
+        it is mutually exclusive with ``tracer_data_directory``. Call
+        :meth:`prepare` or
         :meth:`initialize` before passing the problem to a calibration method.
         Systematic parameter-space exploration is allocated lazily through
         :attr:`sampling` because ordinary calibrations do not need its grid.
@@ -105,10 +131,18 @@ class CalibrationProblem:
         self.tracer_data_directory = (
             Path(tracer_data_directory) if tracer_data_directory is not None else None
         )
+        self.tracer_objects = (
+            tuple(tracer_objects) if tracer_objects is not None else None
+        )
+        if self.tracer_objects is not None and self.tracer_data_directory is not None:
+            raise ValueError(
+                "tracer_data_directory cannot be combined with tracer_objects"
+            )
         self.missing_error_relative_fraction = missing_error_relative_fraction
         self.sample_count = sample_count
         self.explore_objective = explore_objective
         self.explore_reachable = explore_reachable
+        self.fixed_parameters = dict(fixed_parameters or {})
         self.display_options = display_options or DisplayOptions()
 
         self.lpm: LpmBase | None = None
@@ -148,6 +182,7 @@ class CalibrationProblem:
             display_options=self.display_options,
             lpm_directory=self.lpm_directory,
             tracer_data_directory=self.tracer_data_directory,
+            tracer_objects=self.tracer_objects,
         )
 
     def initialize(self) -> None:
@@ -167,11 +202,13 @@ class CalibrationProblem:
 
         # Model parameters and calibration ranges come from the selected LPM.
         lpm = build_lpm(self.lpm_type, self.lpm_directory)
+        lpm.configure_fixed_parameters(self.fixed_parameters)
         # Preserve observation row order and resolve zero uncertainty
         # placeholders once, never inside an optimizer or MCMC transition.
         tracers = resolve_observation_errors(
             self.observations,
             tracer_data_directory=self.tracer_data_directory,
+            tracer_objects=self.tracer_objects,
             missing_error_relative_fraction=self.missing_error_relative_fraction,
         )
         tracers.prepare(lpm)
@@ -227,10 +264,12 @@ class CalibrationProblem:
             ),
             lpm_directory=self.lpm_directory,
             tracer_data_directory=self.tracer_data_directory,
+            tracer_objects=self.tracer_objects,
             missing_error_relative_fraction=self.missing_error_relative_fraction,
             sample_count=self.sample_count,
             explore_objective=self.explore_objective,
             explore_reachable=self.explore_reachable,
+            fixed_parameters=self.fixed_parameters,
         )
         clone.lpm = deepcopy(self.lpm)
         clone.tracers = self.tracers.clone_prepared()

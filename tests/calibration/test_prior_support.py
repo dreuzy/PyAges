@@ -32,6 +32,16 @@ class _TwoParameterModel:
     def __init__(self, data_directory: Path) -> None:
         self.lpm_data_directory = data_directory
 
+    @staticmethod
+    def configured_parameter_priors():
+        return {
+            "mu": {
+                "type": "uniform",
+                "min": 0.0,
+                "max": 10.0,
+            }
+        }
+
 
 @pytest.mark.parametrize(
     "probability", [True, False, "invalid", None, math.nan, math.inf, -0.1, 1.1]

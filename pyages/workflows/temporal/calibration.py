@@ -81,6 +81,7 @@ def run_model_calibration(
                 tracer_data_directory=tracer_data_directory,
                 sample_count=int(calibration_cfg.exploration_resolution),
                 explore_reachable=False,
+                fixed_parameters=getattr(calibration_cfg, "fixed_parameters", {}),
             ),
             selection=CalibrationSelection(
                 deterministic_inversion=run_cfg.deterministic_inversion,

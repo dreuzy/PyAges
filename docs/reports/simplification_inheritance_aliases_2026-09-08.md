@@ -181,14 +181,16 @@ La matrice HYP-26-0172 ne contient plus les trois expériences désactivées qui
 étaient qualifiées d'alias redondants. Les dix expériences restantes ont une
 fonction scientifique distincte et une configuration directement référencée.
 
-### Priorité 3 — en cours : découper les gros modules par responsabilité
+### Priorité 3 — achevée : découper les gros modules par responsabilité
 
 - l'exécution d'un cas a été extraite de
   `sites/ploemeur/workflows/ploemeur_workflow.py` vers `single_run.py`. Le
   premier module est passé de 893 à 673 lignes et se concentre davantage sur
   la sélection et l'enchaînement des cas ;
-- `pyages/config/models.py` dépasse 500 lignes et peut devenir trois modules :
-  champs MH communs, schéma single-date et schéma temporel ;
+- `pyages/config/models.py` est maintenant une façade d'import courte. Les
+  contrôles de calibration partagés, le schéma mono-date et le schéma temporel
+  résident respectivement dans `_models_calibration.py`,
+  `_models_single_date.py` et `_models_temporal.py` ;
 - les plus grandes fonctions de production sont actuellement les trois tracés
   `plot_observations_overview`, `plot_objective_solution_map` et
   `plot_single_date_model_space` (environ 120 lignes chacune).
@@ -287,6 +289,11 @@ classes :
   trajectoires seedées ;
 - le registre n'expose plus le relais interne `get_lpm_class()` ; les appelants
   utilisent la définition résolue, qui conserve aussi la provenance du plugin ;
+- les workflows mono-date lisent directement `SingleDateLpmCfg.directory_override` ;
+  les quatre replis `getattr` destinés aux anciens doubles de test ont disparu ;
+- `pyages.config.models` reste l'unique façade publique, mais ses 593 lignes ont
+  été réparties entre trois modules internes portant chacun une responsabilité
+  de configuration explicite ;
 - le manifeste temporel publie toujours les calibrations effectivement
   sélectionnées, même lorsque la section `run` provient des valeurs par défaut ;
 - `write_reports()` dans la campagne hors Ploemeur est passé de 373 à 46 lignes
@@ -322,3 +329,22 @@ Ce chapitre est clos. Une future modification n'est justifiée que si elle
 supprime une branche d'exécution, une source de vérité ou un vocabulaire
 concurrent. La réduction d'un compteur de lignes, à elle seule, ne constitue
 plus un motif de refactoring.
+
+### Lot de clôture final
+
+La façade de configuration a ensuite été découpée selon les responsabilités
+déjà identifiées, les quatre replis mono-date ont été supprimés et la
+préparation privée des cibles MH de test a été concentrée dans un support
+unique. Les accès privés restants servent à vérifier directement les invariants
+de transition, de proposition et de prior ; ils ne justifient pas une API de
+production supplémentaire.
+
+La validation finale de ce lot donne **1 895 tests réussis et 22 ignorés**. Le
+sous-ensemble configuration, architecture, API, calibration et workflows donne
+**663 réussites et 4 tests ignorés**. Ruff et Pyright passent sur les 25 fichiers
+du lot ; le contrôle élargi valide aussi le lint et le format des **216 fichiers**
+du paquet et de ses tests calibration/configuration/workflows, ainsi que tout
+le paquet `pyages` avec Pyright. Sphinx reconstruit les 143 pages en mode strict
+sans avertissement. Cette dette interne est donc close ; seuls les deux contrats
+historiques explicitement différés ci-dessus restent à traiter lors d'une
+future version incompatible.

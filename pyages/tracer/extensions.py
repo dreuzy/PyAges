@@ -2,7 +2,17 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Stable public contract for data-only external tracer packages."""
+"""Define the information required from an external tracer-data package.
+
+A separately installed package can add tracer YAML and recharge histories
+without adding new calculation code. Such an add-on is called a *plugin* in
+some identifiers. It advertises a :class:`TracerDefinition` through an
+installation marker called an *entry point*.
+
+PyAges then treats the external data like built-in tracer data: it locates
+``<name>/<name>.yaml``, optionally reads ``<name>/recharge.csv``, constructs the
+tracer, and records exactly which package and files were used.
+"""
 
 from __future__ import annotations
 
@@ -18,25 +28,40 @@ TracerOrigin = Literal["built-in", "plugin", "explicit-directory"]
 
 @dataclass(frozen=True, slots=True)
 class TracerDefinition:
-    """Declare the packaged data root used by one tracer entry point.
+    """Declare the parent directory containing an external tracer's data.
 
-    The entry-point name is the canonical tracer name. ``data_directory`` is
-    the root containing ``<name>/<name>.yaml`` and the optional
-    ``<name>/recharge.csv`` file. A package may advertise several entry-point
-    names that all load the same definition when they share one data root.
+    The entry-point name supplies the tracer name. ``data_directory`` is the
+    parent directory containing ``<name>/<name>.yaml`` and the optional
+    ``<name>/recharge.csv`` file. For example, a tracer named ``my_tracer`` with
+    root ``data`` uses ``data/my_tracer/my_tracer.yaml``.
+
+    One package may advertise several tracer names that share the same parent
+    directory.
     """
 
     data_directory: Path
     api_version: int = TRACER_PLUGIN_API_VERSION
 
     def __post_init__(self) -> None:
-        """Normalize the data root without performing eager I/O validation."""
+        """Store the supplied location as a Path without reading files yet."""
         object.__setattr__(self, "data_directory", Path(self.data_directory))
 
 
 @dataclass(frozen=True, slots=True)
 class TracerProvenance:
-    """Describe the provider and exact data artifacts used by one tracer."""
+    """Record the identity card of one constructed tracer.
+
+    The record answers four reproducibility questions:
+
+    * Was the tracer built into PyAges, supplied by an add-on, or loaded from a
+      directory explicitly chosen by the user?
+    * Which package and version supplied it?
+    * Which exact YAML and recharge files were read?
+    * Which normalized scientific values actually determine the response?
+
+    The SHA-256 fields are long identifiers that change when the corresponding
+    contents change.
+    """
 
     tracer_name: str
     origin: TracerOrigin
@@ -50,7 +75,7 @@ class TracerProvenance:
     scientific_sha256: str
 
     def as_dict(self) -> dict[str, str | int | None]:
-        """Return a fresh JSON-compatible representation."""
+        """Return an independent plain dictionary suitable for result files."""
         return asdict(self)
 
 

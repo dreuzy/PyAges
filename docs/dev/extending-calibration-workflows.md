@@ -65,8 +65,9 @@ Do not subclass another calibration algorithm. Implement the structural
 1. set a stable `method` string suitable for an output-directory name;
 2. implement `run(problem)` and return a valid
    {py:class}`pyages.lpm.samples.table.LpmSampleTable`;
-3. implement `write_parameters(path)` for the resolved settings;
-4. implement `write_results(path)` for elapsed time and scalar diagnostics.
+3. expose resolved settings through `configuration_metadata()`;
+4. expose scalar diagnostics through `result_metadata()` and store elapsed
+   time in `runtime_seconds`.
 
 This is a typing contract, not a parent class: Python accepts any object with
 these operations. Each implementation explicitly receives and validates its
@@ -91,10 +92,9 @@ LPM domain contract.
 The smallest useful structural example is:
 
 ```python
-from pathlib import Path
 from time import perf_counter
 
-from pyages.calibration.outputs import write_calibrated_result, write_key_values
+from pyages.calibration.outputs import write_calibrated_result
 from pyages.calibration.objective import normalized_residual_norm
 from pyages.lpm.samples import LpmSampleTable
 
@@ -136,17 +136,11 @@ class MyMethod:
         self.runtime_seconds = perf_counter() - started
         return results.add_moments()
 
-    def write_parameters(self, file_name: str | Path) -> None:
-        write_key_values(
-            file_name,
-            {"method": self.method, "tolerance": self.tolerance},
-        )
+    def configuration_metadata(self) -> dict[str, object]:
+        return {"method": self.method, "tolerance": self.tolerance}
 
-    def write_results(self, file_name: str | Path) -> None:
-        write_key_values(
-            file_name,
-            {"runtime_seconds": self.runtime_seconds, "evaluations": self.evaluations},
-        )
+    def result_metadata(self) -> dict[str, object]:
+        return {"evaluations": self.evaluations}
 ```
 
 The example evaluates one point only; it demonstrates the interface rather
@@ -155,7 +149,8 @@ than a scientifically useful optimizer.
 After `results = method.run(problem)`, call
 `write_calibrated_result(method, problem, results)` to write the standard tables
 documented in {doc}`../reference/outputs`. Output is a separate service, not an
-inherited method of the numerical algorithm.
+inherited method of the numerical algorithm: it adds the common runtime field,
+chooses filenames, and serializes both metadata mappings.
 
 ### Method qualification checklist
 

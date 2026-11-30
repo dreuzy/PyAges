@@ -2,7 +2,37 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Discover built-in and external tracer data without eager plugin imports."""
+"""Maintain the catalogue that connects tracer names to data directories.
+
+The object called a *registry* in the code is a catalogue. A user supplies a
+short name such as ``cfc11`` or ``3H``; the catalogue identifies which package
+supplies that tracer and the parent directory containing its files.
+
+Concrete built-in example
+-------------------------
+For ``build_tracer("cfc11")``, this module:
+
+1. scans PyAges's built-in tracer-data directory;
+2. notices the folder named ``cfc11``;
+3. associates that name with the parent data directory and PyAges version;
+4. returns this information to ``factory.py``.
+
+The factory then reads ``cfc11/cfc11.yaml`` and, when requested by that YAML,
+``cfc11/recharge.csv``. This catalogue does not read or scientifically check
+those files itself.
+
+External tracer packages
+------------------------
+A separately installed package can advertise another tracer through an
+installation marker called an *entry point*. The package is often called a
+*plugin* in code identifiers. Listing the catalogue reads only the advertised
+name, package version, and Python address; external code runs only after the
+user selects that tracer.
+
+Names differing only by letter case are treated as competing advertisements
+when checking conflicts. PyAges never silently chooses according to package
+installation order.
+"""
 
 from __future__ import annotations
 
@@ -13,6 +43,7 @@ from pathlib import Path
 from typing import Literal
 
 from pyages import __version__
+from pyages._extension_catalog import ExtensionCatalog, ExternalProvider
 from pyages.config import paths as config_paths
 from pyages.tracer.extensions import (
     TRACER_ENTRY_POINT_GROUP,
@@ -25,7 +56,12 @@ _TRACER_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 @dataclass(frozen=True, slots=True)
 class TracerCatalogItem:
-    """Describe one advertised tracer using metadata only."""
+    """Describe one catalogue row without constructing the tracer.
+
+    ``status`` is ``available`` for one usable advertisement, ``conflict`` when
+    several packages claim the effective name, or ``invalid`` when the spelling
+    cannot safely form a directory name.
+    """
 
     name: str
     status: Literal["available", "conflict", "invalid"]
@@ -36,7 +72,11 @@ class TracerCatalogItem:
 
 @dataclass(frozen=True, slots=True)
 class ResolvedTracerDefinition:
-    """Combine a validated tracer definition with provider identity."""
+    """Give the factory the selected data root and supplying-package identity.
+
+    This is the usable result of catalogue lookup. The YAML and recharge data
+    have still not been read.
+    """
 
     name: str
     definition: TracerDefinition
@@ -45,51 +85,50 @@ class ResolvedTracerDefinition:
     entry_point_target: str | None
 
 
-@dataclass(frozen=True, slots=True)
-class _ExternalCandidate:
-    entry_point: metadata.EntryPoint
-    provider_distribution: str
-    provider_version: str
-
-    @property
-    def target(self) -> str:
-        """Return the advertised import target without loading it."""
-        return self.entry_point.value
-
-
-_BUILTIN_NAMES: set[str] = set()
-_EXTERNAL_CANDIDATES: dict[str, list[_ExternalCandidate]] = {}
-_LOADED_DEFINITIONS: dict[str, ResolvedTracerDefinition] = {}
+_catalog = ExtensionCatalog[bool, ResolvedTracerDefinition](
+    equivalence_key=str.casefold,
+    builtin_provider=lambda name, _present: (
+        f"pyages {__version__} (built-in as {name})"
+    ),
+    builtin_target=lambda name, _present: f"data_core:data_tracer/{name}",
+    external_provider=lambda name, candidate: (
+        f"{candidate.distribution} {candidate.version} (as {name})"
+    ),
+)
+_BUILTIN_NAMES = _catalog.builtins
+_EXTERNAL_CANDIDATES = _catalog.external
+_LOADED_DEFINITIONS = _catalog.loaded
 _builtins_discovered = False
 _builtin_root: Path | None = None
-_entry_points_discovered = False
 
 
 class TracerRegistryError(ValueError):
-    """Base error for failures at the tracer extension boundary."""
+    """Common error for failures while locating a named tracer."""
 
 
 class UnknownTracer(TracerRegistryError):
-    """No built-in or installed provider advertises the requested name."""
+    """No built-in or installed package advertises the requested name."""
 
 
 class TracerNameConflict(TracerRegistryError):
-    """Several providers claim the same portable tracer name."""
+    """Several packages claim the same effective tracer name."""
 
 
 class TracerPluginLoadError(TracerRegistryError):
-    """Importing the selected external tracer definition failed."""
+    """The selected external package could not load its advertised definition."""
 
 
 class InvalidTracerPlugin(TracerRegistryError):
-    """A loaded external definition violates the public plugin contract."""
+    """An external definition does not satisfy the published extension rules."""
 
 
 def _valid_tracer_name(name: object) -> bool:
+    """Return whether ``name`` can safely be one tracer directory name."""
     return isinstance(name, str) and _TRACER_NAME.fullmatch(name) is not None
 
 
 def _validate_tracer_name(name: str) -> None:
+    """Raise a clear error unless the tracer name is safe and unambiguous."""
     if not _valid_tracer_name(name):
         raise ValueError(
             "Tracer names must be one safe path component containing only "
@@ -98,110 +137,74 @@ def _validate_tracer_name(name: str) -> None:
 
 
 def _discover_builtins() -> None:
+    """Collect built-in tracer names from subdirectories of the data root.
+
+    Unlike LPMs, built-in tracers are data folders rather than Python classes.
+    A folder is therefore enough to advertise a name; construction later checks
+    that its YAML and optional CSV are usable.
+    """
     global _builtin_root, _builtins_discovered
     current_root = Path(config_paths.DIRECTORY_TRACER_DATA)
     if _builtins_discovered and _builtin_root == current_root:
         return
     _BUILTIN_NAMES.clear()
     _BUILTIN_NAMES.update(
-        path.name
-        for path in current_root.iterdir()
-        if path.is_dir() and not path.name.startswith(".")
+        {
+            path.name: True
+            for path in current_root.iterdir()
+            if path.is_dir() and not path.name.startswith(".")
+        }
     )
     _LOADED_DEFINITIONS.clear()
     _builtin_root = current_root
     _builtins_discovered = True
 
 
-def _distribution_identity(entry_point: metadata.EntryPoint) -> tuple[str, str]:
-    distribution = getattr(entry_point, "dist", None)
-    if distribution is None:
-        return "unknown", "unknown"
-    name = distribution.metadata.get("Name") or getattr(distribution, "name", None)
-    version = getattr(distribution, "version", None)
-    return str(name or "unknown"), str(version or "unknown")
-
-
 def _installed_entry_points() -> tuple[metadata.EntryPoint, ...]:
+    """Return installation markers advertising external tracer-data packages."""
     return tuple(metadata.entry_points(group=TRACER_ENTRY_POINT_GROUP))
 
 
 def _discover_entry_points() -> None:
-    global _entry_points_discovered
-    if _entry_points_discovered:
-        return
-    candidates: dict[str, list[_ExternalCandidate]] = {}
-    for entry_point in _installed_entry_points():
-        provider_name, provider_version = _distribution_identity(entry_point)
-        candidates.setdefault(entry_point.name, []).append(
-            _ExternalCandidate(
-                entry_point=entry_point,
-                provider_distribution=provider_name,
-                provider_version=provider_version,
-            )
-        )
-    _EXTERNAL_CANDIDATES.clear()
-    _EXTERNAL_CANDIDATES.update(candidates)
-    _entry_points_discovered = True
+    """Remember external advertisements without loading their Python objects."""
+    _catalog.discover_entry_points(_installed_entry_points())
 
 
 def discover_tracers() -> None:
-    """Populate the process-local built-in and external tracer catalogue."""
+    """Collect built-in folder names and installed external advertisements."""
     _discover_builtins()
     _discover_entry_points()
 
 
 def _spellings_for(name: str) -> tuple[str, ...]:
-    folded = name.casefold()
-    return tuple(
-        candidate
-        for candidate in set(_BUILTIN_NAMES) | set(_EXTERNAL_CANDIDATES)
-        if candidate.casefold() == folded
-    )
+    """Return advertised spellings treated as equivalent for conflict checks."""
+    return _catalog.spellings_for(name)
 
 
 def _providers_for(name: str) -> tuple[str, ...]:
-    providers: list[str] = []
-    for spelling in sorted(_spellings_for(name)):
-        if spelling in _BUILTIN_NAMES:
-            providers.append(f"pyages {__version__} (built-in as {spelling})")
-        providers.extend(
-            f"{candidate.provider_distribution} {candidate.provider_version} "
-            f"(as {spelling})"
-            for candidate in _EXTERNAL_CANDIDATES.get(spelling, ())
-        )
-    return tuple(providers)
+    """Return readable labels for all packages claiming this effective name."""
+    return _catalog.providers_for(name)
 
 
 def _targets_for(name: str) -> tuple[str, ...]:
-    targets: list[str] = []
-    for spelling in sorted(_spellings_for(name)):
-        if spelling in _BUILTIN_NAMES:
-            targets.append(f"data_core:data_tracer/{spelling}")
-        targets.extend(
-            candidate.target for candidate in _EXTERNAL_CANDIDATES.get(spelling, ())
-        )
-    return tuple(targets)
-
-
-def _provider_count(name: str) -> int:
-    return sum(
-        int(spelling in _BUILTIN_NAMES) + len(_EXTERNAL_CANDIDATES.get(spelling, ()))
-        for spelling in _spellings_for(name)
-    )
+    """Return the data or Python addresses matching the package labels."""
+    return _catalog.targets_for(name)
 
 
 def _has_conflict(name: str) -> bool:
-    return _provider_count(name) > 1
+    """Return whether more than one package claims the effective name."""
+    return _catalog.has_conflict(name)
 
 
 def list_tracer_catalog() -> list[TracerCatalogItem]:
-    """Return a sorted metadata catalogue, including unusable advertisements."""
+    """Return every advertised name, including conflicts and invalid spellings.
+
+    This detailed view supports diagnostics. Use
+    :func:`list_available_tracers` when only safely selectable names are needed.
+    No external tracer code is loaded.
+    """
     discover_tracers()
-    names = sorted(
-        set(_BUILTIN_NAMES) | set(_EXTERNAL_CANDIDATES),
-        key=lambda item: (item.casefold(), item),
-    )
+    names = _catalog.names()
     return [
         TracerCatalogItem(
             name=name,
@@ -221,11 +224,12 @@ def list_tracer_catalog() -> list[TracerCatalogItem]:
 
 
 def list_available_tracers() -> list[str]:
-    """Return names with one unambiguous metadata provider."""
+    """Return names that have one clear supplying package and valid spelling."""
     return [item.name for item in list_tracer_catalog() if item.status == "available"]
 
 
 def _unknown_tracer(name: str) -> UnknownTracer:
+    """Build an error that also lists the currently available alternatives."""
     available = ", ".join(list_available_tracers())
     return UnknownTracer(
         f"Unknown tracer: '{name}'. Available tracers: {available or '(none)'}"
@@ -234,12 +238,18 @@ def _unknown_tracer(name: str) -> UnknownTracer:
 
 def _validate_external_definition(
     name: str,
-    candidate: _ExternalCandidate,
+    candidate: ExternalProvider,
     loaded: object,
 ) -> ResolvedTracerDefinition:
+    """Check the information sheet loaded from one external tracer package.
+
+    It must be a :class:`TracerDefinition` using the supported extension-rules
+    version, and its data root must contain ``<name>/<name>.yaml``. The YAML
+    contents are checked later during ordinary tracer construction.
+    """
     if not isinstance(loaded, TracerDefinition):
         raise InvalidTracerPlugin(
-            f"Tracer plugin '{name}' from {candidate.provider_distribution} must "
+            f"Tracer plugin '{name}' from {candidate.distribution} must "
             "expose an instance of pyages.tracer.TracerDefinition"
         )
     if loaded.api_version != TRACER_PLUGIN_API_VERSION:
@@ -256,14 +266,23 @@ def _validate_external_definition(
     return ResolvedTracerDefinition(
         name=name,
         definition=loaded,
-        provider_distribution=candidate.provider_distribution,
-        provider_version=candidate.provider_version,
+        provider_distribution=candidate.distribution,
+        provider_version=candidate.version,
         entry_point_target=candidate.target,
     )
 
 
 def get_tracer_definition(name: str) -> ResolvedTracerDefinition:
-    """Resolve one tracer to a unique validated provider definition."""
+    """Find the single data root and package belonging to one tracer name.
+
+    The lookup first collects all advertisements, rejects invalid or disputed
+    names, and reuses a definition checked earlier in the same program. A
+    built-in name is associated directly with PyAges's tracer-data root. For an
+    external name, only the selected package is loaded and checked.
+
+    The returned definition tells ``factory.py`` where to construct the tracer;
+    it is not itself a tracer.
+    """
     discover_tracers()
     if not _valid_tracer_name(name):
         raise _unknown_tracer(name)
@@ -295,7 +314,7 @@ def get_tracer_definition(name: str) -> ResolvedTracerDefinition:
     except Exception as exc:
         raise TracerPluginLoadError(
             f"Could not load tracer plugin '{name}' from "
-            f"{candidate.provider_distribution} ({candidate.target}): {exc}"
+            f"{candidate.distribution} ({candidate.target}): {exc}"
         ) from exc
     resolved = _validate_external_definition(name, candidate, loaded)
     _LOADED_DEFINITIONS[name] = resolved
@@ -303,16 +322,13 @@ def get_tracer_definition(name: str) -> ResolvedTracerDefinition:
 
 
 def is_registered(name: str) -> bool:
-    """Return whether a name has exactly one valid metadata provider."""
+    """Return whether a user can select ``name`` without ambiguity."""
     return name in list_available_tracers()
 
 
 def _reset_registry_state_for_tests() -> None:
-    """Clear external discovery and loaded-definition caches."""
-    global _entry_points_discovered
-    _EXTERNAL_CANDIDATES.clear()
-    _LOADED_DEFINITIONS.clear()
-    _entry_points_discovered = False
+    """Forget external advertisements and checks during isolated tests."""
+    _catalog.reset_external()
 
 
 __all__ = [

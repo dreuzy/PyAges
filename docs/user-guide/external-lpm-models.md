@@ -103,6 +103,11 @@ definition = LpmDefinition(
 )
 ```
 
+Always anchor packaged data to `Path(__file__).parent` as above. If a plugin
+passes a relative path, `LpmDefinition` resolves it against the process working
+directory when the definition is created; it is not implicitly relative to the
+plugin module.
+
 It answers three questions:
 
 1. Which `LpmBase` subclass should PyAges construct?
@@ -169,7 +174,14 @@ parameters_for_this_study/my_model/params.yaml
 
 The override changes parameter metadata, not model code. Parameter names must
 still match the constructor, and every `unit` declared in YAML is checked
-against the corresponding constructor unit.
+against the corresponding constructor unit. Unit labels must not contain
+leading or trailing whitespace. When `prior.unit` is present, the parameter
+must declare `unit` and both labels must be identical.
+
+Each constructed model owns one parameter snapshot. Initial values, ranges,
+domains, proposal steps, priors, target signatures, and provenance remain tied
+to the bytes parsed during construction. Editing `params.yaml` affects only
+models constructed after that edit.
 
 `init` is a calibration starting value, not an implicit replacement for the
 constructor default. `build_lpm()` initially preserves constructor defaults.

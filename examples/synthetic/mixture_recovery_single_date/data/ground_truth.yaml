@@ -1,0 +1,15 @@
+model: mixture
+components: [exp, ig]
+parameters:
+  weight: 0.35
+  first__mu: 18.0
+  second__mu: 24.0
+  second__sigma: 6.0
+generation:
+  date: 2010.0
+  tracers: [cfc11, cfc12, cfc113, sf6]
+  relative_error: 0.05
+  noise_added: false
+purpose: >-
+  Noise-free known-truth recovery of the mixture weight while the component
+  parameters are held fixed during calibration.

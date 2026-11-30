@@ -1,8 +1,18 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
+# This file turns fixed water-age classes into a reusable linear basis. Each
+# class is integrated once with unit mass; later calibration proposals only
+# change the class fractions and require a dot product.
 
-"""Precompute tracer responses for piecewise-uniform water-age models."""
+"""Cache convolution terms for piecewise-uniform water-age models.
+
+A shape-free LPM fixes age intervals but changes their probability masses. If
+the unit-mass responses of two intervals are ``[4, 1]`` and the current masses
+are ``[0.2, 0.8]``, the concentration is ``0.2 * 4 + 0.8 * 1 = 1.6``. Keeping
+those responses in an immutable basis removes repeated numerical integration
+from calibration while preserving the usual finite-history diagnostics.
+"""
 
 from __future__ import annotations
 
@@ -26,7 +36,7 @@ def _validated_fractions(
     bin_count: int,
     distribution_name: str,
 ) -> np.ndarray:
-    """Return finite non-negative masses closing to one within round-off."""
+    """Return one finite, non-negative mass per bin with total mass one."""
     fractions = np.asarray(values, dtype=float)
     if fractions.shape != (bin_count,) or not np.all(np.isfinite(fractions)):
         raise ConvolutionError(
@@ -50,7 +60,13 @@ def _validated_fractions(
 
 
 def piecewise_uniform_state(lpm: object) -> tuple[np.ndarray, np.ndarray]:
-    """Return validated bin edges and masses from a declared model."""
+    """Read and validate the fixed geometry and current masses of an LPM.
+
+    For edges ``[0, 10, 30]`` and fractions ``[0.25, 0.75]``, one quarter of
+    the water is uniform from age 0 to 10 and three quarters is uniform from
+    age 10 to 30. Edges must begin at zero and increase strictly; fractions
+    must have one value per interval and sum to one.
+    """
     name = str(getattr(lpm, "name", type(lpm).__name__))
     edges_provider = getattr(lpm, "bin_edges", None)
     fractions_provider = getattr(lpm, "fractions", None)
@@ -84,7 +100,12 @@ def _unit_bin_moments(
     left: float,
     right: float,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return CDF and partial first moment for one unit-mass uniform bin."""
+    """Return cumulative mass and age-weighted mass for one uniform bin.
+
+    Both quantities are zero below ``left`` and reach the full bin values at
+    ``right``. These are the same cumulative quantities required by the general
+    continuous integrator.
+    """
     values = np.asarray(ages, dtype=float)
     width = right - left
     upper = np.clip(values, left, right)
@@ -100,7 +121,23 @@ def _unit_bin_moments(
 
 @dataclass(frozen=True, slots=True)
 class PreparedPiecewiseUniformBasis:
-    """Immutable per-bin tracer responses for one prepared tracer grid."""
+    """Store one tracer response for every fixed water-age interval.
+
+    The basis belongs to one tracer grid and one exact set of LPM bin edges.
+    ``responses[j]`` is the convolution obtained when bin ``j`` carries all
+    probability mass. A matrix row in ``cdf_at_grid_edges`` records how much of
+    that unit-mass bin lies below each tracer-grid edge; weighted rows recover
+    the standard finite-window diagnostics.
+
+    Attributes
+    ----------
+    bin_edges : numpy.ndarray
+        Strictly increasing water-age edges beginning at zero.
+    responses : numpy.ndarray
+        Unit-mass tracer concentration for each age bin.
+    cdf_at_grid_edges : numpy.ndarray
+        Per-bin CDF values at every prepared tracer-grid edge.
+    """
 
     bin_edges: npt.NDArray[np.float64]
     responses: npt.NDArray[np.float64]
@@ -150,7 +187,7 @@ class PreparedPiecewiseUniformBasis:
             object.__setattr__(self, name, values)
 
     def matches(self, bin_edges: npt.ArrayLike) -> bool:
-        """Return whether this basis represents exactly the supplied geometry."""
+        """Return whether cached and requested age-bin edges are identical."""
         candidate = np.asarray(bin_edges, dtype=float)
         return candidate.shape == self.bin_edges.shape and np.array_equal(
             candidate,
@@ -163,7 +200,12 @@ class PreparedPiecewiseUniformBasis:
         distribution_name: str,
         settings: ConvolutionSettings,
     ) -> tuple[float, ConvolutionDiagnostics]:
-        """Combine cached bin responses and reconstruct standard diagnostics."""
+        """Apply current bin masses to the cached unit-mass responses.
+
+        The concentration is the dot product of ``fractions`` and
+        ``responses``. The same fractions combine the cached CDF rows so
+        ``window_mass`` still reports support lost before the tracer record.
+        """
         weights = _validated_fractions(
             fractions,
             self.responses.size,
@@ -186,7 +228,13 @@ def prepare_piecewise_uniform_basis(
     distribution_name: str,
     settings: ConvolutionSettings,
 ) -> PreparedPiecewiseUniformBasis:
-    """Integrate every unit-mass age bin once on a prepared tracer grid."""
+    """Integrate each fixed age bin once and return its immutable basis.
+
+    A temporary CDF/moment provider represents a uniform distribution carrying
+    total mass one inside one LPM bin. Running the normal continuous integrator
+    for every bin keeps the cached path numerically equivalent to the reference
+    path; only the later weighted combination is specialized.
+    """
     edges = np.asarray(bin_edges, dtype=float)
     if (
         edges.ndim != 1
@@ -201,6 +249,8 @@ def prepare_piecewise_uniform_basis(
 
     responses: list[float] = []
     cdf_rows: list[np.ndarray] = []
+    # The geometry is fixed during calibration, so this loop pays the full
+    # integration cost once per bin rather than once per parameter proposal.
     for index, (left, right) in enumerate(
         zip(edges[:-1], edges[1:], strict=True),
         start=1,

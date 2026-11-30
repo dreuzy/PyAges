@@ -96,7 +96,7 @@ def compute_parameter_histograms(
     if bin_count < 1:
         raise ValueError("bin_count must be positive")
     histograms = {}
-    for name in template.p:
+    for name in template.get_param_names():
         histogram, bins = np.histogram(frame[name], bins=bin_count, density=True)
         histograms[name] = {"hist": histogram, "bins": bins}
     return histograms
@@ -105,7 +105,7 @@ def compute_parameter_histograms(
 def append_reference_statistics(template: Any, frame: pd.DataFrame, data: dict) -> None:
     """Append descriptive and target-relative statistics to ``data`` in place."""
     statistics = frame.describe()
-    for name in template.p:
+    for name in template.get_param_names():
         target = template.p[name]
         data[f"{name}_target"] = [target]
         data[f"{name}_difference"] = [statistics.loc["mean", name] - target]

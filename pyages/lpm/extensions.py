@@ -2,17 +2,26 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Stable, deliberately small public contract for external LPM packages.
+"""Define the small information sheet required from an external LPM package.
 
-An external package exposes one :class:`LpmDefinition` through the
-``pyages.lpms`` entry-point group. The entry-point name is the canonical model
-name; the definition only connects the implementation class, its parameter
-directory, and the version of this plugin contract.
+An installed package can add a model to PyAges without modifying PyAges itself.
+It advertises a public model name and supplies three facts: the Python class
+implementing the LPM, the root containing its ``params.yaml``, and the version
+of the extension agreement it follows.
+
+Such an optional external package is often called a *plugin* in Python. Here it
+simply means an add-on installed separately from PyAges. An *entry point* is the
+small installation marker through which that package tells PyAges which Python
+object describes its model.
+
+Discovery, conflict handling, construction, and scientific checks remain
+PyAges responsibilities. The external package therefore declares what it
+provides without deciding how PyAges should trust or run it.
 """
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
@@ -22,12 +31,11 @@ LPM_PLUGIN_API_VERSION: Final = 1
 
 @dataclass(frozen=True, slots=True)
 class LpmDefinition:
-    """Declare the stable information PyAges needs to load an external LPM.
+    """Identify the class and parameter sheets supplied by an external model.
 
-    A plugin creates one instance at module level and advertises that object
-    through the ``pyages.lpms`` entry-point group. The record contains data
-    only: loading policy, conflict handling, parameter validation, model
-    construction, and provenance remain PyAges responsibilities.
+    An external package creates one instance and advertises it under its model's
+    public name. This record contains facts only; PyAges remains responsible for
+    checking the model and recording its origin.
 
     Parameters
     ----------
@@ -38,7 +46,7 @@ class LpmDefinition:
     parameter_directory : str or pathlib.Path
         Root directory containing ``<entry-point-name>/params.yaml``.
     api_version : int, default=1
-        Version of the PyAges plugin contract implemented by the package.
+        Version of the PyAges extension rules followed by the package.
 
     Notes
     -----
@@ -46,9 +54,12 @@ class LpmDefinition:
     For an entry point named ``my_model``, PyAges expects the file
     ``parameter_directory / "my_model" / "params.yaml"``.
 
-    Path normalization happens immediately, but semantic validation is delayed
-    until the selected entry point is loaded. This preserves lazy discovery:
-    listing installed models never executes third-party model code.
+    The path is immediately converted to one stable absolute location, but its
+    meaning is checked only when the advertised object is loaded. As a result,
+    merely listing installed models never runs external model code.
+    A relative path is resolved against the current working directory at
+    definition construction time. Packages should therefore anchor data paths
+    to ``Path(__file__).parent`` rather than rely on the caller's directory.
     """
 
     model_class: type[Any]
@@ -56,12 +67,11 @@ class LpmDefinition:
     api_version: int = LPM_PLUGIN_API_VERSION
 
     def __post_init__(self) -> None:
-        """Store ``parameter_directory`` as a stable absolute path.
+        """Turn the supplied parameter root into one stable absolute location.
 
-        The registry later verifies the API version, model base class, and
-        parameter file after the user selects this plugin. Resolving the path
-        here keeps a cached definition stable across later working-directory
-        changes without loading or parsing the parameter file.
+        The model catalogue performs the substantive checks when a user selects the
+        model. Resolving the path now prevents a later change of working folder
+        from making the same add-on point to different parameter sheets.
         """
         parameter_directory = Path(self.parameter_directory).expanduser().resolve()
         object.__setattr__(self, "parameter_directory", parameter_directory)
@@ -69,31 +79,38 @@ class LpmDefinition:
 
 @dataclass(frozen=True, slots=True)
 class LpmProvenance:
-    """Record the exact provider and parameter document used for one LPM.
+    """Record the identity card of the code and settings used for one LPM.
+
+    A results manifest can retain this record so a later reader knows which
+    package version implemented the model and which exact parameter sheet
+    accompanied it.
 
     Parameters
     ----------
     model_name : str
-        Canonical name passed to :func:`pyages.lpm.build_lpm`.
+        Single accepted name passed to :func:`pyages.lpm.build_lpm`.
     provider_distribution : str
-        Installed Python distribution providing the implementation, or
-        ``"pyages"`` for a built-in model.
+        Name of the installed package supplying the code, or ``"pyages"`` for
+        a built-in model.
     provider_version : str
-        Installed provider version reported by package metadata.
+        Version reported by the supplying package.
     entry_point_target : str or None
-        Advertised ``module:object`` target for an external provider. Built-in
-        models use ``None`` because they are registered inside PyAges.
+        ``module:object`` address advertised by an external package through its
+        installation marker. Built-in models use ``None``.
     plugin_api_version : int
-        Version of the external-LPM contract used for construction.
+        Version of the external-LPM extension rules used for construction.
     parameters_sha256 : str
-        SHA-256 digest of the exact ``params.yaml`` bytes used by the model.
+        Serial-number-like SHA-256 identifier of the exact ``params.yaml`` file.
+    components : tuple of LpmProvenance, default=()
+        Ordered child identity cards for a composite LPM. Ordinary models keep
+        this empty and retain the historical flat dictionary representation.
 
     Notes
     -----
-    The record is immutable and is attached by the factory after successful
-    construction. Workflow manifests serialize it so an override with different
-    parameter bytes remains distinguishable from the packaged defaults. An
-    exact byte-for-byte copy intentionally has the same content identity.
+    This record cannot be changed after creation. The construction function
+    attaches it after all checks pass. Result summaries can write it out so a
+    user-selected parameter file remains distinguishable from the default one.
+    An exact copy intentionally receives the same identifier.
     """
 
     model_name: str
@@ -102,17 +119,28 @@ class LpmProvenance:
     entry_point_target: str | None
     plugin_api_version: int
     parameters_sha256: str
+    components: tuple[LpmProvenance, ...] = ()
 
-    def as_dict(self) -> dict[str, str | int | None]:
-        """Return a new JSON-compatible mapping of every provenance field.
+    def as_dict(self) -> dict[str, Any]:
+        """Return a plain copy suitable for writing into a results manifest.
 
         Returns
         -------
         dict
-            Plain scalar values suitable for manifest serialization. Mutating
-            the returned dictionary cannot modify this immutable record.
+            Plain values suitable for writing into a result summary. Changing
+            the returned dictionary cannot modify the original record.
         """
-        return asdict(self)
+        payload: dict[str, Any] = {
+            "model_name": self.model_name,
+            "provider_distribution": self.provider_distribution,
+            "provider_version": self.provider_version,
+            "entry_point_target": self.entry_point_target,
+            "plugin_api_version": self.plugin_api_version,
+            "parameters_sha256": self.parameters_sha256,
+        }
+        if self.components:
+            payload["components"] = [item.as_dict() for item in self.components]
+        return payload
 
 
 __all__ = [

@@ -1,15 +1,17 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
-# This file combines a prepared tracer-response grid with the cumulative mass
-# and first moment of a continuous water-age model. It returns one predicted
-# concentration plus diagnostics, while probability older than the known tracer
-# history remains unnormalized and therefore contributes zero.
+# This file performs the numerical integral after the tracer response has been
+# prepared. It combines exact LPM mass and age-weighted mass with local response
+# values, so calibration proposals reuse the same tracer-only grid.
 
-"""Integrate continuous LPM laws on a prepared tracer-response grid.
+"""Integrate a continuous water-age law over a prepared tracer response.
 
-The implementation uses exact CDF bin masses and partial first moments; it
-never samples an LPM probability density or renormalizes the finite age window.
+For every age bin, the LPM supplies its exact probability mass and partial
+first moment. The tracer response is treated as affine when its midpoint agrees
+with that approximation and as constant at the midpoint otherwise. No LPM PDF
+is sampled, and probability older than the available tracer history remains
+omitted rather than being redistributed over younger ages.
 """
 
 from collections.abc import Callable
@@ -30,23 +32,27 @@ type CdfMomentProvider = Callable[
 
 @dataclass(frozen=True)
 class ConvolutionDiagnostics:
-    """Diagnostics from the latest continuous or mixed convolution.
+    """Describe the numerical support used by one convolution result.
 
     The integration kernel creates this record together with its concentration
     result. Mixed convolutions then adjust it to describe the complete mixture.
+    For example, ``window_mass=0.8`` means that 80% of the LPM probability was
+    covered by the tracer history and the remaining 20% contributed zero.
 
     Attributes
     ----------
     window_mass : float
-        Probability mass represented in the available tracer-history window.
-        Omitted older mass is not renormalized.
+        Dimensionless LPM probability represented between age zero and
+        ``date - tracer.datemin``. Omitted older mass is not renormalized.
     n_bins : int
-        Number of prepared tracer-response bins used for integration.
+        Number of prepared tracer-response bins used for integration. For a
+        generic mixture, this is the largest count among grid-based children.
     min_weight : float
-        Smallest raw CDF difference before round-off-sized negative values are
-        clipped.
+        Smallest dimensionless raw CDF difference before round-off-sized
+        negative values are clipped.
     clipped_weight_count : int
-        Number of negative bin weights clipped as floating-point round-off.
+        Number of negative bin weights clipped as floating-point round-off. For
+        a generic mixture, child counts are added.
 
     Notes
     -----
@@ -66,7 +72,7 @@ def _evaluate_moments(
     edges: npt.NDArray[np.float64],
     distribution_name: str,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-    """Evaluate the vectorized CDF/partial-moment numerical contract.
+    """Evaluate and validate the LPM's cumulative quantities at every edge.
 
     A provider must return one finite CDF value and one finite raw partial first
     moment for every requested edge. Shape checks here keep broadcasting errors
@@ -104,7 +110,7 @@ def _bin_weights(
     distribution_name: str,
     settings: ConvolutionSettings,
 ) -> tuple[npt.NDArray[np.float64], ConvolutionDiagnostics]:
-    """Turn edge CDF values into validated, non-negative bin masses.
+    """Convert consecutive CDF values into non-negative age-bin masses.
 
     Only deviations compatible with floating-point round-off are clipped.
     Materially out-of-range or decreasing CDF values are model errors. The
@@ -153,7 +159,7 @@ def window_mass_from_provider(
     distribution_name: str,
     settings: ConvolutionSettings,
 ) -> float:
-    """Return finite-window mass using the production integration contract.
+    """Return the LPM mass between age zero and ``upper_age``.
 
     The partial moments are deliberately validated too, even though only the
     CDF is needed for the mass. Thus :meth:`Convolution.window_mass` cannot
@@ -183,7 +189,7 @@ def _centered_moments(
     distribution_name: str,
     settings: ConvolutionSettings,
 ) -> npt.NDArray[np.float64]:
-    r"""Return first moments centered on each bin's left edge.
+    r"""Center each age-weighted mass on its bin's left edge.
 
     For a bin ``[a, b]`` with mass :math:`w`, the centered moment is
     :math:`E[(T-a)1(a<T\leq b)]`; it must lie between zero and
@@ -211,7 +217,7 @@ def _integrate_response(
     centered_moments: npt.NDArray[np.float64],
     settings: ConvolutionSettings,
 ) -> float:
-    """Combine exact bin masses with a local tracer-response approximation.
+    """Sum probability-weighted tracer responses over all prepared bins.
 
     The affine formula uses the exact mass and centered first moment, so it is
     exact whenever the response is linear inside a bin. If the stored midpoint
@@ -235,8 +241,8 @@ def _integrate_response(
         settings.absolute_tolerance_factor * global_scale
         + settings.relative_tolerance * local_scale
     )
-    # Curvature is a property of K, not of the LPM. The fallback therefore
-    # remains valid when the same prepared grid is reused for another LPM.
+    # Curvature belongs to the tracer response K, not to the current LPM. The
+    # same choice can therefore be reused for every calibration proposal.
     linear_contributions = np.where(
         curvature <= curvature_tolerance,
         linear_contributions,
@@ -254,7 +260,9 @@ def convolve_prepared_grid(
     r"""Integrate a continuous LPM over a prepared tracer-response grid.
 
     For bin :math:`[a_i,b_i]`, the provider supplies the CDF :math:`F` and raw
-    partial first moment :math:`M(t)=E[T\,1(T\leq t)]`. PyAges forms
+    partial first moment :math:`M(t)=E[T\,1(T\leq t)]`. ``M(t)`` is the
+    age-weighted probability accumulated through age ``t``, not the mean age
+    conditional on being younger than ``t``. PyAges forms
 
     .. math::
 
@@ -270,6 +278,11 @@ def convolve_prepared_grid(
     This is exact for the piecewise-affine representation of ``K`` regardless
     of PDF width. Bins with excessive midpoint curvature instead use
     ``K(midpoint) * w_i``.
+
+    As a concrete bin calculation, take ``[10, 20]`` years with probability
+    mass ``w=0.25`` and centered moment ``q=1.25`` years. If the response is
+    ``2`` at age 10 and rises with slope ``0.1`` per year, that bin contributes
+    ``2 * 0.25 + 0.1 * 1.25 = 0.625`` in the tracer's concentration unit.
 
     Parameters
     ----------

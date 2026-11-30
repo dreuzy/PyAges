@@ -127,12 +127,10 @@ def prepare_context(
 def scientific_input_paths(context: SingleDateContext) -> list[Path]:
     """Return every observation, model, and tracer resource used by the run."""
     lpm_name = context.params.lpm.models[0]
-    override = getattr(
-        context.params.lpm,
-        "directory_override",
-        context.params.lpm.directory,
+    lpm_root = resolve_lpm_parameter_directory(
+        lpm_name,
+        context.params.lpm.directory_override,
     )
-    lpm_root = resolve_lpm_parameter_directory(lpm_name, override)
     return [
         context.params.data.data_dir / context.params.data.name,
         lpm_root / lpm_name,

@@ -625,6 +625,13 @@ class MetropolisHastingsRunner:
             production_proposal_metadata,
             production_prior_metadata,
         )
+        fixed_parameters = chains[0].samples.lpm_template.calibration_fixed_parameters()
+        resolved_metadata.update(
+            {
+                f"fixed_parameter_{name}": value
+                for name, value in fixed_parameters.items()
+            }
+        )
         return MHRunRecord(
             chain_config=self.chain_config,
             run_config=self.run_config,

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
-from pyages.calibration.posterior import PosteriorTarget
+from tests.calibration._mh_test_support import bind_posterior_target
 
 
 class _FakeLpm:
@@ -50,12 +50,7 @@ def _initialize(initial_params):
         )
     )
     problem = SimpleNamespace(lpm=_FakeLpm(), ensure_prepared=lambda: None)
-    mh._binding.bind(problem)  # noqa: SLF001
-    mh._target = PosteriorTarget(  # noqa: SLF001
-        problem,
-        likelihood=None,
-        prior=mh.prior,
-    )
+    bind_posterior_target(mh, problem)
     state = mh._initialize_state(  # noqa: SLF001
         np.array([]), np.array([])
     )
@@ -66,7 +61,7 @@ def test_explicit_initial_params_are_applied_without_prior():
     mh, params = _initialize({"mu": 35.0, "shift": 20.0})
 
     assert params == [35.0, 20.0]
-    payload = mh._parameters_payload()  # noqa: SLF001
+    payload = mh.configuration_metadata()
     assert payload["initialization_source"] == "config"
     assert payload["initial_mu"] == 35.0
     assert payload["initial_shift"] == 20.0
@@ -76,7 +71,7 @@ def test_initial_params_are_optional_and_keep_lpm_defaults():
     mh, params = _initialize(None)
 
     assert params == [10.0, 10.0]
-    payload = mh._parameters_payload()  # noqa: SLF001
+    payload = mh.configuration_metadata()
     assert payload["initialization_source"] == "lpm_default"
 
 

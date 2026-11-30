@@ -6,13 +6,17 @@
 # model returns SciPy probability functions, age statistics, and exact cumulative
 # moments for continuous tracer convolution.
 
-"""
-LPM Uniform distribution model.
+"""Represent equal probability across one finite interval of water ages.
 
-Purpose
--------
-Wrap the SciPy uniform distribution as an LPM with parameter metadata.
+``tmin`` is the youngest possible age and ``delta`` is the interval width. For
+``tmin=2`` and ``delta=10``, all ages from 2 to 12 years are equally likely and
+all ages outside that interval have zero probability. The mean age is then
+7 years.
 
+This is also the probability law of the classical linear-piston flow model:
+``tmin`` is its piston delay and ``delta`` is the span of its linear-flow
+component. Setting ``tmin=0`` gives the unshifted linear model. The historical
+model names therefore do not require duplicate registered implementations.
 """
 
 import numpy as np
@@ -25,7 +29,7 @@ from pyages.lpm.core.registry import register_lpm
 
 @register_lpm("uniform")
 class UniformLpm(LpmScipy):
-    """Lumped Parameter Model - Uniform distribution."""
+    """Assign equal density to ages in one linear/linear-piston interval."""
 
     scipy_dist = uniform
 
@@ -36,9 +40,9 @@ class UniformLpm(LpmScipy):
         Parameters
         ----------
         tmin : float
-            Lower support bound in years.
+            Youngest possible water age in years.
         delta : float
-            Strictly positive support width in years.
+            Strictly positive width of the age interval in years.
         directory_lpm : str
             Directory for LPM parameter files.
         """
@@ -47,11 +51,12 @@ class UniformLpm(LpmScipy):
         super().__init__("uniform", parameter_values, parameter_units, directory_lpm)
 
     def _scipy_params(self):
-        # scipy.stats.uniform(loc, scale) is uniform on [loc, loc+scale]
+        """Map the youngest age and interval width to SciPy ``loc`` and scale."""
+        # SciPy's uniform law covers [loc, loc + scale].
         return (), self.p["tmin"], self.p["delta"]  # (args), loc, scale
 
     def cdf_and_partial_first_moment(self, t: npt.ArrayLike):
-        """Return exact cumulative mass and truncated first moment."""
+        """Return water fraction and age-weighted fraction no older than ``t``."""
         lower = float(self.p["tmin"])
         width = float(self.p["delta"])
         if not np.isfinite(lower):

@@ -156,6 +156,55 @@ def test_declared_unit_must_be_a_nonempty_string(unit) -> None:
         )
 
 
+def test_declared_unit_rejects_surrounding_whitespace() -> None:
+    with pytest.raises(lpm_params.LPMParamsError, match="leading or trailing"):
+        lpm_params.parse_parameter_schema(
+            {
+                "model": "custom",
+                "parameters": [
+                    {
+                        "name": "mu",
+                        "unit": " year ",
+                        "calibration_range": [0.1, 100.0],
+                        "init": 10.0,
+                    }
+                ],
+            }
+        )
+
+
+@pytest.mark.parametrize(
+    ("parameter_unit", "prior_unit", "message"),
+    [
+        ("year", "day", "must match the parameter unit"),
+        (None, "year", "requires a parameter unit"),
+        ("year", " year ", "leading or trailing"),
+        ("year", True, "non-empty string"),
+    ],
+)
+def test_prior_unit_must_be_valid_and_match_parameter_unit(
+    parameter_unit, prior_unit, message
+) -> None:
+    parameter = {
+        "name": "mu",
+        "calibration_range": [0.1, 100.0],
+        "init": 10.0,
+        "prior": {
+            "type": "uniform",
+            "min": 0.1,
+            "max": 100.0,
+            "unit": prior_unit,
+        },
+    }
+    if parameter_unit is not None:
+        parameter["unit"] = parameter_unit
+
+    with pytest.raises(lpm_params.LPMParamsError, match=message):
+        lpm_params.parse_parameter_schema(
+            {"model": "custom", "parameters": [parameter]}
+        )
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -247,6 +296,18 @@ def test_load_parameter_document_returns_a_defensive_copy(tmp_path) -> None:
     assert second["parameters"][0]["init"] == 10.0
 
 
+def test_parameter_snapshot_keeps_named_views_of_one_file_revision(tmp_path) -> None:
+    _write_params(tmp_path)
+
+    snapshot = lpm_params.load_parameter_snapshot("custom", tmp_path)
+    document = snapshot.document_copy()
+    document["parameters"][0]["init"] = 99.0
+
+    assert snapshot.schema.parameters[0].init == 10.0
+    assert snapshot.document_copy()["parameters"][0]["init"] == 10.0
+    assert len(snapshot.parameters_sha256) == 64
+
+
 def test_cache_invalidates_when_parameter_file_changes(tmp_path) -> None:
     _write_params(tmp_path, initial=10.0)
     assert (
@@ -296,10 +357,13 @@ def test_resolved_paths_share_one_cached_parse(tmp_path, monkeypatch) -> None:
     assert calls == 1
 
 
-def test_parameter_loaders_are_the_only_public_loading_functions(tmp_path) -> None:
+def test_parameter_loading_api_exposes_documents_schemas_and_snapshots(
+    tmp_path,
+) -> None:
     _write_params(tmp_path)
     assert "load_parameter_document" in lpm_params.__all__
     assert "load_parameter_schema" in lpm_params.__all__
+    assert "load_parameter_snapshot" in lpm_params.__all__
     assert "load_params" not in lpm_params.__all__
     assert not hasattr(lpm_params, "load_params")
 

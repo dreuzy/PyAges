@@ -18,7 +18,6 @@ workflow's display policy.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -26,11 +25,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from pyages._plotting import finalize_figure
-from pyages.concentrations import ConcentrationChronicle, Concentrations
-from pyages.concentrations.plotting import (
-    plot_concentration_chronicles,
-    plot_concentration_chronicles_summary,
-)
+from pyages.concentrations import Concentrations
+from pyages.concentrations.plotting import plot_concentration_chronicles_summary
 from pyages.concentrations.series import merge_model_into_table, normalize_series
 from pyages.concentrations.temporal import (
     evaluate_temporal_predictions,
@@ -41,139 +37,24 @@ from pyages.data_io.concentrations import (
     save_concentrations_table,
     save_distributions_tables,
 )
-from pyages.data_io.lpm_distribution import read_distribution
-from pyages.lpm.samples.analysis import select_model_realizations
 
 if TYPE_CHECKING:
     from pyages.config.runtime import DisplayOptions
-    from pyages.lpm.core.lpm_base import LpmBase
     from pyages.lpm.samples.table import LpmSampleTable
 
 
-def export_concentration_chronicles(
-    dir_names: Sequence[str | Path],
-    lpm: LpmBase,
-    display: DisplayOptions,
-    plot: bool = False,
-    start_year: float = 1960,
-    end_year: float | None = None,
-    plot_stride: int | None = None,
-    tracer_data_dir: str | Path | None = None,
-) -> None:
-    """
-    Display/export concentration chronologies for multiple result folders.
-
-    Parameters
-    ----------
-    dir_names : list[str]
-        Directories containing calibration outputs and concentrations.txt.
-    lpm : LPM
-        Template LPM structure.
-    display : DisplayOptions
-        Controls figure save/close behavior.
-    plot : bool, optional
-        Whether to generate and save plots.
-    start_year : int or float, optional
-        Start year for the plotting range.
-    end_year : int or float, optional
-        End year for the plotting range; defaults to max observation year.
-    plot_stride : int, optional
-        Plot every N-th LPM realization (controls plot density).
-    tracer_data_dir : str or pathlib.Path, optional
-        Directory containing tracer input data. The packaged tracer data are
-        used when this argument is omitted.
-    """
-    if plot_stride is not None and (
-        isinstance(plot_stride, bool)
-        or not isinstance(plot_stride, int)
-        or plot_stride < 1
-    ):
-        raise ValueError("plot_stride must be a positive integer or None")
-    methods = ["Metropolis_Hastings", "forward_uncertainty_quantification"]
-
-    for dn in dir_names:
-        result_directory = Path(dn)
-        for method in methods:
-            method_directory = result_directory / method
-            distribution_file = method_directory / "lpm_dist_calibrated.txt"
-            # A workflow may run only one calibration method; an absent result
-            # directory is therefore expected rather than an export failure.
-            if not distribution_file.exists():
-                continue
-
-            observations = Concentrations.from_file(
-                result_directory / "concentrations.txt"
-            )
-            n_tracers = len(observations.unique_tracer_names())
-            ncols = 2
-            nrows = int(np.ceil(n_tracers / ncols))
-
-            # Chronicle curves use a common end date so all unique tracers are
-            # evaluated on comparable calendar ranges.
-            tracers = ConvolutionTracers(
-                names=observations.unique_tracer_names(),
-                date=max(observations.frame["date"]),
-                tracer_data_dir=tracer_data_dir,
-            )
-            tracers.validate_observation_units(observations)
-
-            dist = read_distribution(distribution_file)
-            array_resolution = 1000
-            posterior_draw_count = 10
-
-            # The selector supplies a fixed default random seed, keeping
-            # repeated exports of the same result table reproducible.
-            lpm_list, pdf, lpm_statistics = select_model_realizations(
-                lpm,
-                dist,
-                count=posterior_draw_count,
-                resolution=array_resolution,
-            )
-
-            if plot:
-                fig, axs = plt.subplots(nrows, ncols, figsize=(6 * ncols, 4 * nrows))
-                chronicle = ConcentrationChronicle(observations=observations)
-                effective_stride = plot_stride or max(posterior_draw_count // 10, 1)
-                final_year = (
-                    end_year
-                    if end_year is not None
-                    else max(observations.frame["date"])
-                )
-                realizations = evaluate_temporal_predictions(
-                    tracers,
-                    lpm_list,
-                    start_year,
-                    final_year,
-                )
-                plot_concentration_chronicles(
-                    fig,
-                    axs,
-                    chronicle,
-                    realizations,
-                    plot_stride=effective_stride,
-                )
-                fig.tight_layout()
-                finalize_figure(
-                    fig,
-                    display.figure_path("concentration_times.png", method=method),
-                    close=display.figure_close,
-                )
-
-            # Numerical outputs remain available when plotting is disabled,
-            # keeping the display policy separate from data export.
-            save_distributions_tables(pdf, lpm_statistics, method_directory)
-
-
-def export_calibrated_chronicles(
+def export_calibrated_results(
     observations: Concentrations,
     lpm_results: LpmSampleTable,
     method: str,
     display: DisplayOptions,
     posterior_draw_count: int,
     tracer_data_dir: str | Path | None = None,
+    *,
+    include_concentration_histories: bool = True,
 ) -> None:
     """
-    Display tracer chronologies (data + model realizations) and export tables.
+    Export selected calibrated models and optionally their tracer histories.
 
     Parameters
     ----------
@@ -190,6 +71,10 @@ def export_calibrated_chronicles(
     tracer_data_dir : str or pathlib.Path, optional
         Explicit tracer-data root. When omitted, normal built-in/plugin
         resolution is used.
+    include_concentration_histories : bool, optional
+        Evaluate, serialize, and plot time-dependent tracer predictions. Set
+        this to ``False`` when only the shared LPM distribution tables are
+        required, as in the single-date workflow.
 
     Figures
     -------
@@ -204,16 +89,6 @@ def export_calibrated_chronicles(
     if display.directory is None:
         raise ValueError("display.directory must be configured for export")
     output_directory = Path(display.directory) / method
-    tracer_names = observations.unique_tracer_names()
-
-    # All unique tracers share the latest observation date because this export
-    # evaluates complete histories rather than independent sampling rows.
-    tracers = ConvolutionTracers(
-        names=tracer_names,
-        date=max(observations.frame["date"]),
-        tracer_data_dir=tracer_data_dir,
-    )
-    tracers.validate_observation_units(observations)
 
     # Selection is reproducible by default and returns independent model copies,
     # so convolution cannot mutate the stored calibration samples.
@@ -223,6 +98,19 @@ def export_calibrated_chronicles(
     )
     if not lpm_list:
         raise ValueError("The LPM result table did not yield any model realizations")
+    save_distributions_tables(pdf, lpm_statistics, output_directory)
+    if not include_concentration_histories:
+        return
+
+    tracer_names = observations.unique_tracer_names()
+    # All unique tracers share the latest observation date because this export
+    # evaluates complete histories rather than independent sampling rows.
+    tracers = ConvolutionTracers(
+        names=tracer_names,
+        date=max(observations.frame["date"]),
+        tracer_data_dir=tracer_data_dir,
+    )
+    tracers.validate_observation_units(observations)
 
     start_year = 1960
     end_year = max(observations.frame["date"])
@@ -271,7 +159,24 @@ def export_calibrated_chronicles(
     outfile_data = output_directory / "concentrations_all_models.txt"
     save_concentrations_table(merged_all_models, outfile_data)
 
-    save_distributions_tables(pdf, lpm_statistics, output_directory)
+
+def export_calibrated_chronicles(
+    observations: Concentrations,
+    lpm_results: LpmSampleTable,
+    method: str,
+    display: DisplayOptions,
+    posterior_draw_count: int,
+    tracer_data_dir: str | Path | None = None,
+) -> None:
+    """Export calibrated results with their time-dependent tracer histories."""
+    export_calibrated_results(
+        observations,
+        lpm_results,
+        method,
+        display,
+        posterior_draw_count,
+        tracer_data_dir,
+    )
 
 
-__all__ = ["export_calibrated_chronicles", "export_concentration_chronicles"]
+__all__ = ["export_calibrated_chronicles", "export_calibrated_results"]

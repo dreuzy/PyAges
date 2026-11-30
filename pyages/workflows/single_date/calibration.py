@@ -38,15 +38,6 @@ from pyages.workflows.runtime.calibration import (
 from pyages.workflows.single_date.context import SingleDateContext
 
 
-def _lpm_directory_override(context: SingleDateContext) -> Path | None:
-    """Preserve explicit test/config overrides and omit the schema default."""
-    return getattr(
-        context.params.lpm,
-        "directory_override",
-        context.params.lpm.directory,
-    )
-
-
 def _calibration_display(context: SingleDateContext, output_directory: Path):
     """Return isolated display settings for one method or MH stage."""
     display = copy.deepcopy(context.saved_display)
@@ -69,7 +60,7 @@ def reachable_concentrations(context: SingleDateContext) -> pd.DataFrame | None:
         date=context.observations.frame["date"],
         sample_count=context.params.reachable_concentrations.nmodels,
         display_options=display,
-        lpm_directory=_lpm_directory_override(context),
+        lpm_directory=context.params.lpm.directory_override,
         tracer_data_directory=context.params.tracers.data_directory,
     )
     sampling.compute_concentrations()
@@ -102,9 +93,12 @@ def _calibration_request(context: SingleDateContext) -> CalibrationRequest:
         target=CalibrationTargetSpec(
             observations=context.observations,
             lpm_type=context.params.lpm.models[0],
-            lpm_directory=_lpm_directory_override(context),
+            lpm_directory=context.params.lpm.directory_override,
             tracer_data_directory=context.params.tracers.data_directory,
             missing_error_relative_fraction=context.params.data.missing_error_rel,
+            fixed_parameters=getattr(
+                context.params.calibration, "fixed_parameters", {}
+            ),
         ),
         selection=CalibrationSelection(
             deterministic_inversion=context.params.run.deterministic_inversion,

@@ -16,6 +16,7 @@ an explicit multi-stage calibration workflow.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -73,11 +74,33 @@ def posterior_file_stem(case: str, concentration_error: float, lpm_type: str) ->
     return f"{case}_err_{concentration_error}_lpm_{lpm_type}"
 
 
-def write_key_values(path: str | Path, values: dict[str, Any]) -> None:
+def write_key_values(path: str | Path, values: Mapping[str, Any]) -> None:
     """Write ordered scalar metadata as a tab-separated key/value file."""
     with Path(path).open("w", encoding="utf-8") as stream:
         for key, value in values.items():
             stream.write(f"{key}\t{value}\n")
+
+
+def write_calibration_metadata(
+    method: CalibrationAlgorithm,
+    directory: str | Path,
+) -> None:
+    """Serialize one algorithm's configuration and diagnostics consistently.
+
+    Algorithms expose plain in-memory metadata. This output boundary owns the
+    filenames, key/value representation, directory creation, and inclusion of
+    the common runtime field.
+    """
+    base_directory = Path(directory)
+    base_directory.mkdir(parents=True, exist_ok=True)
+    write_key_values(
+        base_directory / "parameters_calibration.txt",
+        method.configuration_metadata(),
+    )
+    write_key_values(
+        base_directory / "results_calibration.txt",
+        {"runtime_seconds": method.runtime_seconds, **method.result_metadata()},
+    )
 
 
 def display_calibrated_models(
@@ -127,9 +150,7 @@ def write_calibrated_result(
     if configured_directory is None:
         raise ValueError("Calibration output requires a configured directory")
     base_directory = Path(configured_directory)
-    base_directory.mkdir(parents=True, exist_ok=True)
-    method.write_parameters(base_directory / "parameters_calibration.txt")
-    method.write_results(base_directory / "results_calibration.txt")
+    write_calibration_metadata(method, base_directory)
     # A single deterministic optimum has no empirical distribution to export.
     if method.method != SIMPLEX_METHOD:
         write_distribution(results, base_directory / "lpm_dist_calibrated.txt")
@@ -149,6 +170,7 @@ __all__ = [
     "display_calibrated_models",
     "posterior_directory",
     "posterior_file_stem",
+    "write_calibration_metadata",
     "write_calibrated_result",
     "write_key_values",
 ]

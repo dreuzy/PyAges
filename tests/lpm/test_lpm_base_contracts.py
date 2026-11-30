@@ -109,6 +109,8 @@ def test_constructor_rejects_inconsistent_or_nonfinite_metadata() -> None:
         _MinimalContinuousLpm({"mu": math.nan}, {"mu": "year"})
     with pytest.raises(ValueError, match="units must be non-empty strings"):
         _MinimalContinuousLpm({"mu": 10.0}, {"mu": ""})
+    with pytest.raises(ValueError, match="leading or trailing whitespace"):
+        _MinimalContinuousLpm({"mu": 10.0}, {"mu": " year "})
 
 
 def test_initial_parameters_are_read_without_mutating_the_model() -> None:
@@ -172,6 +174,7 @@ def test_set_param_from_array_replaces_all_values_in_order() -> None:
         "dirac_double",
         "dirac_double_1_set",
         "mix_exp_shifted",
+        "mixture",
         "shapefree_n_oldbin",
     ],
 )
@@ -300,12 +303,27 @@ def test_parameter_manager_rejects_inconsistent_yaml(
     (model_dir / "params.yaml").write_text(yaml_text, encoding="utf-8")
 
     with pytest.raises(ValueError, match=match):
-        ParameterManager("custom", tmp_path, ["mu"])
+        ParameterManager("custom", tmp_path, ["mu"], {"mu": "year"})
 
 
 def test_parameter_manager_rejects_duplicate_constructor_names(tmp_path) -> None:
     with pytest.raises(ValueError, match="must not contain duplicates"):
-        ParameterManager("custom", tmp_path, ["mu", "mu"])
+        ParameterManager("custom", tmp_path, ["mu", "mu"], {"mu": "year"})
+
+
+@pytest.mark.parametrize(
+    ("parameter_units", "match"),
+    [
+        ({}, "must match parameter_names"),
+        ({"mu": ""}, "must contain non-empty strings"),
+        ({"mu": " year "}, "leading or trailing whitespace"),
+    ],
+)
+def test_parameter_manager_requires_complete_non_empty_units(
+    tmp_path, parameter_units, match
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        ParameterManager("custom", tmp_path, ["mu"], parameter_units)
 
 
 @pytest.mark.parametrize("parameter_names", [[], [""], [None]])
@@ -313,12 +331,12 @@ def test_parameter_manager_rejects_empty_or_non_string_names(
     tmp_path, parameter_names
 ) -> None:
     with pytest.raises(ValueError, match="non-empty strings"):
-        ParameterManager("custom", tmp_path, parameter_names)
+        ParameterManager("custom", tmp_path, parameter_names, {})
 
 
 def test_parameter_manager_requires_parameter_file(tmp_path) -> None:
     with pytest.raises(FileNotFoundError, match="Missing params.yaml"):
-        ParameterManager("custom", tmp_path, ["mu"])
+        ParameterManager("custom", tmp_path, ["mu"], {"mu": "year"})
 
 
 def test_parameter_manager_returns_initial_values_in_constructor_order() -> None:
@@ -326,6 +344,7 @@ def test_parameter_manager_returns_initial_values_in_constructor_order() -> None
         "gamma",
         test_paths.lpm_data_dir(),
         ["scale", "k"],
+        {"scale": "year", "k": "dimensionless"},
     )
 
     initial = manager.initial_values()
@@ -349,7 +368,7 @@ def test_parameter_manager_returns_initial_values_in_constructor_order() -> None
     ],
 )
 def test_parameter_manager_mapping_checks_reject_invalid_values(params) -> None:
-    manager = ParameterManager("exp", test_paths.lpm_data_dir(), ["mu"])
+    manager = ParameterManager("exp", test_paths.lpm_data_dir(), ["mu"], {"mu": "year"})
 
     assert not manager.param_within_calibration_range(params)
 

@@ -1,61 +1,32 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
-# This file adapts SciPy probability distributions to the common LPM contract.
-# It converts a model's physical parameters into SciPy shape, location, and scale
-# inputs and returns PDFs, CDFs, quantiles, means, and standard deviations, while
-# exact partial moments needed by convolution remain model-specific.
+# This file lets an LPM reuse trusted probability calculations from SciPy while
+# keeping parameter names that make sense scientifically in PyAges.
 
-"""Adapt continuous SciPy distributions to the PyAges LPM interface.
+"""Translate between readable LPM parameters and SciPy distributions.
 
-This module is the intermediate layer between :class:`LpmBase`, which defines
-the domain-facing contract of a lumped parameter model, and
-``scipy.stats.rv_continuous``, which supplies well-tested distribution
-algorithms.  A concrete model retains PyAges parameter names, units, metadata,
-calibration behaviour, and convolution methods; it only has to select a
-``scipy_dist`` and translate its physical parameters to SciPy's
-``(shape_args, loc, scale)`` convention in ``_scipy_params()``.
+SciPy already knows how to calculate densities, cumulative probabilities,
+quantiles, means, and variances for many probability laws. PyAges reuses those
+calculations instead of rewriting them for every LPM.
 
-Summary
--------
-1. ``LpmScipy`` inherits the common model and parameter contract from
-   :class:`LpmBase`.
-2. It delegates the PDF, CDF, inverse CDF, mean, and standard deviation to a
-   concrete ``scipy.stats`` continuous distribution.
-3. ``_scipy_params()`` isolates the translation between PyAges's scientific
-   parameterization and SciPy's shape, location, and scale coordinates.
-4. Inverse-CDF inputs still pass through PyAges's shared probability validation.
-5. Distribution-specific cumulative partial moments remain in the concrete
-   models because they encode the analytical convolution formula, not merely
-   the generic ``scipy.stats`` interface.
+The difficulty is vocabulary. A hydrologist may describe an inverse-Gaussian
+LPM by a mean and standard deviation in years, while SciPy asks for abstract
+``shape``, ``loc``, and ``scale`` values. Each concrete model therefore provides
+one small translation through ``_scipy_params()``. ``LpmScipy`` then asks SciPy
+the standard probability questions on its behalf.
 
-Effective users
----------------
-The direct ``LpmScipy`` adapter is used by the registered models
-``exp`` (:class:`~pyages.lpm.models.exponential.ExponentialLpm`),
-``exp_shifted``
-(:class:`~pyages.lpm.models.exponential_shifted.ExponentialShiftedLpm`),
-``gamma`` (:class:`~pyages.lpm.models.gamma.GammaLpm`), ``uniform``
-(:class:`~pyages.lpm.models.uniform.UniformLpm`), and ``weibull``
-(:class:`~pyages.lpm.models.weibull.WeibullLpm`). The ``ig`` and ``ig_shifted``
-models also inherit this adapter through a private inverse-Gaussian base in
-``pyages.lpm.models``. Thus seven registered LPMs use this layer, backed by five
-SciPy families: ``expon``, ``gamma``, ``uniform``, ``weibull_min``, and
-``invgauss``.
+For the shifted exponential model, the translation is especially simple:
 
-Why this layer matters
-----------------------
-Keeping this adapter separate prevents every model from reimplementing the
-same five statistical operations and gives them identical vectorization,
-boundary, and probability-validation behaviour.  More importantly, it keeps
-SciPy conventions out of the public LPM API.  This is especially useful for
-the inverse Gaussian: PyAges exposes a physical mean and standard deviation in
-years, whereas SciPy expects a dimensionless shape and a scale.  The model can
-perform that conversion in one place while all generic numerical operations
-remain centralized here.  New SciPy-backed distributions consequently need
-only a small parameter adapter plus any genuinely distribution-specific
-convolution formula. Numerical workarounds that apply to one SciPy family
-belong in that model family rather than in this generic core adapter.
+* PyAges ``shift`` becomes SciPy ``loc``;
+* PyAges ``mu`` becomes SciPy ``scale``;
+* no additional shape parameter is needed.
+
+This shared layer is used by the exponential, partial-exponential, lognormal,
+gamma, generalized-gamma, bounded-beta, uniform, Weibull, and inverse-Gaussian
+families. Calculations specific to tracer convolution remain in each
+scientific model because SciPy does not know the needs of the PyAges
+convolution engine.
 """
 
 import abc
@@ -68,13 +39,11 @@ from pyages.lpm.core.lpm_base import LpmBase
 
 
 class LpmScipy(LpmBase):
-    """Adapt a continuous :mod:`scipy.stats` law to the public LPM contract.
+    """Supply common LPM statistics by asking a matching SciPy distribution.
 
-    A subclass selects one frozen-family object through :attr:`scipy_dist` and
-    translates its readable PyAges parameters in :meth:`_scipy_params`. This
-    adapter then supplies vectorized density, distribution, quantile, mean, and
-    standard-deviation operations. Distribution-specific partial moments still
-    belong to the subclass because SciPy has no common analytical API for them.
+    A concrete model chooses the SciPy probability family and explains how its
+    readable parameters map to SciPy inputs. This class then provides ``pdf``,
+    ``cdf``, quantiles, mean, and standard deviation in a consistent way.
 
     Attributes
     ----------
@@ -91,7 +60,7 @@ class LpmScipy(LpmBase):
 
     @abc.abstractmethod
     def _scipy_params(self) -> tuple[tuple, float, float]:
-        """Translate current model parameters to SciPy coordinates.
+        """Translate current scientific parameters into SciPy's vocabulary.
 
         Returns
         -------
@@ -102,19 +71,18 @@ class LpmScipy(LpmBase):
 
         Notes
         -----
-        Implementations read :attr:`~LpmBase.p` and must preserve the physical
-        parameterization documented by the concrete LPM. The generic adapter
-        deliberately does not guess how a mean, spread, or shift maps to SciPy.
+        Implementations read :attr:`~LpmBase.p`. The shared code cannot guess
+        whether a model's ``mu`` means a mean, a scale, or something else, so
+        the concrete scientific model must state that relationship explicitly.
         """
         raise NotImplementedError
 
     def pdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
         """Evaluate the probability density at transit times in years.
 
-        Scalar and array-like inputs are delegated unchanged to SciPy, whose
-        return follows NumPy broadcasting rules. A valid transit-time model
-        returns finite, non-negative density with units of inverse years over
-        the age range used by PyAges.
+        The method accepts either one age or a table of ages and gives SciPy the
+        same arrangement. A valid transit-time model returns a finite,
+        non-negative density, in inverse years, over the ages used by PyAges.
         """
         args, loc, scale = self._scipy_params()
         return self.scipy_dist.pdf(t, *args, loc=loc, scale=scale)
@@ -122,10 +90,9 @@ class LpmScipy(LpmBase):
     def cdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
         """Evaluate the cumulative distribution at transit times in years.
 
-        The returned dimensionless probabilities follow the shape and
-        broadcasting behavior of ``t`` and should lie in the closed interval
-        ``[0, 1]``. Numerical contract checking is provided by
-        :func:`pyages.lpm.checks.check_lpm`.
+        The returned probabilities have the same arrangement as ``t`` and lie
+        between zero and one. :func:`pyages.lpm.checks.check_lpm` can verify
+        these shared numerical rules.
         """
         args, loc, scale = self._scipy_params()
         return self.scipy_dist.cdf(t, *args, loc=loc, scale=scale)
@@ -133,10 +100,10 @@ class LpmScipy(LpmBase):
     def cdf_inv(self, p: npt.ArrayLike) -> npt.ArrayLike:
         """Evaluate transit-time quantiles for probabilities in ``[0, 1]``.
 
-        Inputs are converted to a NumPy array and rejected when non-finite or
-        outside the closed unit interval. SciPy's generalized inverse is then
-        evaluated with the current shape, location, and scale parameters; an
-        unbounded law may return infinity at probability one.
+        Values must be ordinary finite probabilities between zero and one.
+        SciPy then finds the corresponding ages using the current shape,
+        location, and scale parameters. A distribution with no maximum age may
+        return infinity for probability one.
         """
         args, loc, scale = self._scipy_params()
         probabilities = self._validated_probabilities(p)
@@ -146,8 +113,8 @@ class LpmScipy(LpmBase):
         """Return the finite, non-negative mean of the distribution.
 
         SciPy's value is returned without changing its sign. A negative or
-        non-finite mean indicates a parameterization incompatible with PyAges's
-        non-negative transit-time contract and is rejected explicitly.
+        non-finite mean does not satisfy PyAges's rule that transit times must
+        be non-negative and is rejected explicitly.
         """
         args, loc, scale = self._scipy_params()
         raw_mean = self.scipy_dist.stats(*args, loc=loc, scale=scale, moments="m")
@@ -165,9 +132,9 @@ class LpmScipy(LpmBase):
         """Return the finite, non-negative standard deviation in years.
 
         SciPy supplies the variance for the current parameterization. PyAges
-        validates it before taking the square root so an invalid provider fails
-        at the model boundary instead of propagating ``nan`` into convolution
-        or calibration diagnostics.
+        checks it before taking the square root. This produces a clear error at
+        the model calculation instead of letting an invalid ``nan`` value enter
+        tracer calculations or calibration reports.
 
         Raises
         ------

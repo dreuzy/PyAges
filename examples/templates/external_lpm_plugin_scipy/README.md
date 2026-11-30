@@ -92,10 +92,14 @@ The remaining fields are:
 | --- | --- |
 | `name` | Must match a parameter name used by the Python model |
 | `label` | Short human-readable identifier |
-| `unit` | Physical unit; keep it consistent with the constructor |
+| `unit` | Physical unit; match the constructor exactly, without surrounding whitespace |
 | `description` | Explanation for readers |
 | `step` | Optional positive proposal step for model-configured sampling |
 | `prior` | Optional `uniform` or `normal` prior definition |
+
+If a prior declares `unit`, it must equal the parameter `unit`. A constructed
+model keeps this validated YAML snapshot; later edits affect only new model
+instances.
 
 The complete user reference is in
 [`adding-lpm.md`](../../../docs/user-guide/adding-lpm.md#parameter-file-reference).

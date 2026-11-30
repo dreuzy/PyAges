@@ -175,7 +175,7 @@ def test_forward_uncertainty_keeps_the_bound_problem_and_original_observations(
     assert all(sampled is not original_observations for sampled in sampled_inputs)
 
 
-def test_simplex_serializes_variant_settings_and_optimizer_totals(tmp_path) -> None:
+def test_simplex_describes_variant_settings_and_optimizer_totals() -> None:
     method = Simplex(FORWARD_UNCERTAINTY, init_multiples_n=3, fuq_n=4)
     assert method.runtime_seconds == 0.0
     assert not hasattr(method, "time_perform")
@@ -183,14 +183,12 @@ def test_simplex_serializes_variant_settings_and_optimizer_totals(tmp_path) -> N
         {"iterations": 2, "evaluations": 5},
         {"iterations": 3, "evaluations": 7},
     ]
-    parameters = tmp_path / "simplex-parameters.txt"
-    method.write_parameters(parameters)
+    configuration = method.configuration_metadata()
     diagnostics = method.result_metadata()
 
-    contents = parameters.read_text(encoding="utf-8")
-    assert "method\tforward_uncertainty_quantification" in contents
-    assert "initialization_count\t3" in contents
-    assert "fuq_n\t4" in contents
+    assert configuration["method"] == "forward_uncertainty_quantification"
+    assert configuration["initialization_count"] == 3
+    assert configuration["fuq_n"] == 4
     assert diagnostics == {
         "optimization_run_count": 2,
         "optimization_iterations_total": 5,

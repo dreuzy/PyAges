@@ -6,6 +6,12 @@ inference workflows (e.g., Metropolis-Hastings and simplex-based approaches).
 It provides reusable scientific components in `pyages/` and site-specific
 workflows in `sites/`, with examples and regression tests to support validation.
 
+The public documentation is published at
+[pyage-gw.readthedocs.io](https://pyage-gw.readthedocs.io/en/latest/). A source
+checkout may be ahead of the last successful online build; the exact
+documentation for uncommitted work is the version under `docs/` in that
+checkout.
+
 Project status: **release candidate** (`1.0.2`). This source line includes the
 latest configuration, calibration, reporting, and code-quality work while
 retaining the `1.0.2` release identity. Public interfaces, scientific workflows,
@@ -108,6 +114,36 @@ checks installation, input loading, workflow startup, output writing, and
 provenance. Its scientific steps are disabled so the default run stays fast;
 it is not a calibrated scientific result. Use `--kind temporal` to generate a
 short variant that also exercises the temporal calculation path.
+
+## Fixed-parameter calibration
+
+Calibration can fit only a subset of an LPM's parameters. Put the parameters
+that must retain a prescribed value under `calibration.fixed_parameters`; all
+other parameters remain free for deterministic inversion, Simplex/FUQ, and
+Metropolis--Hastings:
+
+```yaml
+calibration:
+  fixed_parameters:
+    shift: 10.0
+```
+
+For a complete run that fits `mu` while keeping the shifted-exponential
+`shift` fixed, use:
+
+```bash
+pyages run examples/natural/ploemeur/exemple_ploemeur_fixed_shift.yaml
+```
+
+For a known-truth binary mixture that fixes the component shapes and estimates
+only their weight, use:
+
+```bash
+pyages run examples/synthetic/mixture_recovery_single_date/mixture_recovery_single_date.yaml
+```
+
+See the [configuration reference](docs/user-guide/configuration.md#fixed-calibration-parameters)
+for validation rules and output details.
 
 ## Multi-chain MH qualification
 
@@ -213,8 +249,10 @@ setx PYAGES_RESULTS_DIR "D:\results\PyAges"
   - `data_core/data_lpm/`: LPM parameter files (`params.yaml`, domains, calibration ranges, priors, etc.)
   - `data_core/data_tracer/`: tracer chronologies and recharge series
   - `data_core/sources/`: provenance sources excluded from runtime packages
-- `sites/`: site-specific workflows, data, and scripts (e.g., `ploemeur/`)
-- `examples/`: runnable examples and their data (e.g., `holten/`, `ploemeur/`)
+- [`sites/`](sites/README.md): site-specific workflows, data, and scripts
+  (e.g., `ploemeur/`)
+- [`examples/`](examples/README.md): runnable examples and their data
+  (e.g., `holten/`, `ploemeur/`)
 - `scripts/`: maintained repository entry points grouped by responsibility
   - `scripts/article/`: article campaigns, post-processing, and audits
   - `scripts/qualification/`: diagnostics and numerical qualification
@@ -222,7 +260,8 @@ setx PYAGES_RESULTS_DIR "D:\results\PyAges"
   - `scripts/maintenance/`: repository checks, cleanup, and inventory
   - `scripts/common/` and `scripts/windows/`: shared helpers and wrappers
 - `tests/`: automated tests, fixtures, contracts, and golden references
-- `validation/`: independent scientific and cross-software validation
+- [`validation/`](validation/README.md): independent scientific and
+  cross-software validation
 - `docs/`: user, scientific, reference, maintainer, and report documentation
 - `install/`: qualified environment and dependency constraints
 

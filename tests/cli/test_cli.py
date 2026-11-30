@@ -8,6 +8,7 @@
 import importlib
 import tomllib
 from pathlib import Path
+from types import SimpleNamespace
 
 import click
 import pytest
@@ -277,12 +278,17 @@ def test_schema_3_cli_overrides_use_canonical_fields(tmp_path) -> None:
 
     changed = run_cmd._apply_overrides(
         payload,
-        workflow="temporal",
-        lpm="ig",
-        mh_nsteps=456,
-        data_name=None,
-        data_dir=None,
-        data_file=tmp_path / "observations.tsv",
+        "temporal",
+        SimpleNamespace(
+            lpm="ig",
+            mh_nsteps=456,
+            deterministic_inversion=False,
+            objective_loss=None,
+            objective_scale=None,
+            data_name=None,
+            data_dir=None,
+            data_file=tmp_path / "observations.tsv",
+        ),
     )
 
     assert changed is True

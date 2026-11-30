@@ -23,6 +23,20 @@ The historical `exemple_ploemeur.yaml` remains a pedagogical mono-chain
 configuration and also runs the simplex route. A successful single chain is
 not a convergence certificate.
 
+## Fixed-parameter calibration
+
+The smaller configuration below runs deterministic inversion with `mu` as the
+only free coordinate and `shift` fixed at 10 years:
+
+```bash
+pyages run examples/natural/ploemeur/exemple_ploemeur_fixed_shift.yaml
+```
+
+Its `calibration.fixed_parameters` mapping is the complete syntax needed to
+apply the same reduced parameter space to Simplex/FUQ or
+Metropolis--Hastings. The result records `shift` as fixed provenance and omits
+it from fitted parameter vectors.
+
 ## Multi-chain qualification profile
 
 The development branch provides a separate canonical configuration:

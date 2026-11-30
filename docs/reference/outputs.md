@@ -169,6 +169,8 @@ complete `ObjectiveSpec`. Its top-level scalar contract is:
 
 | Field | Meaning |
 |---|---|
+| `parameters` | Selected values of the free calibration parameters |
+| `fixed_parameters` | Validated values held constant during every forward evaluation |
 | `objective_name` | Stable `<scale>_<loss>` identifier |
 | `objective_value` | L1 sum or squared-L2 sum actually minimized |
 | `loss`, `scale`, `relative_floor` | Complete deterministic residual specification |
@@ -356,7 +358,9 @@ thinning, derived retained-sample count, proposal, seed, initialization source,
 and resolved prior metadata.
 Simplex/FUQ records the method, tolerances, initialization count and seeds, and
 the uncertainty sample count where applicable. Values that are lists or
-mappings use their Python text representation.
+mappings use their Python text representation. When parameters are fixed for
+calibration, both methods record one `fixed_parameter_<name>` entry per fixed
+value. Fixed parameters are target provenance, not posterior samples.
 
 ### `results_calibration.txt`
 
@@ -375,14 +379,16 @@ Summed sampler runtimes do not prove wall-clock parallelism.
 One row per retained joint sample. Columns appear in this order:
 
 1. a serialized row index;
-2. model parameters in the order declared by `params.yaml`;
+2. free model parameters in their relative order from `params.yaml`; fixed
+   calibration parameters are omitted;
 3. `obj_function`, equal to $\sqrt{\chi^2/n}$;
 4. modeled concentration columns named by tracer and observation date;
 5. optional derived columns such as `param_in_bounds`, `mean`, `std`, `p10`,
    `p25`, `p50`, `p75`, and `p90`.
 
 Rows are joint samples: parameter and concentration values from different rows
-must never be recombined.
+must never be recombined. The corresponding fixed values remain available in
+`parameters_calibration.txt` and the calibration target identity.
 
 Modeled concentration columns are fitted latent responses for each retained
 parameter row. They contain no newly simulated observation error and are not

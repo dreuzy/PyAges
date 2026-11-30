@@ -12,40 +12,39 @@ import pandas as pd
 from pyages.reporting import chronicles
 
 
-def test_export_concentration_chronicles_uses_custom_tracer_directory(
+def test_export_calibrated_results_uses_custom_tracer_directory(
     tmp_path, monkeypatch
 ) -> None:
-    result_directory = tmp_path / "result"
-    method_directory = result_directory / "Metropolis_Hastings"
-    method_directory.mkdir(parents=True)
-    (method_directory / "lpm_dist_calibrated.txt").write_text(
-        "mu\n10\n", encoding="utf-8"
-    )
     observations = SimpleNamespace(
         frame=pd.DataFrame({"date": [2010.0]}),
         unique_tracer_names=lambda: ["custom_tracer"],
     )
+    lpm_results = Mock()
+    lpm_results.select.return_value = ([object()], object(), object())
     tracers = Mock()
     tracer_factory = Mock(return_value=tracers)
-    monkeypatch.setattr(
-        chronicles.Concentrations,
-        "from_file",
-        Mock(return_value=observations),
-    )
     monkeypatch.setattr(chronicles, "ConvolutionTracers", tracer_factory)
-    monkeypatch.setattr(chronicles, "read_distribution", Mock(return_value=object()))
     monkeypatch.setattr(
         chronicles,
-        "select_model_realizations",
-        Mock(return_value=([], object(), object())),
+        "evaluate_temporal_predictions",
+        Mock(return_value=[object()]),
     )
+    monkeypatch.setattr(chronicles, "normalize_series", Mock(return_value={}))
+    monkeypatch.setattr(
+        chronicles,
+        "merge_model_into_table",
+        Mock(return_value=pd.DataFrame({"date": [2010.0]})),
+    )
+    monkeypatch.setattr(chronicles, "save_concentrations_table", Mock())
     monkeypatch.setattr(chronicles, "save_distributions_tables", Mock())
     tracer_data_dir = tmp_path / "custom_tracers"
 
-    chronicles.export_concentration_chronicles(
-        [result_directory],
-        object(),
-        SimpleNamespace(),
+    chronicles.export_calibrated_results(
+        observations,
+        lpm_results,
+        "Metropolis_Hastings",
+        SimpleNamespace(directory=tmp_path, figure=False),
+        posterior_draw_count=10,
         tracer_data_dir=tracer_data_dir,
     )
 

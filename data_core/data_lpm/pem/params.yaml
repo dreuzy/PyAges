@@ -1,0 +1,50 @@
+# LPM parameters for the general partial exponential model (PEM).
+# n2 is derived as n1 + n_delta so every independent proposal satisfies n2 > n1.
+
+model: pem
+version: 1
+
+parameters:
+  - name: tau_aq
+    label: aquifer_turnover_time
+    unit: year
+    description: "Mean age of the complete exponential aquifer."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.1, 200.0]
+    init: 20.0
+    step: 2.0
+    prior:
+      type: uniform
+      min: 0.1
+      max: 200.0
+      unit: year
+
+  - name: n1
+    label: upper_screen_geometry_factor
+    unit: dimensionless
+    description: "PEM upper-bound factor H/(H-z1); the youngest age is tau_aq*ln(n1)."
+    domain: {min: 1.0, max: null}
+    calibration_range: [1.0, 20.0]
+    init: 1.25
+    step: 0.25
+    prior:
+      type: uniform
+      min: 1.0
+      max: 20.0
+      unit: dimensionless
+
+  - name: n_delta
+    label: screen_geometry_factor_difference
+    unit: dimensionless
+    description: "Positive difference n2-n1; the oldest age is tau_aq*ln(n1+n_delta)."
+    domain: {min: 0.0, min_inclusive: false, max: null}
+    calibration_range: [0.01, 100.0]
+    init: 2.75
+    step: 0.5
+    prior:
+      type: uniform
+      min: 0.01
+      max: 100.0
+      unit: dimensionless
+
+notes: "General finite-screen PEM; use well-construction information to constrain n1 and n_delta when available."

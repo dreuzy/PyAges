@@ -6,12 +6,17 @@
 # parameters and returns probabilities, robust quantiles, age statistics, and
 # exact cumulative moments for continuous tracer convolution.
 
-"""
-LPM Inverse Gaussian distribution model.
+"""Represent a peaked water-age distribution with a long old-water tail.
 
-Purpose
--------
-Wrap the SciPy inverse Gaussian distribution as an LPM with metadata.
+PyAges uses two directly interpretable parameters:
+
+* ``mu`` is the mean transit time in years;
+* ``sigma`` is the standard deviation of transit times in years.
+
+For a fixed mean, increasing ``sigma`` broadens the distribution and strengthens
+its asymmetric old-water tail. SciPy uses a less intuitive parameterization, so
+this module performs the conversion internally while keeping the public PyAges
+parameters physical.
 
 Reference
 ---------
@@ -32,7 +37,11 @@ from pyages.lpm.models._inverse_gaussian_numerics import inverse_gaussian_quanti
 
 
 def scipy_params_from_mean_std(mean_age: float, std_age: float) -> tuple[float, float]:
-    r"""Convert physical IG moments in years to SciPy shape and scale.
+    r"""Translate physical mean and spread into SciPy's internal coordinates.
+
+    This translation is bookkeeping, not a change of scientific meaning. A
+    PyAges model with ``mu=20`` and ``sigma=5`` still has a mean of 20 years and
+    a standard deviation of 5 years after SciPy receives the converted values.
 
     With physical mean :math:`M>0`, standard deviation :math:`S>0`, and
     inverse-Gaussian shape :math:`\lambda=M^3/S^2`, SciPy's convention is
@@ -54,7 +63,11 @@ def cdf_and_partial_first_moment_from_mean_std(
     mean_age: float,
     std_age: float,
 ) -> tuple[npt.ArrayLike, npt.ArrayLike]:
-    r"""Return the IG CDF and raw partial first moment at ages ``t``.
+    r"""Return water fraction and age-weighted fraction no older than ``t``.
+
+    The first result answers how much modeled water has age at most ``t``. The
+    second weights that same fraction by age and is used for exact continuous
+    tracer convolution.
 
     PyAges uses the inverse-Gaussian density
 
@@ -103,7 +116,7 @@ def cdf_and_partial_first_moment_from_mean_std(
 
 @register_lpm("ig")
 class InverseGaussianLpm(LpmScipy):
-    r"""Inverse-Gaussian LPM parameterized by physical moments.
+    r"""Use a physical mean and spread to describe inverse-Gaussian water ages.
 
     ``mu`` is mean transit time and ``sigma`` is its standard deviation, both
     in years. They are converted internally to SciPy's dimensionless shape
@@ -136,17 +149,18 @@ class InverseGaussianLpm(LpmScipy):
         super().__init__("ig", parameter_values, parameter_units, directory_lpm)
 
     def _scipy_params(self):
+        """Translate the current physical ``mu`` and ``sigma`` for SciPy."""
         shape, scale = scipy_params_from_mean_std(self.p["mu"], self.p["sigma"])
         return (shape,), 0, scale
 
     def cdf_inv(self, p: npt.ArrayLike) -> npt.ArrayLike:
-        """Return robust inverse-Gaussian quantiles."""
+        """Return the age below which each requested water fraction lies."""
         return inverse_gaussian_quantiles(
             self._validated_probabilities(p), self._scipy_params()
         )
 
     def cdf_and_partial_first_moment(self, t: npt.ArrayLike):
-        """Return ``F(t)`` and ``E[T 1(T <= t)]`` for convolution."""
+        """Return cumulative water and cumulative age-weighted water through ``t``."""
         return cdf_and_partial_first_moment_from_mean_std(
             t,
             self.p["mu"],

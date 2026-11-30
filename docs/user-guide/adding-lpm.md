@@ -71,9 +71,10 @@ below. See {doc}`convolution` for direct forward calculations and diagnostics.
 | `pyages/convolution/` | Generic execution of the declared continuous, piecewise-uniform, Dirac, double-Dirac, or mixed convolution mechanism |
 | `pyages/lpm/core/registry.py` | Discovery of model classes decorated with `@register_lpm` |
 
-The existing SciPy-backed models are `exp`, `exp_shifted`, `gamma`, `uniform`,
-`weibull`, `ig`, and `ig_shifted`. The Dirac variants, the mixed
-Dirac/exponential model, and the shape-free model use specific `LpmBase`
+The existing SciPy-backed models are `exp`, `exp_shifted`, `pem`, `lognormal`,
+`gamma`, `generalized_gamma`, `beta_bounded`, `uniform`, `weibull`, `ig`, and
+`ig_shifted`. The Dirac variants, the mixed Dirac/exponential model, the
+truncated Lomax model, and the shape-free models use specific `LpmBase`
 implementations.
 
 ## Quick Method: Use the Template Generator
@@ -389,6 +390,26 @@ comparison with an independent quadrature or analytical expectation.
 
 ## Testing Your LPM
 
+First confirm that the model is discovered and satisfies the common technical
+contract:
+
+```bash
+pyages list lpms
+pyages check lpm weibull
+```
+
+Replace `weibull` with the new model name. The checker constructs the model
+from the parameter file, verifies its provenance and finite moments, exercises
+vectorized PDF, CDF, and inverse-CDF invariants, checks the methods required by
+the declared convolution strategy, and tests the constant and affine
+continuous-convolution identities. Applicable mixtures are also checked for
+component linearity.
+
+This check does not establish the scientific suitability of the
+parameterization, calibration ranges or priors, nor identifiability for a
+dataset. A new model also needs analytical identities or limiting regimes and
+values from an independent calculation.
+
 ### Basic Test
 
 ```python
@@ -413,12 +434,11 @@ print(f"Std:  {lpm.std():.2f} years")
 ### Test with Convolution
 
 ```python
-from pyages.config.paths import DIRECTORY_TRACER_DATA
 from pyages.convolution import Convolution
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer import build_tracer
 
 # Load tracer
-tracer = Tracer(DIRECTORY_TRACER_DATA, name="cfc11")
+tracer = build_tracer("cfc11")
 
 # Create convolution
 conv = Convolution(tracer, date=2010.0)
@@ -429,11 +449,27 @@ concentration = conv.convolve(lpm)
 print(f"CFC-11 concentration: {concentration:.2f} pptv")
 ```
 
-### Run the system check
+### Run the focused repository tests
 
 ```bash
-pyages check
+python -m pytest -q tests/lpm tests/convolution
 ```
+
+The most relevant modules are:
+
+| Module | Evidence supplied |
+| --- | --- |
+| `tests/lpm/test_lpm_models.py` | Registry-wide construction, probability behavior, samples, and numerical goldens |
+| `tests/lpm/test_lpm_params_yaml.py` | One-to-one correspondence between model parameters and their YAML definitions |
+| `tests/lpm/test_continuous_partial_moments.py` | Partial first moments compared with independent numerical quadrature |
+| `tests/lpm/test_extended_distribution_families.py` | Analytical and limiting identities for the extended built-in distributions |
+| `tests/convolution/test_convolution_scientific.py` | Constant, affine, finite-history, mixture, and strategy-specific convolution contracts |
+| `tests/examples/test_extended_lpm_families.py` | Executability and outputs of the documented extended-family example |
+
+Generic registry tests discover a newly registered built-in LPM automatically.
+A missing golden value is a failure; update a golden only after independently
+justifying the intended numerical change. See {doc}`../dev/testing` for the
+complete scopes and {doc}`../dev/test-inventory` for the generated case list.
 
 ---
 
@@ -455,7 +491,9 @@ The top-level document contains:
 Within each parameter entry, `name`, `calibration_range`, and `init` are
 required. `domain`, `label`, `unit`, `description`, `step`, and `prior` are
 optional. Generated projects include the optional descriptive fields because
-they make scientific review easier.
+they make scientific review easier. Unit labels must not contain leading or
+trailing whitespace. A declared unit must match the corresponding constructor
+unit exactly.
 
 ### Required Fields
 
@@ -508,6 +546,9 @@ Supported priors are:
 - `uniform`, with finite `min` and `max` and positive-width overlap with the
   calibration range;
 - `normal`, with finite `mean` and strictly positive finite `std`.
+
+`prior.unit` is optional metadata. When present, the parameter must also
+declare `unit`, and both labels must be identical.
 
 `step`, when present, must be finite and strictly positive.
 

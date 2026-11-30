@@ -77,6 +77,13 @@ def pilot_result_sha256(pilot: Any) -> str:
 def _template_payload(samples: LpmSampleTable) -> dict[str, Any]:
     template = samples.lpm_template
     parameter_names = tuple(samples.get_param_names())
+    fixed_state = template.fixed_scientific_state()
+    calibration_fixed = template.calibration_fixed_parameters()
+    if calibration_fixed:
+        fixed_state = {
+            "model_fixed_state": dict(fixed_state),
+            "calibration_fixed_parameters": calibration_fixed,
+        }
     return {
         "class": f"{type(template).__module__}.{type(template).__qualname__}",
         "name": str(template.name),
@@ -91,7 +98,7 @@ def _template_payload(samples: LpmSampleTable) -> dict[str, Any]:
             for name in parameter_names
         ],
         "moments": template.moments_name(),
-        "fixed_scientific_state": template.fixed_scientific_state(),
+        "fixed_scientific_state": fixed_state,
         "concentrations": samples.get_concentration_names(),
     }
 

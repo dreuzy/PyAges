@@ -88,7 +88,9 @@ units = {"mu": "year", "shape": "-"}
 ```
 
 then `params.yaml` must contain exactly the `mu` and `shape` parameter entries
-with compatible units.
+with compatible units. Unit labels are compared exactly and cannot contain
+leading or trailing whitespace. A `prior.unit` label, when supplied, must be
+identical to the parameter's `unit`.
 
 ### Read one parameter entry
 

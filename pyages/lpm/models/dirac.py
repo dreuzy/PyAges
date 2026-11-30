@@ -6,15 +6,15 @@
 # only generic PDF sampling and plots replace the mathematical point mass with a
 # narrow finite curve.
 
-"""
-LPM Dirac (delta) distribution model.
+"""Represent the idealized case in which all sampled water has one exact age.
 
-Purpose
--------
-Define a single-spike (Dirac) lumped-parameter model. Its discretized PDF is a
-finite-width approximation for generic sampling and visualization; convolution
-evaluates the point mass directly.
+With ``mu=10``, 100% of the modeled water has a transit time of exactly
+10 years. Convolution therefore reads the tracer history at that one age rather
+than integrating over a range.
 
+A mathematical Dirac mass is an infinitely narrow spike and has no ordinary
+finite PDF curve. The ``pdf`` method builds a narrow display approximation only
+for plotting; scientific convolution continues to use the exact age ``mu``.
 """
 
 import numpy as np
@@ -29,7 +29,7 @@ from pyages.lpm.models._dirac_approximation import (
 
 @register_lpm("dirac")
 class DiracLpm(LpmBase):
-    """Lumped Parameter Model representing a single Dirac spike."""
+    """Assign the entire water fraction to the single age ``mu``."""
 
     convolution_strategy = ConvolutionStrategy.DIRAC
 
@@ -40,7 +40,7 @@ class DiracLpm(LpmBase):
         Parameters
         ----------
         mu : float, optional
-            Dirac spike location (years).
+            Exact transit time shared by all modeled water, in years.
         directory_lpm : str or None
             Directory containing LPM parameter files.
         """
@@ -49,11 +49,11 @@ class DiracLpm(LpmBase):
         super().__init__("dirac", parameter_values, parameter_units, directory_lpm)
 
     def get_dirac_time(self):
-        """Return the Dirac spike time."""
+        """Return the single age at which convolution reads the tracer history."""
         return self.p["mu"]
 
     def set_interp(self):
-        """Build the finite-width PDF approximation used for visualization."""
+        """Build a narrow visible peak standing in for the exact-age mass."""
         # Visualization width of the exact point mass.
         width = max(1, self.get_calibration_range_width("mu") / 200)
         # Sampling grid extends beyond the configured calibration range.
@@ -71,7 +71,7 @@ class DiracLpm(LpmBase):
         return self.f(t)
 
     def cdf(self, t):
-        """Return the cumulative distribution function at time ``t``."""
+        """Return zero before ``mu`` and one from ``mu`` onward."""
         values = np.asarray(t, dtype=float)
         result = (values >= self.p["mu"]).astype(float)
         return float(result) if values.ndim == 0 else result
@@ -83,9 +83,9 @@ class DiracLpm(LpmBase):
         return float(result) if probabilities.ndim == 0 else result
 
     def mean(self):
-        """Return the mean of the distribution."""
+        """Return ``mu`` because every water parcel has that age."""
         return self.p["mu"]
 
     def std(self):
-        """Return the standard deviation of the distribution."""
+        """Return zero because there is no spread around the single age."""
         return 0.0

@@ -6,12 +6,12 @@
 # author an external model against stable base classes, and store calibration
 # rows without importing the internal registry or other core implementation.
 
-"""Public LPM construction, extension, strategy, and sample-table contracts.
+"""Public tools for constructing, extending, and using LPMs.
 
 External packages should import :class:`LpmBase`, :class:`LpmScipy`,
 :class:`ConvolutionStrategy`, and :class:`LpmDefinition` from this module.
-Their implementation modules live below ``pyages.lpm.core``, but those private
-paths are not part of the compatibility promise made to plugin authors.
+Their implementation modules live below ``pyages.lpm.core``, but external
+packages should not rely on those internal paths remaining unchanged.
 """
 
 from pyages.lpm.core.convolution_strategy import ConvolutionStrategy

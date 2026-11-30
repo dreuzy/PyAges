@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from pyages.calibration.inversion import InversionResult, invert_lpm
@@ -102,6 +102,11 @@ class CalibrationTargetSpec:
     sample_count: int = 1000
     explore_objective: bool = True
     explore_reachable: bool = True
+    fixed_parameters: Mapping[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Detach fixed parameter values from caller-owned mutable mappings."""
+        object.__setattr__(self, "fixed_parameters", dict(self.fixed_parameters))
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,6 +235,7 @@ class PreparedCalibrationTarget:
             sample_count=target.sample_count,
             explore_objective=target.explore_objective,
             explore_reachable=target.explore_reachable,
+            fixed_parameters=target.fixed_parameters,
         ).prepare()
         return cls(template, display_factory)
 

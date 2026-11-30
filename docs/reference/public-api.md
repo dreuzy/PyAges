@@ -15,11 +15,17 @@ The following interfaces are intended for users:
   packages must import their authoring contracts from this stable facade;
 - `pyages.lpm.checks.check_lpm` for programmatic integration checks;
 - `pyages.lpm.samples.LpmSampleTable`;
-- `Tracer`, `TracerDefinition`, `TracerProvenance`, `build_tracer()`,
-  `list_available_tracers()`, and `describe_tracer_provenance()` exported by
-  `pyages.tracer`; external packages must import their data-only authoring
-  contract from this stable facade;
+- `Tracer`, `ParentStableDaughterTracer`, `TracerDefinition`,
+  `TracerProvenance`, `build_tracer()`,
+  `build_parent_stable_daughter_tracers()`,
+  `build_tritium_helium_tracers()`, `list_available_tracers()`, and
+  `describe_tracer_provenance()`, and `uniform_response_scale()` exported by
+  `pyages.tracer`; external packages
+  must import their data-only authoring contract from this stable facade;
 - `pyages.tracer.checks.check_tracer` for programmatic integration checks;
+- `ConvolutionTracers.from_tracers()` and the `tracer_objects` argument of
+  `CalibrationProblem` for already constructed, scientifically coupled tracer
+  responses that cannot be reconstructed from independent catalogue names;
 - `pyages.concentrations.Concentrations`, constructed with `from_file()` or
   `from_dataframe()`, and `pyages.concentrations.ConcentrationChronicle`;
 - the validated models exported by `pyages.config`;
@@ -56,8 +62,9 @@ Import continuous-convolution controls from `pyages.convolution` as
 `ConvolutionSettings` and `DEFAULT_CONVOLUTION_SETTINGS`. For tracer
 extensions, import `ConvolutionTracerProtocol` from
 `pyages.tracer.protocols` and analytical implementations from
-`pyages.tracer.simple_tracers`. Pre-1.0 names and compatibility modules are not
-part of the supported surface.
+`pyages.tracer.simple_tracers`. Coupled parent--stable-daughter responses are
+available from the public `pyages.tracer` facade. Pre-1.0 names and
+compatibility modules are not part of the supported surface.
 
 Import reusable result exports and figures from `pyages.reporting`, workflow
 execution services from `pyages.workflows.runtime`, and synthetic recovery
@@ -109,8 +116,9 @@ the prepared-LPM methods `get_calibration_ranges()`, `get_calibration_range()`,
 Python helpers all use `calibration_range`; the former ambiguous name `bounds`
 is no longer accepted.
 
-When contributor code needs parameter metadata, it should normally call
-`load_parameter_schema()`: the returned typed, immutable object exposes the
+When contributor code inspects a parameter file without a constructed model,
+it should normally call `load_parameter_schema()`: the returned typed,
+immutable object exposes the
 shared per-parameter fields (`domain`, `calibration_range`, `init`, `step`, and
 `prior`) and the aggregate `calibration_ranges`, `domains`, and
 `initial_values` properties. The next major-version source no longer exposes
@@ -118,6 +126,12 @@ the former module-level `get_calibration_ranges()`, `get_domains()`,
 `get_init()`, or `load_params()` aliases. Use `load_parameter_document()` only
 for model-specific YAML fields that are not part of the shared schema; it
 returns a defensive, mutable copy of the raw document.
+
+Code operating on an already constructed `LpmBase` must not reload that path.
+Use `configured_parameter_steps()`, `configured_parameter_priors()`, and
+`parameter_document()` instead. These methods return detached values from the
+same construction-time snapshot as the model ranges, starts, and provenance,
+so a later file edit cannot create a mixed calibration target.
 
 ### One unambiguous parameter-definition API
 

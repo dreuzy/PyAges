@@ -10,6 +10,8 @@ is listed once in the user guide navigation.
 :maxdepth: 1
 
 synthetic-recovery
+mixture-recovery
+extended-lpm-families
 ploemeur-multichain
 ploemeur-ig-shifted-prior-multichain
 ploemeur-temporal-multichain

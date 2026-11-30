@@ -6,13 +6,16 @@
 # produce standard probability functions, age statistics, and exact cumulative
 # moments for continuous tracer convolution.
 
-"""
-LPM Weibull distribution model.
+"""Represent water ages with a Weibull shape and time scale.
 
-Purpose
--------
-Wrap the SciPy Weibull distribution as an LPM with model metadata.
+The dimensionless ``k`` parameter changes the qualitative form:
 
+* ``k < 1`` gives a density that decreases from very young water;
+* ``k = 1`` recovers an exponential distribution;
+* ``k > 1`` gives a peak at a positive age.
+
+``lambda`` stretches or compresses the age axis in years. It is a characteristic
+scale, not generally the mean age.
 """
 
 import numpy as np
@@ -27,7 +30,7 @@ from pyages.lpm.core.registry import register_lpm
 
 @register_lpm("weibull")
 class WeibullLpm(LpmScipy):
-    """Lumped Parameter Model - Weibull distribution."""
+    """Describe decreasing or peaked non-negative water-age distributions."""
 
     scipy_dist = weibull_min
 
@@ -38,9 +41,10 @@ class WeibullLpm(LpmScipy):
         Parameters
         ----------
         k : float
-            Shape parameter (dimensionless).
+            Dimensionless shape controlling the form near age zero and the peak.
         lambda_ : float
-            Scale parameter (years). Named lambda_ because lambda is reserved.
+            Characteristic age scale in years. The Python spelling ``lambda_``
+            avoids the reserved word ``lambda``; YAML uses ``lambda``.
         directory_lpm : str, optional
             Directory for LPM parameter files.
         """
@@ -49,10 +53,11 @@ class WeibullLpm(LpmScipy):
         super().__init__("weibull", parameter_values, parameter_units, directory_lpm)
 
     def _scipy_params(self):
+        """Use ``k`` as SciPy shape and ``lambda`` as its age scale."""
         return (self.p["k"],), 0, self.p["lambda"]  # (args), loc, scale
 
     def cdf_and_partial_first_moment(self, t: npt.ArrayLike):
-        """Return exact cumulative mass and truncated first moment."""
+        """Return water fraction and age-weighted fraction no older than ``t``."""
         shape = float(self.p["k"])
         scale = float(self.p["lambda"])
         if not np.isfinite(shape) or shape <= 0.0:

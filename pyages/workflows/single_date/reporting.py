@@ -17,25 +17,16 @@ it does not decide run status or publish the result directory.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 import pandas as pd
 
 from pyages.calibration.exploration.systematic import SystematicSampling
 from pyages.config.models import SingleDateConfig
-from pyages.lpm.factory import build_lpm
 from pyages.lpm.samples import LpmSampleTable
-from pyages.reporting.chronicles import export_concentration_chronicles
+from pyages.reporting.chronicles import export_calibrated_results
 from pyages.workflows.single_date.context import SingleDateContext
-
-
-def _lpm_directory_override(context: SingleDateContext) -> Path | None:
-    """Return only an explicitly selected parameter-directory override."""
-    return getattr(
-        context.params.lpm,
-        "directory_override",
-        context.params.lpm.directory,
-    )
 
 
 def case_label(params: SingleDateConfig) -> str:
@@ -96,7 +87,7 @@ def run_objective_analysis(
         display_options=context.live_display,
         explore_objective=True,
         explore_reachable=False,
-        lpm_directory=_lpm_directory_override(context),
+        lpm_directory=context.params.lpm.directory_override,
         tracer_data_directory=context.params.tracers.data_directory,
     )
     sampling.compute_concentrations()
@@ -118,18 +109,21 @@ def run_objective_analysis(
     context.plots.close(figure)
 
 
-def write_concentration_outputs(context: SingleDateContext) -> None:
-    """Write posterior distribution tables and concentration chronicles."""
-    model = build_lpm(
-        context.params.lpm.models[0],
-        directory_lpm=_lpm_directory_override(context),
-    )
-    export_concentration_chronicles(
-        [context.output_directory],
-        model,
-        context.saved_display,
-        tracer_data_dir=context.params.tracers.data_directory,
-    )
+def write_concentration_outputs(
+    context: SingleDateContext,
+    calibrated: Mapping[str, LpmSampleTable],
+) -> None:
+    """Write distribution tables directly from completed calibrations."""
+    for method, results in calibrated.items():
+        export_calibrated_results(
+            context.observations,
+            results,
+            method,
+            context.saved_display,
+            posterior_draw_count=10,
+            tracer_data_dir=context.params.tracers.data_directory,
+            include_concentration_histories=False,
+        )
 
 
 __all__ = [

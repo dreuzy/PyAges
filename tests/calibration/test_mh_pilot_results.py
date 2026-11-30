@@ -340,8 +340,15 @@ def test_chain_result_requires_initial_state_parameter_identity() -> None:
 def test_ensemble_rejects_same_named_parameters_from_different_templates() -> None:
     first = _sample_table(10.0)
     second = _sample_table(20.0)
-    second.lpm_template._param_manager._calibration_max["mu"] = (  # noqa: SLF001
-        200.0
+    manager = second.lpm_template._param_manager  # noqa: SLF001
+    snapshot = manager._snapshot  # noqa: SLF001
+    parameter = replace(
+        snapshot.schema.parameters[0],
+        calibration_range=(0.1, 200.0),
+    )
+    manager._snapshot = replace(  # noqa: SLF001
+        snapshot,
+        schema=replace(snapshot.schema, parameters=(parameter,)),
     )
     chains = (
         MHChainResult(1, 101, {"mu": 10.0}, first, 0.25, 1.0),

@@ -4,11 +4,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from textwrap import dedent
 
 import numpy as np
 import pytest
 
+import pyages.lpm.models.shapefree_n_oldbin as shapefree_module
 from pyages.convolution import Convolution
 from pyages.lpm import ConvolutionStrategy, build_lpm
 from pyages.tracer.simple_tracers import SyntheticTracer
@@ -70,6 +72,24 @@ def _make_support_open_lpm(tmp_path):
     lpm = build_lpm("shapefree_n_oldbin", directory_lpm=str(data_dir))
     lpm.set_param_from_array([0.0, 0.0])
     return lpm
+
+
+def test_shapefree_rejects_a_parameter_change_during_construction(
+    monkeypatch,
+) -> None:
+    load_model_spec = shapefree_module._load_model_spec
+
+    def stale_digest(directory_lpm):
+        resolved_dir, snapshot = load_model_spec(directory_lpm)
+        return resolved_dir, replace(snapshot, parameters_sha256="0" * 64)
+
+    monkeypatch.setattr(shapefree_module, "_load_model_spec", stale_digest)
+
+    with pytest.raises(RuntimeError, match="changed during model construction"):
+        build_lpm(
+            "shapefree_n_oldbin",
+            directory_lpm=str(test_paths.lpm_data_dir()),
+        )
 
 
 def test_shapefree_n_oldbin_fraction_closure():

@@ -67,22 +67,16 @@ class ComponentwiseRandomWalk:
 
     def prepare(self, lpm: LpmBase) -> None:
         """Resolve ordered finite positive steps for a concrete LPM."""
-        self.names = tuple(lpm.p)
+        self.names = tuple(lpm.get_param_names())
         if self.source == "bounds":
             values = [
                 self.fraction * lpm.get_calibration_range_width(name)
                 for name in self.names
             ]
         else:
-            from pyages.data_io import lpm_params
-
-            schema = lpm_params.load_parameter_schema(
-                lpm.name,
-                lpm.lpm_data_directory,
-            )
-            configured = lpm_params.get_steps(schema)
+            configured = lpm.configured_parameter_steps()
             missing = [name for name in self.names if name not in configured]
-            extra = [name for name in configured if name not in lpm.p]
+            extra = [name for name in configured if name not in self.names]
             if missing or extra:
                 raise ValueError(
                     "Configured MH steps must match the LPM parameters "

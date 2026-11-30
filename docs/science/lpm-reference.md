@@ -6,18 +6,25 @@ availability remains discoverable with `pyages list lpms`.
 
 | Registry key | Parameters | Scientific interpretation | Mean transit time |
 |---|---|---|---|
+| `beta_bounded` | `alpha`, `beta`, `tmin`, `delta` | Beta shape rescaled to the finite interval from `tmin` to `tmin + delta`. | `tmin + delta*alpha/(alpha+beta)` |
 | `dirac` | `mu` | All mass occurs at age $\mu$ (piston flow). | $\mu$ |
 | `exp` | `mu` | Exponential timescale and mean. | $\mu$ |
-| `exp_shifted` | `mu`, `shift` | No mass before `shift`; `mu` is the mean of the exponential component. | `shift + mu` |
+| `exp_shifted` | `mu`, `shift` | Exponential-piston flow model (EPM): no mass before `shift`; `mu` is the mean of the exponential component. It also covers the PEM special case extending to the aquifer base. | `shift + mu` |
+| `pem` | `tau_aq`, `n1`, `n_delta` | General partial exponential model for a finite screened interval; $n_2=n_1+n_\Delta$. | See the finite-screen expression below |
 | `ig` | `mu`, `sigma` | Inverse Gaussian with physical mean `mu` and standard deviation `sigma`. | `mu` |
 | `ig_shifted` | `mu`, `sigma`, `shift` | Shifted inverse Gaussian; `mu` and `sigma` describe the dispersive component. | `shift + mu` |
 | `gamma` | `k`, `scale` | Gamma shape $k$ and scale $\theta$. | $k\theta$ |
-| `uniform` | `tmin`, `delta` | Uniform ages from `tmin` to `tmin + delta`. | `tmin + delta/2` |
+| `generalized_gamma` | `alpha`, `power`, `scale` | Positive-power generalized gamma; contains gamma and Weibull as special cases. | `scale * Gamma(alpha + 1/power) / Gamma(alpha)` |
+| `lognormal` | `mu`, `sigma` | Lognormal ages parameterized by their physical mean and standard deviation. | `mu` |
+| `lomax_truncated` | `shape`, `scale`, `max_age` | Heavy Lomax tail conditioned to remain below an explicit maximum age. | See the truncated-tail expression below |
+| `uniform` | `tmin`, `delta` | Uniform ages from `tmin` to `tmin + delta`; classical linear/linear-piston flow family. | `tmin + delta/2` |
 | `weibull` | `k`, `lambda` | Weibull shape $k$ and scale $\lambda$. | $\lambda\Gamma(1+1/k)$ |
 | `dirac_double` | `mu1`, `mu2`, `rate` | Atoms at `mu1` and `mu1 + mu2`; `rate` is the first-atom mass. | `mu1 + (1-rate)*mu2` |
 | `dirac_double_1_set` | `mufree`, `rate` | Constrained `dirac_double` variant with one free atom and one fixed atom supplied by the programmatic workflow. | Weighted mean of the two atoms |
 | `mix_exp_shifted` | `rate`, `mu1`, `mu2`, `shift` | Mass `rate` at `mu1`; remaining mass is a normalized shifted exponential beginning at `mu1 + shift`, with scale `mu2`. | `rate*mu1 + (1-rate)*(mu1+shift+mu2)` |
+| `mixture` | `weight`, qualified component parameters | Generic binary composition configured by `mixture.components`; `weight` is the first-component fraction. The packaged example combines `exp` and `ig`. | `weight*mean(first) + (1-weight)*mean(second)` |
 | `shapefree_n_oldbin` | latent `z1`, `z2`, `z3` by default | Piecewise-uniform mass over configured finite age bins; stick breaking maps latent values to non-negative fractions summing to one. | Weighted mean of bin midpoints |
+| `shapefree_smooth` | latent `z1`, `z2`, `z3` by default | Smooth Bernstein mixture over a configured finite support; stick breaking maps latent values to component weights. | Weighted mean of Bernstein components |
 
 ## Mathematical definitions
 
@@ -89,9 +96,35 @@ g(t)=\frac{1}{\mu}\exp\left[-\frac{t-s}{\mu}\right]
 ```
 
 `mu` is the component scale, not the total mean. `shift` is the lower support
-bound. The median is $s+\mu\ln 2$.
+bound. The median is $s+\mu\ln 2$. This is the EPM probability law. It also
+describes the PEM special case in which the sampled interval extends from a
+finite upper-screen depth to the aquifer base; the registry does not duplicate
+that same probability family under a second name.
 
-### Gamma, uniform, and Weibull families
+For the general finite-screen `pem`, let
+$\tau=\mathtt{tau\_aq}$, $n_2=n_1+n_\Delta$,
+$t_1=\tau\ln n_1$, and $t_2=\tau\ln n_2$. Then
+
+```{math}
+g(t)=\frac{\exp(-t/\tau)}
+{\tau(1/n_1-1/n_2)}1(t_1\leq t\leq t_2).
+```
+
+The standard geometry factors are $n_i=H/(H-z_i)$ for saturated thickness
+$H$ and screen-boundary depths $z_i$. PyAges stores the positive difference
+`n_delta` instead of an independent `n2`, so every calibration proposal
+satisfies $n_2>n_1$. The mean is
+
+```{math}
+E[T]=\frac{(t_1+\tau)/n_1-(t_2+\tau)/n_2}
+{1/n_1-1/n_2}.
+```
+
+When the lower screen boundary tends to the aquifer base,
+$n_2\rightarrow\infty$ and the PEM converges to `exp_shifted` with
+`shift = tau_aq * ln(n1)` and `mu = tau_aq`.
+
+### Gamma, lognormal, uniform, and Weibull families
 
 For `gamma`, `k` is dimensionless and `scale` is $\theta$ in years:
 
@@ -105,6 +138,27 @@ g(t)=\frac{t^{k-1}e^{-t/\theta}}
 with $k>0$ and $\theta>0$. $k=1$ is the exponential family. For $k<1$ the
 density is singular at zero but remains integrable.
 
+For `lognormal`, `mu` and `sigma` are the physical mean $M$ and standard
+deviation $S$ in years. If $m$ and $s$ denote the internal log-space location
+and shape, PyAges uses
+
+```{math}
+s^2=\ln\left(1+\frac{S^2}{M^2}\right),
+\qquad
+m=\ln M-\frac{s^2}{2},
+```
+
+and
+
+```{math}
+g(t)=\frac{1}{ts\sqrt{2\pi}}
+\exp\left[-\frac{(\ln t-m)^2}{2s^2}\right],
+\quad t>0.
+```
+
+Thus `mu` and `sigma` are directly reported physical moments, not SciPy's
+native log-space parameters.
+
 For `uniform`, $a=\mathtt{tmin}$ and
 $d=\mathtt{delta}>0$:
 
@@ -113,7 +167,9 @@ g(t)=\frac{1}{d}1(a\leq t\leq a+d),
 \qquad E[T]=a+\frac{d}{2}.
 ```
 
-`delta` is a width, not the upper support bound.
+`delta` is a width, not the upper support bound. This same density is the
+classical linear-piston flow model with piston delay `tmin` and linear-flow
+span `delta`; `tmin = 0` gives the unshifted linear model.
 
 For `weibull`, `k` is dimensionless and `lambda` is the scale $\lambda_W$ in
 years:
@@ -132,6 +188,74 @@ E[T]=\lambda_W\Gamma\left(1+\frac{1}{k}\right),
 
 `k = 1` is exponential. `k < 1` gives a decreasing density with a singular
 limit at zero; `k > 1` gives an interior mode.
+
+### Extended continuous families
+
+For `beta_bounded`, let $a=\mathtt{tmin}$,
+$d=\mathtt{delta}$, and $x=(t-a)/d$. On $a\leq t\leq a+d$,
+
+```{math}
+g(t)=\frac{x^{\alpha-1}(1-x)^{\beta-1}}
+{d\,B(\alpha,\beta)},
+\qquad
+E[T]=a+d\frac{\alpha}{\alpha+\beta}.
+```
+
+Both shapes and the width are strictly positive, while `tmin` is
+non-negative. `alpha = beta = 1` recovers `uniform` on the same interval.
+Unlike a post-hoc numerical cutoff, both support limits are part of the
+probability model.
+
+For `generalized_gamma`, write $a=\mathtt{alpha}$,
+$p=\mathtt{power}$, and $s=\mathtt{scale}$. PyAges uses only the
+positive-power family
+
+```{math}
+g(t)=\frac{p}{s\,\Gamma(a)}
+\left(\frac{t}{s}\right)^{ap-1}
+\exp\left[-\left(\frac{t}{s}\right)^p\right],
+\quad t\geq0,
+```
+
+```{math}
+E[T]=s\frac{\Gamma(a+1/p)}{\Gamma(a)},
+\qquad a>0,\ p>0,\ s>0.
+```
+
+`power = 1` gives `gamma` with $k=a$; `alpha = 1` gives `weibull`
+with $k=p$. Those nested cases are useful checks but can also create weak
+identifiability when all three generalized-gamma parameters are calibrated
+from sparse tracer observations.
+
+For `lomax_truncated`, let $q=\mathtt{shape}$,
+$s=\mathtt{scale}$, $M=\mathtt{max\_age}$,
+$Y=1+M/s$, and $Z=1-Y^{-q}$. The normalized density is
+
+```{math}
+g(t)=\frac{q}{sZ}\left(1+\frac{t}{s}\right)^{-q-1}
+1(0\leq t\leq M).
+```
+
+Defining
+
+```{math}
+J_r(Y)=
+\begin{cases}
+(Y^{r+1}-1)/(r+1), & r\ne-1,\\
+\ln Y, & r=-1,
+\end{cases}
+```
+
+its mean is
+
+```{math}
+E[T]=\frac{sq}{Z}\left[J_{-q}(Y)-J_{-q-1}(Y)\right].
+```
+
+The finite `max_age` makes every moment finite even when the corresponding
+untruncated Lomax moment would diverge. It changes the normalization and is a
+scientific parameter, not the finite recharge-history window used during
+tracer convolution.
 
 ### Inverse-Gaussian families
 
@@ -178,6 +302,40 @@ Here `rate` is in $[0,1]$, `mu1`, `mu2`, and `shift` are in years, and
 the point mass. The ordinary `pdf()` contains only the weighted continuous
 density because an exact atom has no finite density value.
 
+### Generic binary mixture
+
+For two configured component probability measures $F_1$ and $F_2$ and
+$w=\mathtt{weight}\in[0,1]$, `mixture` defines
+
+```{math}
+dF(t)=w\,dF_1(t)+(1-w)\,dF_2(t).
+```
+
+The components retain their own probability laws and convolution strategies.
+Consequently, the same operator can combine two continuous families, a Dirac
+and a continuous family, or two discrete families. Its moments are
+
+```{math}
+m=w m_1+(1-w)m_2,
+```
+
+```{math}
+\operatorname{Var}(T)=
+w\left[s_1^2+(m_1-m)^2\right]
++(1-w)\left[s_2^2+(m_2-m)^2\right].
+```
+
+Scientific convolution obeys the exact linear identity
+$C_F=wC_{F_1}+(1-w)C_{F_2}$, including finite recharge-history truncation.
+Parameters are qualified as `first__<name>` and `second__<name>` so components
+may use identical native names without collision. The first implementation is
+strictly binary and does not accept nested mixtures.
+
+When both components belong to the same family, exchanging them and replacing
+$w$ by $1-w$ leaves the distribution unchanged. Calibration may therefore
+have two label-switched posterior modes unless the study imposes an ordering
+convention. This is an identifiability property, not a convolution error.
+
 ### Shape-free family
 
 For configured finite edges $0=a_0<a_1<\dots<a_J$ and physical fractions
@@ -204,6 +362,24 @@ and `support_end_max` supplies its finite effective upper edge. Edges must be
 finite, strictly increasing, and start at zero. The model does not represent
 an infinite old-water tail.
 
+`shapefree_smooth` replaces discontinuous bin densities by a Bernstein
+mixture. For configured support $A$, $K$ components, and reduced age
+$x=t/A$, component $j=1,\ldots,K$ is the beta density with shapes
+$(j,K-j+1)$, rescaled by $1/A$:
+
+```{math}
+g(t)=\sum_{j=1}^{K}w_j\frac{1}{A}
+\operatorname{BetaPDF}\left(\frac{t}{A};j,K-j+1\right),
+\quad 0\leq t\leq A.
+```
+
+The non-negative $w_j$ sum to one and use the same stick-breaking transform as
+`shapefree_n_oldbin`. The default sheet fixes $K=4$ and $A=200$ years, then
+calibrates three latent coordinates. Equal component weights reproduce the
+uniform density exactly. Increasing $K$ in a study-specific parameter sheet
+increases flexibility and the number of calibratable latent weights together;
+the chosen basis and support are recorded as fixed scientific state.
+
 ## Packaged calibration ranges
 
 The following inclusive ranges are shipped in `data_core/data_lpm`. They are
@@ -213,16 +389,23 @@ domain separately.
 
 | Model | Packaged calibration ranges |
 |---|---|
+| `beta_bounded` | `alpha`, `beta`: [0.2, 10]; `tmin`: [0, 100] yr; `delta`: [0.5, 200] yr |
 | `dirac` | `mu`: [0, 100] yr |
 | `dirac_double` | `mu1`: [0, 70] yr; `mu2`: [0, 70] yr; `rate`: [0, 1] |
 | `dirac_double_1_set` | `mufree`: [0, 70] yr; `rate`: [0, 1] |
 | `exp` | `mu`: [0.1, 100] yr |
 | `exp_shifted` | `mu`: [0.1, 70] yr; `shift`: [0, 70] yr |
 | `gamma` | `k`: [0.1, 10]; `scale`: [0.1, 80] yr |
+| `generalized_gamma` | `alpha`: [0.2, 10]; `power`: [0.2, 5]; `scale`: [0.1, 100] yr |
 | `ig` | `mu`: [0.1, 70] yr; `sigma`: [0.1, 70] yr |
 | `ig_shifted` | `mu`: [0.1, 100] yr; `sigma`: [0.1, 30] yr; `shift`: [0.1, 50] yr |
+| `lognormal` | `mu`: [0.1, 100] yr; `sigma`: [0.1, 100] yr |
+| `lomax_truncated` | `shape`: [0.2, 10]; `scale`: [0.1, 100] yr; `max_age`: [5, 1000] yr |
 | `mix_exp_shifted` | `rate`: [0, 1]; `mu1`, `mu2`, `shift`: [0.1, 50] yr |
+| `mixture` | packaged `exp + ig`: `weight`: [0, 1]; `first__mu`: [0.1, 100] yr; `second__mu`, `second__sigma`: [0.1, 70] yr |
+| `pem` | `tau_aq`: [0.1, 200] yr; `n1`: [1, 20]; `n_delta`: [0.01, 100] |
 | `shapefree_n_oldbin` | default `z1`, `z2`, `z3`: [-8, 8] each; edges: [0, 20, 40, 60, 200] yr |
+| `shapefree_smooth` | default `z1`, `z2`, `z3`: [-8, 8] each; Bernstein support: [0, 200] yr |
 | `uniform` | `tmin`: [0, 100] yr; `delta`: [0.5, 100] yr |
 | `weibull` | `k`: [0.1, 10]; `lambda`: [0.1, 100] yr |
 
@@ -249,6 +432,11 @@ parameters, and convolution still uses `DIRAC_DOUBLE`. It is not an additional
 scientific family. For `mix_exp_shifted`, the continuous component is
 normalized before multiplication by `1-rate`; the mixing weight must not be
 applied twice.
+
+For `mixture`, `weight` always belongs to the first component listed in
+`mixture.components`. Component order is therefore scientific state and is
+recorded recursively in model provenance. A zero-weight component remains
+part of the calibrated parameter schema even though it contributes no mass.
 
 The generic `shapefree_n_oldbin` model uses a finite final bin. The Holten H4
 article benchmark is a distinct case-specific helper: its open-ended `>60 yr`

@@ -106,8 +106,9 @@ def test_write_calibrated_result_emits_the_method_specific_artifact_set(
 ) -> None:
     method = SimpleNamespace(
         method=method_name,
-        write_parameters=Mock(),
-        write_results=Mock(),
+        runtime_seconds=12.5,
+        configuration_metadata=lambda: {"method": method_name, "seed": 7},
+        result_metadata=lambda: {"score": 0.25},
     )
     problem = SimpleNamespace(
         display_options=SimpleNamespace(directory=tmp_path / "run")
@@ -133,8 +134,12 @@ def test_write_calibrated_result_emits_the_method_specific_artifact_set(
     )
 
     base = tmp_path / "run"
-    method.write_parameters.assert_called_once_with(base / "parameters_calibration.txt")
-    method.write_results.assert_called_once_with(base / "results_calibration.txt")
+    assert (base / "parameters_calibration.txt").read_text(encoding="utf-8") == (
+        f"method\t{method_name}\nseed\t7\n"
+    )
+    assert (base / "results_calibration.txt").read_text(encoding="utf-8") == (
+        "runtime_seconds\t12.5\nscore\t0.25\n"
+    )
     assert write_distribution.call_count == expected_distribution_calls
     assert write_histograms.call_count == expected_histograms
     assert write_statistics.call_count == expected_distribution_calls

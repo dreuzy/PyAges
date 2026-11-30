@@ -112,7 +112,9 @@ date,concentration
 **Format requirements:**
 - First column: decimal year (e.g., 2020.5 = July 1, 2020)
 - Second column: atmospheric concentration
-- Header line with column names
+- Header must be exactly `date,concentration`
+- At least two finite rows
+- Dates must be unique and strictly increasing
 - Comments allowed with `#` prefix
 
 ### Step 4: Test the Tracer
@@ -128,9 +130,55 @@ print(f"Unit: {tracer.unit}")
 print(f"Date range: {tracer.datemin} - {tracer.datemax}")
 
 # Test concentration lookup
-conc = tracer.get_concentration(date=2010.0, time=20.0)
-print(f"Concentration at 2010, age 20: {conc}")
+# Water recharged in 1990 and sampled 20 years later, in 2010.
+conc = tracer.get_concentration(date=1990.0, time=20.0)
+print(f"Concentration after 20 years of travel: {conc}")
 ```
+
+## Validate and test the tracer
+
+Confirm discovery and run the common integration contract:
+
+```bash
+pyages list tracers
+pyages check tracer mytracer
+
+# For a project-specific tracer root:
+pyages check tracer mytracer --directory project-data/tracers
+```
+
+The checker constructs the tracer, records its provenance, validates canonical
+`recharge.csv` columns and finite rows, requires unique increasing dates,
+checks that a recharge or production source exists, and exercises finite
+scalar and vector responses at representative travel times.
+
+Passing this check proves technical usability, not scientific correctness or
+site-specific informativeness. The provider must still justify the source
+chronicle, units, transformations, decay or production assumptions, and
+expected values against cited independent references.
+
+For a tracer contributed to PyAges, run the focused repository tests:
+
+```bash
+python -m pytest -q tests/tracer tests/convolution
+```
+
+The most relevant modules are:
+
+| Module | Evidence supplied |
+| --- | --- |
+| `tests/tracer/test_tracer_config.py` | Configuration schema and invalid combinations |
+| `tests/tracer/test_tracer_from_data.py` | Chronicle loading, interpolation, response shapes, and boundary behavior |
+| `tests/tracer/test_distributed_tracer_contracts.py` | Packaged tracer metadata, reference values, decay, and production contracts |
+| `tests/tracer/test_decay_contract.py` | Analytical half-life and mean-lifetime identities |
+| `tests/tracer/test_tracer_checks.py` | The common checker against valid and deliberately invalid providers |
+| `tests/tracer/test_external_tracer_plugin.py` | Installed plugin discovery, checks, and single-date and temporal workflows |
+| `tests/convolution/` | Coupling of tracer responses to all supported LPM strategies |
+
+Separately installed packages should run their generated provider tests as
+well as `pyages check tracer`. See {doc}`external-tracers` for that complete
+workflow, {doc}`../dev/testing` for test scopes, and
+{doc}`../dev/test-inventory` for the generated case list.
 
 ---
 
@@ -166,9 +214,20 @@ half_life: 12.32               # published half-life in years
 | Carbon-14 | 5,730 | 8,267 |
 | Krypton-85 | 10.76 | 15.52 |
 | Argon-39 | 267 | 385.20 |
+| Krypton-81 | 229,000 | 330,377 |
+| Chlorine-36 | 301,000 | 434,251 |
 
 **Formula:** `decay_mean_lifetime = half_life / ln(2)`. Configure one, and
 only one, of the two keys above.
+
+The packaged `81Kr` definition is a normalized ideal decay tracer. The
+packaged `36Cl_ideal` definition is intentionally more explicit: real 36Cl
+dating also requires a justified initial 36Cl/Cl ratio and may require
+corrections for total chloride and underground production.
+
+For practical conversions, the coupled tritium/tritiogenic-helium model, and
+the scientific limits of these ideal definitions, see
+{doc}`radioactive-tracer-pairs`.
 
 ### Geoproduction
 

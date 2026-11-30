@@ -22,6 +22,43 @@ builds one independent target per observation date and runs every selected
 method on each target. The algorithms themselves do not branch on the workflow:
 dates are part of `CalibrationProblem` and its tracer convolutions.
 
+## Fit only selected parameters
+
+Use `calibration.fixed_parameters` when a model parameter is known or must be
+held at a scenario value. For example, `exp_shifted` normally calibrates `mu`
+and `shift`; this configuration fixes `shift` and leaves only `mu` free:
+
+```yaml
+calibration:
+  fixed_parameters:
+    shift: 10.0
+```
+
+The reduced parameter vector is used consistently by deterministic inversion,
+Simplex/FUQ, and MH. Fixed values still participate in every forward model,
+but are absent from sample columns and convergence diagnostics. Names, finite
+values, mathematical domains, calibration ranges, and the requirement that at
+least one parameter remain free are checked before calibration starts.
+
+Run the maintained example with:
+
+```bash
+pyages run examples/natural/ploemeur/exemple_ploemeur_fixed_shift.yaml
+```
+
+The same mechanism is demonstrated with qualified component parameters in the
+known-truth mixture example:
+
+```bash
+pyages run examples/synthetic/mixture_recovery_single_date/mixture_recovery_single_date.yaml
+```
+
+That example fixes both component shapes and estimates only their mixing
+weight. See {doc}`../examples/mixture-recovery`.
+
+The exact field and output contracts are in {doc}`configuration` and
+{doc}`../reference/outputs`.
+
 ## Run a deterministic inversion
 
 For a configured workflow, enable the route and choose its objective explicitly:

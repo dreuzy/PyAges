@@ -86,26 +86,26 @@ class Concentrations:
         """Build observations from an existing dataframe copy."""
         return cls(frame)
 
-    def fill_missing_errors_from_means(
-        self, mean_value: Iterable[float], fraction: float = 0.01
+    def fill_missing_errors_from_scales(
+        self, response_scale: Iterable[float], fraction: float = 0.01
     ) -> int:
         """
-        Assign errors proportional to mean tracer concentrations.
+        Assign errors proportional to uniform tracer-response scales.
 
         Only rows whose current error is exactly zero are updated. Existing
         positive errors are preserved.
 
         Parameters
         ----------
-        mean_value : iterable of float
-            One finite, non-negative mean value for each observation row.
+        response_scale : iterable of float
+            One finite, non-negative response scale for each observation row.
         fraction : float, default 0.01
-            Non-negative fraction of the mean value used as error.
+            Non-negative fraction of the response scale used as error.
 
         Raises
         ------
         ValueError
-            If the fraction or mean values cannot define valid errors.
+            If the fraction or response scales cannot define valid errors.
 
         Returns
         -------
@@ -113,29 +113,40 @@ class Concentrations:
             Number of rows whose zero error was replaced.
         """
         fraction = self._validate_fraction(fraction)
-        mean_array = np.asarray(mean_value, dtype=float)
-        if mean_array.shape != (len(self.frame),):
+        scale_array = np.asarray(response_scale, dtype=float)
+        if scale_array.shape != (len(self.frame),):
             raise ValueError(
-                "mean_value must contain exactly one value per concentration row "
-                f"({len(self.frame)} expected, received {mean_array.size})"
+                "response_scale must contain exactly one value per concentration "
+                f"row ({len(self.frame)} expected, received {scale_array.size})"
             )
-        if not np.all(np.isfinite(mean_array)) or np.any(mean_array < 0.0):
-            raise ValueError("mean_value entries must be finite and non-negative")
+        if not np.all(np.isfinite(scale_array)) or np.any(scale_array < 0.0):
+            raise ValueError("response_scale entries must be finite and non-negative")
         errors = self.frame[ERROR_COLUMN].to_numpy(dtype=float, copy=True)
         missing_error = errors == 0.0
         row_indices = np.flatnonzero(missing_error).tolist()
-        errors[missing_error] = mean_array[missing_error] * fraction
+        errors[missing_error] = scale_array[missing_error] * fraction
         self.frame[ERROR_COLUMN] = errors
         if row_indices:
             self._error_provenance.append(
                 {
-                    "method": "tracer_mean_fraction",
+                    "method": "tracer_uniform_response_scale_fraction",
                     "fraction": fraction,
                     "row_indices": row_indices,
                     "rows_updated": len(row_indices),
                 }
             )
         return len(row_indices)
+
+    def fill_missing_errors_from_means(
+        self, mean_value: Iterable[float], fraction: float = 0.01
+    ) -> int:
+        """Forward the historical method name to the explicit scale method.
+
+        ``mean_value`` is interpreted as an already calculated non-negative
+        response scale. New code should call
+        :meth:`fill_missing_errors_from_scales`.
+        """
+        return self.fill_missing_errors_from_scales(mean_value, fraction=fraction)
 
     def set_relative_errors(self, fraction: float) -> int:
         """

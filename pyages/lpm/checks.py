@@ -2,27 +2,37 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Fast integration checks for built-in and externally installed LPMs.
+"""Perform a quick health check on a built-in or externally installed LPM.
 
-The checks exercise the public numerical contract with deterministic parameter
-sets. They catch packaging, schema, vectorization, probability, moment, and
-continuous-convolution mistakes; they are not a scientific qualification of a
-new transit-time model.
+The command checks practical questions that should hold for every implementation:
+
+* Can the model and its parameter sheet be loaded together?
+* Are its starting and middle-range parameters accepted?
+* Are probabilities finite, non-negative, ordered, and consistent?
+* Does the declared convolution method have the information it requires?
+* For a continuous or composite model, does convolution reproduce simple known
+  cases?
+
+Passing is necessary but does not prove that a new LPM is scientifically
+appropriate. Hydrogeological interpretation, identifiability, broad parameter
+coverage, and comparison with independent references require dedicated studies.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Literal
+from typing import TYPE_CHECKING, Any, Callable, Literal, cast
 
 import numpy as np
 
 from pyages.convolution.continuous_integration import convolve_prepared_grid
+from pyages.convolution.convolution import Convolution
 from pyages.convolution.settings import DEFAULT_CONVOLUTION_SETTINGS
 from pyages.convolution.tracer_grid import PreparedTracerGrid
 from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
 from pyages.lpm.factory import build_lpm
+from pyages.tracer.simple_tracers import SyntheticTracer
 
 if TYPE_CHECKING:
     from pyages.lpm.core.lpm_base import LpmBase
@@ -32,7 +42,7 @@ type CheckLevel = Literal["OK", "WARNING", "FAIL"]
 
 @dataclass(frozen=True, slots=True)
 class LpmCheckFinding:
-    """Record one independently reported integration-check outcome.
+    """Record the outcome of one health-check question.
 
     Parameters
     ----------
@@ -52,7 +62,7 @@ class LpmCheckFinding:
 
 @dataclass(frozen=True, slots=True)
 class LpmCheckReport:
-    """Collect all deterministic integration findings for one model.
+    """Collect the complete quick health check for one named model.
 
     A report is returned even when model construction fails. In that case its
     sole finding is a ``FAIL`` named ``construction``. Later independent checks
@@ -65,7 +75,7 @@ class LpmCheckReport:
 
     @property
     def failed(self) -> bool:
-        """Return whether at least one mandatory integration check failed.
+        """Return whether at least one mandatory check failed.
 
         Warnings do not make the report fail; CLI callers use this value to
         choose their process exit status after all checks have been collected.
@@ -83,11 +93,10 @@ class LpmCheckReport:
 
 
 def _array_result(value: object, shape: tuple[int, ...], name: str) -> np.ndarray:
-    """Normalize one numerical result and enforce vectorization invariants.
+    """Check that one answer has one finite value per requested input age.
 
-    The checker accepts any NumPy-compatible array-like return but requires the
-    exact input shape and finite floating-point values. Shape broadcasting is
-    rejected because production convolution relies on elementwise alignment.
+    If 100 ages are supplied, the model must return 100 aligned answers rather
+    than one value or a differently shaped table.
     """
     result = np.asarray(value, dtype=float)
     if result.shape != shape:
@@ -98,11 +107,11 @@ def _array_result(value: object, shape: tuple[int, ...], name: str) -> np.ndarra
 
 
 def _representative_parameter_sets(model: LpmBase) -> tuple[np.ndarray, ...]:
-    """Return deterministic parameter vectors for a fast integration probe.
+    """Choose two simple, reproducible parameter cases for the quick check.
 
-    The YAML initial vector is always tested. The midpoint of every calibration
-    interval is added when it differs, giving limited interior coverage without
-    turning the command into an expensive scientific parameter sweep.
+    The YAML starting values are always used. The center of every calibration
+    range is also used when it gives a different case. This is useful coverage,
+    not an exhaustive exploration of the model.
     """
     initial = np.asarray(model.param_init(), dtype=float)
     ranges = tuple(model.get_calibration_ranges().values())
@@ -114,12 +123,11 @@ def _representative_parameter_sets(model: LpmBase) -> tuple[np.ndarray, ...]:
 
 
 def _probability_grid(model: LpmBase) -> tuple[np.ndarray, np.ndarray]:
-    """Build a deterministic age grid from quantiles and model moments.
+    """Choose ages that cover the central distribution and most of its old tail.
 
-    Quantiles at probabilities 0.1 through 0.999 check inverse-CDF ordering and
-    define a practical upper age. The final dense grid combines those exact
-    quantiles with zero and 257 evenly spaced ages through the larger of the
-    0.999 quantile, ``mean + 8*std``, or one year.
+    The grid includes the 10th, 50th, 90th, 99th, and 99.9th percentiles plus
+    regularly spaced ages. This catches many obvious probability errors while
+    keeping the check fast.
     """
     probabilities = np.asarray([0.1, 0.5, 0.9, 0.99, 0.999], dtype=float)
     quantiles = _array_result(
@@ -137,13 +145,12 @@ def _probability_grid(model: LpmBase) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _check_probability_contract(model: LpmBase) -> None:
-    """Validate the common scalar statistics and vector probability contract.
+    """Check the elementary probability facts expected from every LPM.
 
-    The probe requires finite non-negative moments, ordered non-negative
-    quantiles, shape-preserving finite PDF/CDF arrays, a non-negative PDF, a CDF
-    bounded by zero and one, monotonicity, practical normalization, and
-    CDF/inverse-CDF consistency. Tolerances accommodate floating-point roundoff
-    but not visibly different probability laws.
+    Mean age and spread must be finite and non-negative. Density cannot be
+    negative. The fraction of water younger than an age must stay between zero
+    and one and cannot decrease as age increases. Finally, asking for a
+    percentile and evaluating the CDF at that age must give consistent answers.
     """
     mean = float(model.mean())
     std = float(model.std())
@@ -173,11 +180,12 @@ def _check_probability_contract(model: LpmBase) -> None:
 def _affine_grid(
     edges: np.ndarray, intercept: float, slope: float
 ) -> PreparedTracerGrid:
-    """Sample an affine synthetic tracer exactly at integration quadrature nodes.
+    """Create a simple test history equal to intercept plus slope times age.
 
-    Constant and affine responses have analytical convolutions in terms of
-    cumulative mass and the raw first moment, making them compact independent
-    probes of the production continuous-integration implementation.
+    A zero slope gives a constant tracer history; any other slope gives a
+    straight line. The expected age-averaged result can be calculated exactly
+    from the water fraction and its age-weighted fraction. These two cases
+    therefore test the real continuous calculation without field data.
     """
     midpoints = 0.5 * (edges[:-1] + edges[1:])
     return PreparedTracerGrid(
@@ -190,13 +198,12 @@ def _affine_grid(
 
 
 def _check_continuous_convolution(model: LpmBase) -> None:
-    """Compare production continuous convolution with two analytical results.
+    """Compare continuous convolution with two cases whose answers are known.
 
-    The check first verifies that the model's cumulative partial-moment method
-    preserves shape, is finite and monotone, and returns the same CDF as
-    ``model.cdf``. It then convolves constant and affine tracer responses on a
-    short grid; their expected values are computed directly from interval mass
-    and raw first moment.
+    A constant tracer history should remain constant after age averaging. A
+    tracer history changing linearly with age has an answer determined by water
+    fraction and mean age. Reproducing both cases checks the link between the
+    LPM and the real convolution engine without needing field data.
     """
     upper_quantile = _array_result(model.cdf_inv(0.999), (), "cdf_inv")
     upper = max(float(upper_quantile.item()), 1.0)
@@ -232,13 +239,51 @@ def _check_continuous_convolution(model: LpmBase) -> None:
             raise ValueError(f"{label} tracer convolution reports the wrong mass")
 
 
-def _check_strategy_contract(model: LpmBase) -> str:
-    """Require the callable method family declared by a model's strategy.
+def _check_mixture_convolution(model: LpmBase) -> str:
+    """Check production convolution against explicit weighted child results."""
+    provider = getattr(model, "weighted_components", None)
+    if not callable(provider):
+        raise ValueError("MIXTURE strategy is missing weighted_components")
+    components = tuple(cast(Any, provider)())
+    for intercept, slope, label in ((3.0, 0.0, "constant"), (2.0, 0.01, "affine")):
+        tracer = SyntheticTracer(
+            datemin=0.0,
+            datemax=200.0,
+            concentration_fn=lambda _date, age, a=intercept, b=slope: (
+                a + b * np.asarray(age)
+            ),
+        )
+        mixture_convolution = Convolution(tracer, date=200.0)
+        result = mixture_convolution.convolve(model)
+        expected = sum(
+            float(weight) * Convolution(tracer, date=200.0).convolve(component)
+            for weight, component in components
+        )
+        if not np.isclose(result, expected, rtol=1.0e-11, atol=1.0e-11):
+            raise ValueError(
+                f"{label} mixture convolution returned {result}, expected {expected}"
+            )
+        if not np.isclose(
+            mixture_convolution.window_mass(model),
+            sum(
+                float(weight) * Convolution(tracer, date=200.0).window_mass(component)
+                for weight, component in components
+            ),
+            rtol=1.0e-12,
+            atol=1.0e-12,
+        ):
+            raise ValueError(f"{label} mixture convolution reports the wrong mass")
+    return "weighted component linearity"
 
-    This structural probe catches a mismatched strategy before a production
-    convolution reaches an attribute error. Numerical behavior is tested here
-    only for the continuous strategy; specialized strategy tests remain part
-    of the PyAges suite and the plugin's scientific tests.
+
+def _check_strategy_contract(model: LpmBase) -> str:
+    """Check that the model supplies what its chosen convolution route needs.
+
+    For example, a model that spreads ages continuously must provide cumulative
+    water fractions, whereas a one-age Dirac model must provide that exact age.
+    Checking the required methods here produces a clear error before a real
+    tracer calculation starts. This quick check tests numerical results only
+    for continuous models; the other calculation routes have their own tests.
     """
     strategy = model.convolution_strategy
     requirements: dict[ConvolutionStrategy, tuple[str, ...]] = {
@@ -253,6 +298,7 @@ def _check_strategy_contract(model: LpmBase) -> str:
             "bin_edges",
             "fractions",
         ),
+        ConvolutionStrategy.MIXTURE: ("weighted_components",),
     }
     if strategy not in requirements:
         raise ValueError(f"unsupported convolution strategy {strategy!r}")
@@ -271,7 +317,7 @@ def _append_check(
     check_name: str,
     operation: Callable[[], str | None],
 ) -> None:
-    """Run one diagnostic operation and append an ``OK`` or ``FAIL`` finding.
+    """Run one check, record its result, and continue with the other questions.
 
     Exceptions are converted to failure messages so other independent checks
     can continue. This broad catch is intentional at the diagnostic boundary;
@@ -288,8 +334,9 @@ def _append_check(
 def _check_parameter_sets(model: LpmBase) -> str:
     """Confirm representative vectors satisfy operational and mathematical bounds.
 
-    Returns a short success message containing the number of distinct vectors
-    checked; otherwise the first invalid vector is included in ``ValueError``.
+    Here a vector simply means the ordered list of parameter values. The return
+    message gives the number of different lists checked; otherwise
+    ``ValueError`` includes the first invalid one.
     """
     parameter_sets = _representative_parameter_sets(model)
     for values in parameter_sets:
@@ -304,7 +351,7 @@ def _append_model_checks(
     model: LpmBase,
     findings: list[LpmCheckFinding],
 ) -> None:
-    """Append provenance, parameter, strategy, probability, and convolution checks.
+    """Append origin, parameter, probability, and tracer-calculation checks.
 
     Probability behavior is evaluated for every representative parameter set.
     Continuous models additionally use the production integration engine;
@@ -326,11 +373,10 @@ def _append_model_checks(
     for index, values in enumerate(_representative_parameter_sets(model), start=1):
 
         def probability_check(values=values, index=index) -> str:
-            """Check one captured parameter vector against probability invariants.
+            """Check one saved parameter list against basic probability rules.
 
-            Default arguments freeze the current loop values, so the callback
-            passed to ``_append_check`` cannot accidentally test the final
-            parameter set on every iteration.
+            The default arguments retain this iteration's values. Without them,
+            every deferred check could accidentally use only the final list.
             """
             model.set_param_from_array(values)
             _check_probability_contract(model)
@@ -343,6 +389,12 @@ def _append_model_checks(
             findings,
             "constant-and-affine-convolution",
             lambda: _check_continuous_convolution(model),
+        )
+    elif model.convolution_strategy == ConvolutionStrategy.MIXTURE:
+        _append_check(
+            findings,
+            "component-linearity-convolution",
+            lambda: _check_mixture_convolution(model),
         )
     else:
         findings.append(
@@ -358,29 +410,32 @@ def check_lpm(
     model_name: str,
     directory_lpm: str | Path | None = None,
 ) -> LpmCheckReport:
-    """Run the common deterministic integration audit for one advertised LPM.
+    """Run the quick, reproducible health check for one advertised LPM.
 
     Parameters
     ----------
     model_name : str
-        Canonical built-in or installed external model name.
+        Single accepted built-in or installed external model name.
     directory_lpm : str, pathlib.Path, or None
         Optional parameter-root override containing
-        ``<model_name>/params.yaml``. When omitted, use provider-packaged data.
+        ``<model_name>/params.yaml``. When omitted, use the data supplied with
+        the selected model package.
 
     Returns
     -------
     LpmCheckReport
-        Construction and post-construction findings. Expected plugin, schema,
-        or numerical failures are represented in the report rather than raised.
+        Construction and later findings. Expected add-on, parameter-sheet, or
+        numerical failures appear in the report rather than being raised.
 
     Notes
     -----
-    The checker verifies packaging and the shared PyAges numerical contract at
-    YAML initial and midpoint parameter vectors. It is deliberately fast and
-    deterministic. It does not establish normalization over every parameter,
-    hydrogeological relevance, identifiability, or agreement with independent
-    scientific reference data; those claims require plugin-owned tests.
+    The checker applies PyAges's common numerical rules to the YAML starting
+    values and to the middle of each search interval. It is deliberately quick
+    and always uses the same test values. It does not prove that probabilities
+    sum to one for every possible parameter set, that the model is suitable for
+    a hydrogeological setting, that observations can distinguish its
+    parameters, or that it agrees with independent scientific references.
+    Those questions require tests designed specifically for the model.
     """
     findings: list[LpmCheckFinding] = []
 

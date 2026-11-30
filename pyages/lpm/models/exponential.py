@@ -29,7 +29,18 @@ def cdf_and_partial_first_moment_from_scale_shift(
     scale: float,
     shift: float = 0.0,
 ) -> tuple[npt.ArrayLike, npt.ArrayLike]:
-    """Return the CDF and raw truncated first moment of ``shift + Exp(scale)``."""
+    """Return two exact integrals needed to convolve an exponential age law.
+
+    At every requested age ``t``, the first result is the fraction of water no
+    older than ``t``. The second is the age-weighted amount of that same water,
+    mathematically ``E[T * 1(T <= t)]``. Convolution uses their differences at
+    bin edges to integrate against a piecewise-linear tracer history without
+    approximating the probability density on a very fine grid.
+
+    ``shift`` sets the youngest possible age and ``scale`` controls the length
+    of the older exponential tail. Before the shift both returned quantities
+    are zero.
+    """
     scale = float(scale)
     shift = float(shift)
     if not np.isfinite(scale) or scale <= 0.0:
@@ -55,29 +66,37 @@ def cdf_and_partial_first_moment_from_scale_shift(
 
 @register_lpm("exp")
 class ExponentialLpm(LpmScipy):
-    """Lumped Parameter Model - Exponential distribution."""
+    """Represent a continuously mixed system with one mean-age parameter.
+
+    The distribution contains water of every non-negative age. Its density is
+    highest at age zero and decreases exponentially, so young water contributes
+    most strongly while a long tail retains some old water. ``mu`` is both the
+    mean transit time and the exponential scale, in years.
+    """
 
     scipy_dist = expon
     convolution_strategy = ConvolutionStrategy.CONTINUOUS
 
     def __init__(self, mu=10, directory_lpm=None):
-        """
-        Initialize an exponential transit-time distribution.
+        """Initialize an exponential transit-time distribution.
 
         Parameters
         ----------
         mu : float
-            Mean of the exponential distribution (scale parameter).
-        directory_lpm : str
-            Directory for LPM parameter files.
+            Mean transit time in years. Larger values make the distribution
+            decay more slowly and increase the fraction of old water.
+        directory_lpm : str or pathlib.Path
+            Root containing ``exp/params.yaml``. The factory normally supplies
+            the packaged root; direct construction must provide one explicitly.
         """
         parameter_values = {"mu": mu}
         parameter_units = {"mu": "year"}
         super().__init__("exp", parameter_values, parameter_units, directory_lpm)
 
     def _scipy_params(self):
+        """Map PyAges ``mu`` to SciPy's zero-location exponential scale."""
         return (), 0, self.p["mu"]  # (args), loc, scale
 
     def cdf_and_partial_first_moment(self, t: npt.ArrayLike):
-        """Return exact cumulative mass and truncated first moment."""
+        """Return exact cumulative mass and age-weighted mass through ``t``."""
         return cdf_and_partial_first_moment_from_scale_shift(t, self.p["mu"])

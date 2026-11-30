@@ -6,8 +6,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
     from pyages.calibration.problem import CalibrationProblem
@@ -29,12 +29,12 @@ class CalibrationAlgorithm(Protocol):
         """Execute the algorithm against a prepared problem."""
         ...
 
-    def write_parameters(self, file_name: str | Path) -> None:
-        """Write the effective algorithm configuration."""
+    def configuration_metadata(self) -> Mapping[str, Any]:
+        """Describe the effective algorithm configuration without writing it."""
         ...
 
-    def write_results(self, file_name: str | Path) -> None:
-        """Write scalar run diagnostics."""
+    def result_metadata(self) -> Mapping[str, Any]:
+        """Describe scalar run diagnostics without writing them."""
         ...
 
 

@@ -16,6 +16,49 @@ def _first_python_block(section: str) -> str:
     return section.split("```python", 1)[1].split("```", 1)[0].strip()
 
 
+def test_radioactive_tracer_pages_are_in_the_published_documentation_tree() -> None:
+    guide = (ROOT / "docs/user-guide/radioactive-tracer-pairs.md").read_text(
+        encoding="utf-8"
+    )
+    user_index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    api_index = (ROOT / "docs/api/index.md").read_text(encoding="utf-8")
+    public_api = (ROOT / "docs/reference/public-api.md").read_text(encoding="utf-8")
+    release = (ROOT / "docs/dev/releasing.md").read_text(encoding="utf-8")
+
+    assert "radioactive-tracer-pairs" in user_index
+    assert "   pyages.tracer\n" in api_index
+    assert "pyages.tracer.tracer_from_data" not in api_index
+    assert "pyages.tracer.parent_daughter" not in api_index
+    assert "pyages.tracer.response_scale" not in api_index
+    assert "build_tritium_helium_tracers" in public_api
+    assert "uniform_response_scale" in public_api
+    assert "currently a Python interface" in guide
+    assert "krypton81.scientific_scope" in guide
+    assert "/en/latest/user-guide/radioactive-tracer-pairs.html" in release
+    assert "/api/generated/pyages.tracer.html" in release
+    assert "pyages.tracer.tracer_root" not in release
+
+
+def test_radioactive_tracer_guide_runs_its_complete_public_examples() -> None:
+    guide = (ROOT / "docs/user-guide/radioactive-tracer-pairs.md").read_text(
+        encoding="utf-8"
+    )
+    blocks = [
+        fragment.split("```", 1)[0].strip() for fragment in guide.split("```python")[1:]
+    ]
+    namespace: dict[str, object] = {}
+
+    # Blocks 1 and 3 construct and convolve the coupled pair. Blocks 5 and 6
+    # construct ideal krypton-81 and inspect its interpretation record. Other
+    # blocks deliberately continue from caller-owned objects or observations.
+    for index in (1, 3, 5, 6):
+        exec(blocks[index], namespace)  # noqa: S102 - maintained local examples
+
+    assert namespace["remaining"] == 0.5
+    assert len(namespace["modeled"]) == 2
+    assert namespace["scope"]["model"] == ("ideal_constant_recharge_radioactive_decay")
+
+
 def test_article_evidence_roots_are_consolidated() -> None:
     assert not (ROOT / "audit").exists()
     assert not (ROOT / "submission_candidate").exists()
@@ -47,6 +90,54 @@ def test_lpm_extension_examples_include_the_continuous_convolution_contract() ->
     assert "np.trapz" not in document
     compile(_first_python_block(manual_example), "adding-lpm:manual", "exec")
     compile(_first_python_block(lognormal_example), "adding-lpm:lognormal", "exec")
+
+
+def test_extension_and_testing_guides_are_published_and_actionable() -> None:
+    """Keep LPM, tracer, test, and Read the Docs guidance connected."""
+    user_index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    extension = (ROOT / "docs/user-guide/extending.md").read_text(encoding="utf-8")
+    lpm = (ROOT / "docs/user-guide/adding-lpm.md").read_text(encoding="utf-8")
+    tracer = (ROOT / "docs/user-guide/adding-tracer.md").read_text(encoding="utf-8")
+    testing = (ROOT / "docs/dev/testing.md").read_text(encoding="utf-8")
+    read_the_docs = (ROOT / ".readthedocs.yaml").read_text(encoding="utf-8")
+    docs_home = (ROOT / "docs/index.md").read_text(encoding="utf-8")
+
+    assert user_index.index("extending") < user_index.index("adding-lpm")
+    assert "pyages new lpm my_model --base scipy" in extension
+    assert "pyages new tracer my_tracer --layout plugin" in extension
+    assert "pyages check lpm my_model" in extension
+    assert "pyages check tracer my_tracer" in extension
+    assert "not proof" in extension
+    assert "pyages check lpm weibull" in lpm
+    assert "tests/lpm/test_extended_distribution_families.py" in lpm
+    assert "pyages check tracer mytracer" in tracer
+    assert "tests/tracer/test_tracer_checks.py" in tracer
+    assert "## Extension test recipes" in testing
+    assert "tests/examples/test_extended_lpm_families.py" in testing
+    assert "fail_on_warning: true" in read_the_docs
+    assert "## Recent developments in the current source line" in docs_home
+    assert "examples/extended-lpm-families" in docs_home
+    assert "examples/mixture-recovery" in docs_home
+    assert "user-guide/radioactive-tracer-pairs" in docs_home
+    assert "user-guide/extending" in docs_home
+
+
+def test_tracer_user_guides_use_the_single_public_facade() -> None:
+    """Prevent implementation-module imports from becoming user guidance."""
+    guide_paths = (
+        ROOT / "docs/user-guide/adding-lpm.md",
+        ROOT / "docs/user-guide/adding-tracer.md",
+        ROOT / "docs/user-guide/convolution.md",
+        ROOT / "docs/user-guide/external-tracers.md",
+        ROOT / "docs/user-guide/radioactive-tracer-pairs.md",
+    )
+    guides = "\n".join(path.read_text(encoding="utf-8") for path in guide_paths)
+
+    assert "from pyages.tracer import" in guides
+    assert "pyages.tracer.tracer_from_data" not in guides
+    assert "pyages.tracer.parent_daughter" not in guides
+    assert "pyages.tracer.response_scale" not in guides
+    assert "pyages.tracer.tracer_root" not in guides
 
 
 def test_external_lpm_guides_are_navigable_and_task_oriented() -> None:
@@ -416,6 +507,27 @@ def test_calibration_guide_covers_operational_and_scientific_gates() -> None:
     assert "split-$\\hat R$" in document
     assert "`CalibrationProblem`, `ObjectiveSpec`, `invert_lpm()`" in document
     assert "only residual scoring changes" in document
+
+
+def test_fixed_parameter_calibration_is_visible_from_entry_points() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    examples = (ROOT / "examples/README.md").read_text(encoding="utf-8")
+    calibration = (ROOT / "docs/user-guide/calibration.md").read_text(encoding="utf-8")
+    configuration = (ROOT / "docs/user-guide/configuration.md").read_text(
+        encoding="utf-8"
+    )
+    outputs = (ROOT / "docs/reference/outputs.md").read_text(encoding="utf-8")
+    code_tour = (ROOT / "docs/dev/code-tour.md").read_text(encoding="utf-8")
+    command = "pyages run examples/natural/ploemeur/exemple_ploemeur_fixed_shift.yaml"
+
+    assert "## Fixed-parameter calibration" in readme
+    assert command in readme
+    assert "calibration.fixed_parameters" in examples
+    assert "## Fit only selected parameters" in calibration
+    assert command in configuration
+    assert "fixed_parameter_<name>" in configuration
+    assert "free model parameters" in outputs
+    assert "LpmBase.configure_fixed_parameters()" in code_tour
 
 
 def test_temporal_documentation_describes_shared_calibration_execution() -> None:

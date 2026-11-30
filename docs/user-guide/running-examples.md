@@ -14,11 +14,25 @@ stable Python API.
 | Example | Description | Script |
 |---------|-------------|--------|
 | Synthetic recovery | Known-truth single-date teaching and multi-chain qualification | `run_lpm_recovery_single_date.py` / `pyages run` |
+| Binary-mixture recovery | Known-truth deterministic recovery of one `exp + ig` mixture weight with fixed component shapes | `pyages run` |
 | Ploemeur | Single-date teaching plus qualified multi-chain `exp_shifted` and prior-active `ig_shifted` profiles | `pyages run` |
 | Holten | Example-local preparation, benchmark, and calibration reuse | `run_holten.py` |
 | Ploemeur Temporal | Multi-date analysis and qualified full-span multi-chain profile | `pyages run` |
 
 For a minimal, fast run, use the templates under `examples/templates/`.
+
+### Binary-mixture recovery
+
+The smallest complete `mixture` calibration is:
+
+```bash
+pyages run examples/synthetic/mixture_recovery_single_date/mixture_recovery_single_date.yaml
+```
+
+The folder includes its observations, known truth, and a copyable
+`data_lpm/mixture/params.yaml`. The calibration fixes `first__mu`,
+`second__mu`, and `second__sigma` and recovers only `weight=0.35`. See
+{doc}`../examples/mixture-recovery` for the interpretation and limitations.
 
 ## Example 1: Ploemeur (Single-Date Calibration)
 
@@ -344,8 +358,9 @@ lpm:
 
 Run `pyages list lpms` for the installed registry. The current source tree
 contains `dirac`, `dirac_double`, `dirac_double_1_set`, `exp`, `exp_shifted`,
-`gamma`, `ig`, `ig_shifted`, `mix_exp_shifted`, `shapefree_n_oldbin`,
-`uniform`, and `weibull`.
+`beta_bounded`, `gamma`, `generalized_gamma`, `ig`, `ig_shifted`, `lognormal`,
+`lomax_truncated`, `mix_exp_shifted`, `mixture`, `pem`, `shapefree_n_oldbin`,
+`shapefree_smooth`, `uniform`, and `weibull`.
 
 ---
 

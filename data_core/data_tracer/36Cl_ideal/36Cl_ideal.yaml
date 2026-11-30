@@ -1,0 +1,41 @@
+# Chlorine-36 ideal radioactive tracer
+#
+# Scientific scope
+# ----------------
+# 36Cl dating normally requires a site-specific initial 36Cl/Cl ratio, total
+# chloride information, and sometimes an underground-production correction.
+# This deliberately ideal definition does none of those corrections. It returns
+# the fraction of an assumed initial ratio that remains after radioactive decay.
+# Users must normalize observations by their independently justified initial
+# ratio before comparing them with this tracer.
+
+unit: fraction_initial
+
+# A value of 1 means 100% of the assumed recharge ratio.
+recharge_constant: 1
+
+# The IAEA old-groundwater guide gives 301,000 +/- 4,000 years. PyAges uses the
+# central value; uncertainty propagation is left to the scientific analysis.
+half_life: 301000
+
+# This interval covers roughly one million years of travel before a modern
+# observation. It is a computational boundary, not an applicability guarantee.
+datemin: -1100000
+datemax: 2100
+
+scientific_scope:
+  model: ideal_constant_initial_ratio_radioactive_decay
+  included:
+    - normalized 36Cl/Cl ratio at recharge
+    - radioactive decay in a closed groundwater parcel
+  excluded:
+    - determination of the initial 36Cl/Cl ratio
+    - changes in total chloride concentration
+    - subsurface 36Cl production and secular equilibrium
+    - the atmospheric nuclear-test pulse
+  source:
+    title: IAEA Isotope Methods for Dating Old Groundwater, Chapter 6
+    url: https://www-pub.iaea.org/MTCD/Publications/PDF/Pub1587_web.pdf
+    half_life_years: 301000
+    half_life_uncertainty_years: 4000
+    approximate_application_range_years: 100000-1000000

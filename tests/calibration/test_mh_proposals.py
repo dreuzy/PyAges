@@ -28,7 +28,7 @@ from pyages.calibration.methods.mh.proposals import (
     sum_difference_to_native,
 )
 from pyages.calibration.methods.mh.sampler import _MHState
-from pyages.calibration.posterior import PosteriorTarget
+from tests.calibration._mh_test_support import bind_posterior_target
 
 
 class _BoundedTarget:
@@ -164,12 +164,7 @@ def test_target_and_bounds_do_not_depend_on_proposal_choice():
             predict_for_lpm=predict_for_lpm,
             ensure_prepared=lambda: None,
         )
-        sampler._binding.bind(problem)  # noqa: SLF001
-        sampler._target = PosteriorTarget(  # noqa: SLF001
-            problem,
-            likelihood=sampler.likelihood_spec,
-            prior=sampler.prior,
-        )
+        bind_posterior_target(sampler, problem)
     args = ([10.0, 30.0], np.array([1.0]), np.array([1.0]))
     componentwise_target = componentwise._log_posterior_eval(*args)  # noqa: SLF001
     transformed_target = transformed._log_posterior_eval(*args)  # noqa: SLF001

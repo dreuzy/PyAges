@@ -17,7 +17,7 @@ import pyages.cli.commands.run as run_cmd
 import pyages.config.paths as config_paths
 import pyages.lpm.core.registry as registry
 import pyages.lpm.factory as lpm_factory
-import pyages.tracer.tracer_root as tracer_root
+import pyages.tracer.tracer_from_data as tracer_from_data
 import pyages.workflows.single_date as single_date_workflow
 import pyages.workflows.temporal as temporal_workflow
 from pyages.cli.commands.list_cmd import list_group
@@ -79,7 +79,7 @@ def test_cli_lists_sorted_visible_tracers_with_verbose_metadata(
             self.datemax = 2020.0
 
     monkeypatch.setattr(config_paths, "DIRECTORY_TRACER_DATA", tmp_path)
-    monkeypatch.setattr(tracer_root, "Tracer", FakeTracer)
+    monkeypatch.setattr(tracer_from_data, "Tracer", FakeTracer)
     runner = CliRunner()
 
     compact = runner.invoke(list_group, ["tracers"])
@@ -323,12 +323,17 @@ def test_cli_run_reports_returned_result_paths(tmp_path, monkeypatch) -> None:
 def test_apply_overrides_reports_when_nothing_changes() -> None:
     result = run_cmd._apply_overrides(
         {},
-        workflow="single_date",
-        lpm=None,
-        mh_nsteps=None,
-        data_name=None,
-        data_dir=None,
-        data_file=None,
+        "single_date",
+        SimpleNamespace(
+            lpm=None,
+            mh_nsteps=None,
+            deterministic_inversion=False,
+            objective_loss=None,
+            objective_scale=None,
+            data_name=None,
+            data_dir=None,
+            data_file=None,
+        ),
     )
 
     assert result is False

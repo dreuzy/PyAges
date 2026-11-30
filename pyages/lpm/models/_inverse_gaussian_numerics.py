@@ -6,12 +6,16 @@
 # search for extreme probabilities, returning finite quantiles without changing
 # the analytical formulas used by convolution.
 
-"""Private numerical support shared by the two inverse-Gaussian LPMs.
+"""Find reliable percentile ages for the two inverse-Gaussian LPMs.
 
-This module is used by ``InverseGaussianLpm`` and
-``InverseGaussianShiftedLpm``. It only handles inverse-Gaussian quantiles;
-continuous convolution uses each model's analytical CDF and partial first
-moment and does not use this numerical fallback.
+SciPy normally answers questions such as "below which age lies 99% of the
+water?" directly. For some extreme probabilities and parameter combinations,
+that calculation may return infinity even though the requested interior
+percentile is finite. This module detects that case and finds the age by
+searching the CDF instead.
+
+Only percentile calculation uses this fallback. Continuous tracer convolution
+still uses the analytical inverse-Gaussian formulas in the model modules.
 """
 
 import warnings
@@ -25,7 +29,7 @@ def inverse_gaussian_quantiles(
     probabilities: np.ndarray,
     scipy_params: tuple[tuple, float, float],
 ):
-    """Return exact endpoints and robust interior IG quantiles."""
+    """Return percentile ages, repairing non-finite interior SciPy answers."""
     args, loc, scale = scipy_params
     flat_probabilities = probabilities.reshape(-1)
     quantiles = np.empty_like(flat_probabilities)
@@ -73,7 +77,7 @@ def _invert_cdf(
     loc: float,
     scale: float,
 ) -> float:
-    """Invert one interior probability after a non-finite SciPy PPF."""
+    """Find one percentile age by expanding an age interval, then refining it."""
     mean = float(np.asarray(invgauss.mean(*args, loc=loc, scale=scale), dtype=float))
     std = float(np.asarray(invgauss.std(*args, loc=loc, scale=scale), dtype=float))
     upper = loc + max(mean - loc, std, 1.0)

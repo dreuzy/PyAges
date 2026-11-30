@@ -86,7 +86,7 @@ def list_tracers(verbose: bool):
         pyages list tracers --verbose
     """
     from pyages.config.paths import DIRECTORY_TRACER_DATA
-    from pyages.tracer import tracer_root
+    from pyages.tracer import tracer_from_data
     from pyages.tracer.factory import list_available_tracers
     from pyages.tracer.registry import list_tracer_catalog
 
@@ -102,7 +102,7 @@ def list_tracers(verbose: bool):
         if verbose:
             item = by_name[name]
             if item.built_in:
-                tracer = tracer_root.Tracer(DIRECTORY_TRACER_DATA, name)
+                tracer = tracer_from_data.Tracer(DIRECTORY_TRACER_DATA, name)
                 click.echo(
                     f"  {name:16s} pyages (built-in), unit: {tracer.unit:6s}  "
                     f"range: {tracer.datemin:g}-{tracer.datemax:g}"

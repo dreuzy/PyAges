@@ -1,4 +1,9 @@
 {
+  "beta_bounded:date=2010.0:tracers=cfc11,cfc12,cfc113": {
+    "dataframe_mean_concentration": 0.0,
+    "mean_concentration": 0.0,
+    "mean_error": 0.0
+  },
   "dirac:date=2010.0:tracers=cfc11,cfc12,cfc113": {
     "dataframe_mean_concentration": 235.03158854455515,
     "mean_concentration": 235.03158854455515,
@@ -29,6 +34,11 @@
     "mean_concentration": 78.53455264655516,
     "mean_error": 0.0
   },
+  "generalized_gamma:date=2010.0:tracers=cfc11,cfc12,cfc113": {
+    "dataframe_mean_concentration": 3.0020263294694387,
+    "mean_concentration": 3.0020263294694387,
+    "mean_error": 0.0
+  },
   "ig:date=2010.0:tracers=cfc11,cfc12,cfc113": {
     "dataframe_mean_concentration": 250.0722430870047,
     "mean_concentration": 250.0722430870047,
@@ -39,9 +49,34 @@
     "mean_concentration": 3.9641618232828377,
     "mean_error": 0.0
   },
+  "lognormal:date=2010.0:tracers=cfc11,cfc12,cfc113": {
+    "dataframe_mean_concentration": 228.11121559690196,
+    "mean_concentration": 228.11121559690196,
+    "mean_error": 0.0
+  },
+  "lomax_truncated:date=2010.0:tracers=cfc11,cfc12,cfc113": {
+    "dataframe_mean_concentration": 232.70630075910626,
+    "mean_concentration": 232.70630075910626,
+    "mean_error": 0.0
+  },
+  "mixture:date=2010.0:tracers=cfc11,cfc12,cfc113": {
+    "dataframe_mean_concentration": 122.81675420677499,
+    "mean_concentration": 122.81675420677499,
+    "mean_error": 0.0
+  },
+  "pem:date=2010.0:tracers=cfc11,cfc12,cfc113": {
+    "dataframe_mean_concentration": 0.0,
+    "mean_concentration": 0.0,
+    "mean_error": 0.0
+  },
   "shapefree_n_oldbin:date=2010.0:tracers=cfc11,cfc12,cfc113": {
     "dataframe_mean_concentration": 31.555265934595127,
     "mean_concentration": 31.555265934595127,
+    "mean_error": 0.0
+  },
+  "shapefree_smooth:date=2010.0:tracers=cfc11,cfc12,cfc113": {
+    "dataframe_mean_concentration": 8.869362219261326,
+    "mean_concentration": 8.869362219261326,
     "mean_error": 0.0
   },
   "uniform:date=2010.0:tracers=cfc11,cfc12,cfc113": {

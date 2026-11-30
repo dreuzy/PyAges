@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import pyages.tracer.tracer_root as tracer_module
+import pyages.tracer.tracer_from_data as tracer_module
 from pyages.convolution import Convolution
 from pyages.lpm import build_lpm, list_available_lpms
 from tests.utils import golden as golden_utils

@@ -1,24 +1,28 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
-# This file defines a flexible water-age model from configured age intervals.
-# It reads the bin edges and old-water support from YAML, converts unconstrained
-# calibration values into normalized bin fractions, and returns piecewise-uniform
-# probabilities and moments that continuous convolution can integrate exactly.
+# This file lets calibration distribute water among user-defined age classes
+# without imposing an exponential, gamma, or other fixed curve shape.
 
-"""
-Piecewise-uniform shape-free LPM with a configurable old bin.
+"""Represent water ages by fractions assigned to configurable age classes.
 
-Purpose
--------
-Represent a shape-free transit-time distribution as a set of age bins with a
-stick-breaking parameterization. The last bin is an "old" age interval, but it
-can be configured in two generic ways:
+Instead of assuming one named probability curve, this shape-free model divides
+the age axis into intervals. With edges ``[0, 5, 20, 100]``, for example, it
+estimates the water fractions aged 0--5, 5--20, and 20--100 years. Density is
+uniform inside each interval, but the fractions of total water are calibrated.
 
-- ``bounded``: the last bin is a finite-width interval defined entirely in
-  ``params.yaml``;
-- ``support_open``: the last bin starts at the configured last edge and ends at
-  the LPM-configured maximum support.
+The last interval represents old water and can be described in two ways:
+
+``bounded``
+    Every edge, including the final maximum age, is written in ``params.yaml``.
+``support_open``
+    The last written edge starts the old-water class and ``support_end_max``
+    supplies a finite calculation limit for that otherwise open-ended idea.
+
+Calibration uses internal unconstrained values rather than fractions directly.
+The :meth:`ShapeFreeNOldBinLpm.fractions` method converts them into non-negative
+fractions that always sum to one. This avoids impossible trial states such as
+negative water fractions or a total of 130%.
 """
 
 from __future__ import annotations
@@ -29,13 +33,13 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
-from scipy.special import expit
 
 from pyages.config.paths import DIRECTORY_LPM_DATA
 from pyages.data_io import lpm_params
 from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
 from pyages.lpm.core.lpm_base import LpmBase
 from pyages.lpm.core.registry import register_lpm
+from pyages.lpm.models._stick_breaking import stick_breaking_weights
 
 MODEL_NAME = "shapefree_n_oldbin"
 VALID_MODES = {"bounded", "support_open"}
@@ -43,7 +47,7 @@ VALID_MODES = {"bounded", "support_open"}
 
 @dataclass(frozen=True)
 class ShapeFreeSpec:
-    """Parsed shape-free bin specification."""
+    """Keep the checked age-class boundaries and old-water convention."""
 
     mode: str
     edges: np.ndarray
@@ -51,13 +55,17 @@ class ShapeFreeSpec:
 
     @property
     def n_bins(self) -> int:
-        """Return the number of physical bins represented by the specification."""
+        """Return the number of water-age classes represented by the edges."""
         if self.mode == "support_open":
             return len(self.edges)
         return len(self.edges) - 1
 
     def effective_edges(self) -> np.ndarray:
-        """Return finite bin edges for plotting, moments, or convolution."""
+        """Return finite class limits usable by calculations and plots.
+
+        In ``support_open`` mode, append the configured calculation endpoint to
+        close the final old-water class numerically.
+        """
         if self.mode == "bounded":
             return self.edges.copy()
 
@@ -69,10 +77,10 @@ class ShapeFreeSpec:
 
 
 def _as_float_array(values: list[Any], *, field_name: str) -> np.ndarray:
-    """Convert a YAML sequence to a one-dimensional floating-point array.
+    """Read one YAML list as an ordered series of ordinary numbers.
 
-    Configuration errors are reported with the model and field names so users
-    can identify the invalid value without tracing a later NumPy exception.
+    Errors name the model field so a user can correct the parameter sheet
+    without having to interpret a later numerical-library error.
     """
 
     try:
@@ -84,17 +92,20 @@ def _as_float_array(values: list[Any], *, field_name: str) -> np.ndarray:
     return array
 
 
-def _load_model_spec(directory_lpm: str | Path | None) -> tuple[Path, dict[str, Any]]:
-    """Resolve the LPM data directory and load this model's YAML definition."""
+def _load_model_spec(
+    directory_lpm: str | Path | None,
+) -> tuple[Path, lpm_params.LpmParameterSnapshot]:
+    """Locate and load the exact shape-free parameter sheet for this model."""
 
     resolved_dir = (
         Path(directory_lpm) if directory_lpm is not None else DIRECTORY_LPM_DATA
     )
-    return resolved_dir, lpm_params.load_parameter_document(MODEL_NAME, resolved_dir)
+    snapshot = lpm_params.load_parameter_snapshot(MODEL_NAME, resolved_dir)
+    return resolved_dir, snapshot
 
 
 def _load_shape_spec(spec: dict[str, Any]) -> ShapeFreeSpec:
-    """Parse and validate the age-bin geometry from a model definition.
+    """Read and check how the parameter sheet divides the water-age axis.
 
     In bounded mode all bin limits come from ``edges``.  In support-open mode,
     the last configured edge begins the old-water bin and
@@ -122,7 +133,7 @@ def _load_shape_spec(spec: dict[str, Any]) -> ShapeFreeSpec:
 
 
 def _validated_edges(config: dict[str, Any]) -> np.ndarray:
-    """Return finite, strictly increasing bin edges that start at age zero."""
+    """Check ordered finite age-class limits beginning at zero years."""
 
     edges = _as_float_array(list(config.get("edges", [])), field_name="shapefree.edges")
     if edges.size < 2:
@@ -140,7 +151,7 @@ def _validated_edges(config: dict[str, Any]) -> np.ndarray:
 
 
 def _validated_support_end(config: dict[str, Any], old_bin_start: float) -> float:
-    """Return the finite endpoint used to close a support-open old-water bin."""
+    """Check the calculation endpoint chosen for the open old-water class."""
 
     support_end_max = config.get("support_end_max")
     if support_end_max is None:
@@ -166,11 +177,11 @@ def _validated_support_end(config: dict[str, Any], old_bin_start: float) -> floa
 def _parameter_defaults(
     spec: dict[str, Any], n_fraction_bins: int
 ) -> tuple[dict[str, float], dict[str, str]]:
-    """Read latent stick-breaking parameters and their units from YAML.
+    """Read the internal values used to divide total water among age classes.
 
-    A distribution with ``n`` physical bins needs ``n - 1`` latent values.  The
-    last fraction is the mass left after allocating the preceding bins, so it
-    has no independent parameter.
+    With ``n`` age classes, only ``n - 1`` allocation decisions are needed. The
+    final old-water class receives whatever fraction remains after the younger
+    classes have been allocated.
     """
 
     parameter_defs = spec.get("parameters")
@@ -201,19 +212,18 @@ def _parameter_defaults(
 
 @register_lpm(MODEL_NAME)
 class ShapeFreeNOldBinLpm(LpmBase):
-    """Piecewise-uniform age distribution with freely calibrated bin masses.
+    """Calibrate water fractions in fixed, piecewise-uniform age classes.
 
-    YAML configuration fixes the age intervals, while unconstrained latent
-    parameters determine how total probability is divided among them.  The
-    final interval represents old water and is either explicitly bounded or
-    closed at a configured finite support for numerical integration.
+    YAML fixes the class boundaries. Calibration changes only how the total
+    water fraction is shared among them. The final class represents old water.
     """
 
     convolution_strategy = ConvolutionStrategy.PIECEWISE_UNIFORM
 
     def __init__(self, directory_lpm=None):
-        """Load the shape-free bin specification and initialize latent parameters."""
-        resolved_dir, spec = _load_model_spec(directory_lpm)
+        """Load age classes and initialize the values controlling their fractions."""
+        resolved_dir, snapshot = _load_model_spec(directory_lpm)
+        spec = snapshot.document_copy()
         self._shape = _load_shape_spec(spec)
         parameter_values, parameter_units = _parameter_defaults(
             spec, self._shape.n_bins
@@ -221,13 +231,17 @@ class ShapeFreeNOldBinLpm(LpmBase):
         super().__init__(
             MODEL_NAME, parameter_values, parameter_units, str(resolved_dir)
         )
+        if self._parameter_document_sha256 != snapshot.parameters_sha256:
+            raise RuntimeError(
+                f"{MODEL_NAME}: params.yaml changed during model construction"
+            )
 
     def bin_edges(self) -> np.ndarray:
-        """Return the finite bin edges used for the current shape specification."""
+        """Return the ordered ages separating the current water-age classes."""
         return self._shape.effective_edges()
 
     def fixed_scientific_state(self) -> dict[str, Any]:
-        """Expose the resolved bin geometry used by distribution calculations."""
+        """Record the age-class geometry that calibration does not change."""
         return {
             "mode": self._shape.mode,
             "edges": self._shape.edges.tolist(),
@@ -235,39 +249,21 @@ class ShapeFreeNOldBinLpm(LpmBase):
         }
 
     def bin_widths(self) -> np.ndarray:
-        """Return the effective bin widths."""
+        """Return the duration in years covered by each age class."""
         return np.diff(self.bin_edges())
 
     def fractions(self) -> np.ndarray:
-        """Return normalized bin masses reconstructed by stick breaking.
+        """Convert calibration values into one water fraction per age class.
 
-        The logistic transform maps every latent value to a fraction of the
-        mass still available.  The final bin receives the remainder, which
-        guarantees non-negative masses that sum to one without constrained
-        calibration parameters.
+        Each internal value allocates part of the fraction not yet assigned,
+        moving from young to old classes. The final class receives the remainder.
+        The result is therefore always non-negative and sums to one, while the
+        calibration algorithm may freely explore ordinary real-valued inputs.
         """
-        latent = np.asarray(self.get_parameters_to_array(), dtype=float)
-        if latent.size == 0:
-            return np.array([1.0], dtype=float)
-
-        fractions = np.zeros(latent.size + 1, dtype=float)
-        remaining = 1.0
-        # Allocate each young-to-old bin from the mass not already assigned;
-        # the unallocated remainder belongs to the final old-water bin.
-        for idx, value in enumerate(expit(latent)):
-            fractions[idx] = remaining * float(value)
-            remaining -= fractions[idx]
-        fractions[-1] = max(0.0, remaining)
-
-        total = float(fractions.sum())
-        if total <= 0.0:
-            raise ValueError(
-                f"{MODEL_NAME}: invalid fraction state with non-positive total mass"
-            )
-        return fractions / total
+        return stick_breaking_weights(self.get_parameters_to_array())
 
     def _pdf_array(self, t_arr: np.ndarray, edges: np.ndarray) -> np.ndarray:
-        """Evaluate the piecewise-constant density on an array of ages.
+        """Assign a constant density inside each configured age class.
 
         Bins are left-closed and right-open, except for the last bin, which also
         includes the finite support endpoint.  This assigns every edge to one
@@ -291,13 +287,17 @@ class ShapeFreeNOldBinLpm(LpmBase):
         return result
 
     def pdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
-        """Piecewise-uniform PDF over the default finite support."""
+        """Return the density implied by class fractions and class widths."""
         t_arr = np.asarray(t, dtype=float)
         result = self._pdf_array(t_arr, self.bin_edges())
         return float(result) if np.isscalar(t) else result
 
     def _cdf_from_edges_scalar(self, value: float, edges: np.ndarray) -> float:
-        """Evaluate cumulative mass at one age using exact within-bin interpolation."""
+        """Return the water fraction no older than one age.
+
+        Inside a class, the fraction grows linearly because water ages are
+        assumed uniform within that class.
+        """
 
         if value <= edges[0]:
             return 0.0
@@ -319,7 +319,7 @@ class ShapeFreeNOldBinLpm(LpmBase):
         return 1.0
 
     def cdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
-        """Piecewise-linear CDF over the configured bins."""
+        """Return the fraction of water no older than each requested age."""
         t_arr = np.asarray(t, dtype=float)
         edges = self.bin_edges()
         if t_arr.ndim == 0:
@@ -333,7 +333,7 @@ class ShapeFreeNOldBinLpm(LpmBase):
         self,
         t: npt.ArrayLike,
     ) -> tuple[npt.ArrayLike, npt.ArrayLike]:
-        """Return cumulative mass and its partial first moment at each age.
+        """Return cumulative water and cumulative age-weighted water.
 
         For every bin, the integral is evaluated analytically up to the queried
         age.  The result supports continuous convolution without approximating

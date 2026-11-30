@@ -46,7 +46,7 @@ def test_quickstart_writes_a_manifest_and_normalized_observations(
     )
     monkeypatch.setattr(
         single_reporting,
-        "export_concentration_chronicles",
+        "export_calibrated_results",
         lambda *_args, **_kwargs: None,
     )
 
@@ -114,7 +114,7 @@ def test_objective_only_run_uses_resolved_errors_without_calibration(
     )
     monkeypatch.setattr(
         single_reporting,
-        "export_concentration_chronicles",
+        "export_calibrated_results",
         lambda *_args, **_kwargs: None,
     )
     result = single_date.run_single_date(config, force_inline=True)
@@ -150,7 +150,7 @@ def test_deterministic_result_and_manifest_share_explicit_objective_fields(
     )
     monkeypatch.setattr(
         single_reporting,
-        "export_concentration_chronicles",
+        "export_calibrated_results",
         lambda *_args, **_kwargs: None,
     )
 
@@ -197,7 +197,7 @@ def test_multichain_smoke_runs_end_to_end_from_its_versioned_config(
     )
     monkeypatch.setattr(
         single_reporting,
-        "export_concentration_chronicles",
+        "export_calibrated_results",
         lambda *_args, **_kwargs: None,
     )
     result = single_date.run_single_date(config, force_inline=False)

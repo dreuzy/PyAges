@@ -24,6 +24,9 @@ checked.
 The YAML `init` values are calibration starts. `build_lpm()` preserves the
 constructor defaults until a caller explicitly invokes
 `load_initial_parameters()` or a calibration method selects its start.
+Units must match the constructor exactly without surrounding whitespace, and
+an optional `prior.unit` must equal the parameter unit. Each model instance
+keeps the YAML snapshot loaded at construction.
 
 ## Read the files in this order
 

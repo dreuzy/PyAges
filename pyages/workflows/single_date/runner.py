@@ -50,16 +50,11 @@ def _manifest_details(
     deterministic_result=None,
 ) -> dict[str, object]:
     """Return the shared single-date terminal-state metadata."""
-    override = getattr(
-        context.params.lpm,
-        "directory_override",
-        context.params.lpm.directory,
-    )
     model_name = context.params.lpm.models[0]
     try:
         provenance: object = describe_lpm_provenance(
             model_name,
-            override,
+            context.params.lpm.directory_override,
         ).as_dict()
     except OSError as exc:
         # Failure-publication tests and early infrastructure failures may not
@@ -132,7 +127,7 @@ def run_single_date(params_path: str | Path, force_inline: bool = False) -> Path
         calibrated = dict(calibration_results.sample_tables)
         render_summary(context, reachable, calibrated)
         run_objective_analysis(context, calibrated)
-        write_concentration_outputs(context)
+        write_concentration_outputs(context, calibrated)
         context.plots.finish()
         # Seal provenance only after every enabled scientific and reporting step
         # has completed; promotion accepts no later artifact mutation.

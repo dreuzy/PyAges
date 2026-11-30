@@ -96,9 +96,13 @@ numeric arrays.
 fraction of the absolute observed concentration. The fraction must be finite
 and non-negative.
 
-`fill_missing_errors_from_means(values, fraction=0.01)` fills only zero errors. Supply
-exactly one finite, non-negative mean value per observation row. Existing
-positive errors are preserved.
+`fill_missing_errors_from_scales(values, fraction=0.01)` fills only zero errors.
+Supply exactly one finite, non-negative tracer-response scale per observation
+row. Existing positive errors are preserved. Calibration obtains these scales
+with `uniform_response_scale()`: it samples possible recharge dates uniformly,
+averages response magnitudes, and does **not** claim to calculate an LPM-weighted
+mean concentration. The historical `fill_missing_errors_from_means()` name
+forwards to the same method for existing scripts.
 
 Both assignment methods append a structured event to
 `observations.error_provenance`, including the method, fraction, affected row

@@ -36,6 +36,21 @@ TRACER_NAMES = ["cfc11", "cfc12", "cfc113"]
 DATE = 2010.0
 
 
+class _BatchTracerWithoutSummary:
+    """Small valid batch tracer with no historical ``mean_value`` method."""
+
+    name = "minimal_batch"
+    unit = "arbitrary"
+    datemin = 1900.0
+    datemax = 2100.0
+    convolution_dates = None
+    convolution_initial_bins = 1
+
+    @staticmethod
+    def get_concentration(date, time):
+        return np.ones_like(np.asarray(time), dtype=float)
+
+
 def test_date_count_must_match_tracer_count() -> None:
     with pytest.raises(ValueError, match="Expected 2 tracer dates, received 1"):
         ConvolutionTracers(names=["cfc11", "cfc12"], date=[DATE])
@@ -55,6 +70,15 @@ def test_batch_exposes_explicit_convolution_collection() -> None:
         "cfc11",
         "cfc12",
     ]
+
+
+def test_object_batch_does_not_require_a_tracer_specific_mean_method() -> None:
+    tracer = _BatchTracerWithoutSummary()
+
+    batch = ConvolutionTracers.from_tracers([tracer], date=DATE)
+
+    assert not hasattr(tracer, "mean_value")
+    assert batch.response_scales_at_sampling_dates() == pytest.approx([1.0])
 
 
 def test_repeated_tracer_name_loads_one_shared_scientific_input() -> None:

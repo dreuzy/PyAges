@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CECILL-2.1
 
 """
-tests/tracer/test_tracer_root.py (or test_tracer_concentration.py)
+tests/tracer/test_tracer_from_data.py
 
 Pytest test file for the Tracer class.
 
@@ -33,13 +33,15 @@ Prerequisites:
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 # Fixture-owned facade that preserves pytest options and the canonical golden path.
 from conftest import save_golden_store
 
 # Import the code under test after the golden-value facade.
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer import build_tracer
+from pyages.tracer.tracer_from_data import Tracer
 
 # ---------------------------------------------------------------------------
 # Utility: locate test data
@@ -59,7 +61,7 @@ def _data_tracer_dir() -> Path:
           data_tracer/
         tests/
           tracer/
-            test_tracer_root.py
+            test_tracer_from_data.py
 
     __file__ = path to the current test file.
     parents[2] moves up from:
@@ -204,6 +206,63 @@ def test_tracer_allows_metadata_block(tmp_path):
     assert tracer.unit == "TU"
     assert tracer.datemin == 1950.0
     assert tracer.datemax == 2021.0
+
+
+def test_scientific_scope_is_visible_without_exposing_mutable_state() -> None:
+    tracer = build_tracer("81Kr")
+
+    scope = tracer.scientific_scope
+    assert scope is not None
+    assert scope["model"] == "ideal_constant_recharge_radioactive_decay"
+    assert "gas loss or exchange after recharge" in scope["excluded"]
+
+    scope["model"] = "changed by caller"
+    assert tracer.scientific_scope["model"] == (
+        "ideal_constant_recharge_radioactive_decay"
+    )
+
+
+def test_convolution_dates_cannot_mutate_signature_or_provenance() -> None:
+    tracer = build_tracer("cfc11")
+    signature = tracer.scientific_signature().sha256
+    assert tracer.provenance is not None
+    provenance = tracer.provenance.scientific_sha256
+    dates = tracer.convolution_dates
+    assert dates is not None
+    original = float(dates[0])
+
+    assert not dates.flags.writeable
+    dates.setflags(write=True)
+    dates[0] = original + 1.0
+
+    fresh_dates = tracer.convolution_dates
+    assert fresh_dates is not None
+    assert fresh_dates[0] == original
+    assert tracer.scientific_signature().sha256 == signature == provenance
+
+
+@pytest.mark.parametrize(
+    ("date", "time", "message"),
+    [
+        (2000.0, -1.0, "non-negative"),
+        (np.nan, 1.0, "Recharge dates must not be NaN"),
+        (2000.0, np.inf, r"only as date=-inf, time=\+inf"),
+        (np.inf, 1.0, r"only as date=-inf, time=\+inf"),
+    ],
+)
+def test_data_backed_tracer_rejects_nonphysical_dates_and_ages(
+    date, time, message
+) -> None:
+    tracer = build_tracer("cfc11")
+
+    with pytest.raises(ValueError, match=message):
+        tracer.get_concentration(date, time)
+
+
+def test_data_backed_tracer_accepts_the_infinite_age_integration_limit() -> None:
+    tracer = build_tracer("cfc11")
+
+    assert tracer.get_concentration(-np.inf, np.inf) == pytest.approx(0.0)
 
 
 # ---------------------------------------------------------------------------

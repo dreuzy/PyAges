@@ -21,12 +21,11 @@ from __future__ import annotations
 import json
 import logging
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
-from pathlib import Path
 from time import perf_counter
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -42,7 +41,6 @@ from pyages.calibration.methods.mh.proposals import (
 )
 from pyages.calibration.methods.mh.trajectory import MHTrajectory
 from pyages.calibration.objective import normalized_residual_norm
-from pyages.calibration.outputs import write_key_values
 from pyages.calibration.posterior import PosteriorTarget
 from pyages.calibration.problem import CalibrationProblem
 from pyages.lpm.samples.table import LpmSampleTable
@@ -141,6 +139,7 @@ class MetropolisHastings:
         self._resolved_prior_metadata: dict[str, Any] = {}
         self._expected_proposal_metadata: dict[str, Any] | None = None
         self._expected_prior_metadata: dict[str, Any] | None = None
+        self._fixed_parameters_used: dict[str, float] = {}
 
     @property
     def problem(self) -> CalibrationProblem:
@@ -166,9 +165,19 @@ class MetropolisHastings:
         """Return observations and errors in canonical order."""
         return self._binding.observation_arrays()
 
+    def _lpm_parameter_names(self) -> list[str]:
+        """Return active names, retaining compatibility with minimal doubles."""
+        getter = getattr(self.lpm, "get_param_names", None)
+        return (
+            list(cast(Iterable[str], getter()))
+            if callable(getter)
+            else list(self.lpm.p)
+        )
+
     def run(self, problem: CalibrationProblem) -> LpmSampleTable:
         """Bind a prepared problem and execute this chain."""
         self._binding.bind(problem)
+        self._fixed_parameters_used = self.lpm.calibration_fixed_parameters()
         return self.perform()
 
     def _draw_proposal(self, p0: list[float], rng: np.random.Generator) -> list[float]:
@@ -194,7 +203,7 @@ class MetropolisHastings:
             proposal.prepare(self.lpm)
             self._proposal = proposal
             return
-        dimension = len(self.lpm.p)
+        dimension = len(self._lpm_parameter_names())
         multiplier = float(self.config.proposal_multiplier)
         if not math.isfinite(multiplier) or multiplier <= 0.0:
             raise ValueError("proposal_multiplier must be finite and positive")
@@ -322,7 +331,7 @@ class MetropolisHastings:
         by :class:`~pyages.lpm.samples.table.LpmSampleTable`.
         """
         column_names = (
-            self.lpm.get_param_names()
+            self._lpm_parameter_names()
             + ["obj_function"]
             + list(self.observations.observation_keys())
             + ["param_in_bounds"]
@@ -418,7 +427,9 @@ class MetropolisHastings:
         self._prepare_proposal()
         # Trajectory recording stores retained states only; it is not a second chain.
         traj = (
-            MHTrajectory(self.lpm.p.keys(), self.config.retained_sample_count())
+            MHTrajectory(
+                self._lpm_parameter_names(), self.config.retained_sample_count()
+            )
             if record_trajectory
             else None
         )
@@ -456,12 +467,12 @@ class MetropolisHastings:
         density is rejected before the first MH transition.
         """
         if self.config.initial_params is not None:
-            expected = list(self.lpm.p.keys())
+            expected = self._lpm_parameter_names()
             provided = list(self.config.initial_params.keys())
             missing = [
                 name for name in expected if name not in self.config.initial_params
             ]
-            extra = [name for name in provided if name not in self.lpm.p]
+            extra = [name for name in provided if name not in expected]
             if missing or extra:
                 raise ValueError(
                     "initial_params must define exactly the LPM parameters "
@@ -487,7 +498,9 @@ class MetropolisHastings:
             self._initialization_source = "lpm_default"
         # Freeze the name order used throughout proposals, priors, and storage.
         params = self.lpm.get_parameters_to_array()
-        self._initial_params_used = dict(zip(self.lpm.p.keys(), params, strict=True))
+        self._initial_params_used = dict(
+            zip(self._lpm_parameter_names(), params, strict=True)
+        )
         # A chain cannot start outside the exact target support.
         log_p, chi_square, conc = self._log_posterior_eval(
             params, data_conc, data_error
@@ -605,8 +618,8 @@ class MetropolisHastings:
 
         return lpm_results
 
-    def _parameters_payload(self) -> dict[str, Any]:
-        """Build complete sampler metadata for output."""
+    def configuration_metadata(self) -> dict[str, Any]:
+        """Return complete sampler configuration for output services."""
         data = {}
         data["method"] = self.method
         data["nsteps"] = self.config.nsteps
@@ -636,23 +649,13 @@ class MetropolisHastings:
         data.update(self._resolved_prior_metadata)
         for param, value in self._initial_params_used.items():
             data[f"initial_{param}"] = value
+        for param, value in self._fixed_parameters_used.items():
+            data[f"fixed_parameter_{param}"] = value
         return data
-
-    def write_parameters(self, file_name: str | Path) -> None:
-        """Write complete sampler configuration and resolved prior metadata."""
-        data = self._parameters_payload()
-        write_key_values(file_name, data)
 
     def result_metadata(self) -> dict[str, Any]:
         """Return transition-level scalar diagnostics."""
         return {"acceptance_rate": self._acceptance_rate}
-
-    def write_results(self, file_name: str | Path) -> None:
-        """Write execution time and transition diagnostics."""
-        write_key_values(
-            file_name,
-            {"runtime_seconds": self.runtime_seconds, **self.result_metadata()},
-        )
 
     @property
     def acceptance_rate(self) -> float:

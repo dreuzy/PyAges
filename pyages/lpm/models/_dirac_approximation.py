@@ -6,18 +6,15 @@
 # a normalized interpolation that ordinary PDF tools can sample. Scientific
 # convolution still evaluates the original point masses directly.
 
-"""Private numerical approximations used by discrete Dirac LPM models.
+"""Draw visible peaks for models whose water has one or two exact ages.
 
-This module is used by :mod:`pyages.lpm.models.dirac`,
-:mod:`pyages.lpm.models.dirac_double`, and
-:mod:`pyages.lpm.models.dirac_double_1_set` to implement their ``pdf()`` methods.
-Dirac masses do not have an ordinary probability-density function, so these
-helpers build finite-width, linearly interpolated densities solely for generic
-PDF sampling and visualization.
+A Dirac LPM places a water fraction at an infinitely narrow age. That is a
+well-defined probability model but cannot be drawn as an ordinary finite-height
+PDF curve. These helpers replace each exact-age mass by a narrow rectangle for
+plots and generic curve-sampling tools.
 
-This module is not used for convolution. Scientific convolution evaluates the
-Dirac masses directly at their exact ages through their dedicated convolution
-strategies.
+This replacement is visual only. Tracer convolution always uses the original
+exact ages and fractions, never the widened drawing approximation.
 """
 
 from __future__ import annotations
@@ -32,7 +29,11 @@ from scipy import interpolate
 def build_normalized_linear_pdf(
     grid: npt.ArrayLike, density: npt.ArrayLike
 ) -> Callable[[npt.ArrayLike], npt.NDArray[np.float64]]:
-    """Return a zero-extended linear interpolator with unit trapezoidal area.
+    """Turn sampled display heights into a continuous curve with total area one.
+
+    A probability-density plot should cover total area one. This helper joins
+    neighboring sample heights by straight lines, sets the curve to zero outside
+    the supplied age range, and rescales its area when necessary.
 
     Parameters
     ----------
@@ -91,7 +92,7 @@ def build_normalized_linear_pdf(
 def rectangular_dirac_approximation(
     times: npt.ArrayLike, *, center: float = 1.0, width: float = 1.0
 ) -> npt.NDArray[np.float64]:
-    """Sample a finite-width rectangular approximation of a Dirac mass.
+    """Replace one infinitely narrow exact-age mass by a visible rectangle.
 
     The returned pulse has height ``1 / width`` on the closed interval
     ``[center - width / 2, center + width / 2]`` and is zero elsewhere. Its
@@ -143,7 +144,7 @@ def build_regularized_dirac_pdf(
     weights: npt.ArrayLike,
     width: float,
 ) -> Callable[[npt.ArrayLike], npt.NDArray[np.float64]]:
-    """Build a normalized visualization PDF for one or more Dirac masses.
+    """Build a plotting curve for one or more weighted exact water ages.
 
     Parameters
     ----------

@@ -131,6 +131,12 @@ validation, making the effective scientific configuration unambiguous. The
 focused contracts are in `tests/config/test_configuration_schema.py` and
 `tests/test_workflow_paths.py`.
 
+`pyages/config/models.py` is the stable import facade. Shared calibration and
+tracer-source controls live in `_models_calibration.py`; single-date and
+temporal sections live in `_models_single_date.py` and `_models_temporal.py`.
+Start in the workflow-specific module when changing a YAML field, and keep
+application imports pointed at the facade.
+
 ### Single-date route
 
 Read these files in order when changing a single-date run:
@@ -187,7 +193,11 @@ complete `ResultLayout`. The function prepares one `CalibrationProblem`,
 verifies one target signature, then gives deterministic inversion,
 Simplex/FUQ, and MH independent prepared clones. The single/multiple-date
 branch therefore ends when temporal cases are built; it does not continue into
-the scientific methods.
+the scientific methods. Both routes also pass their in-memory sample tables to
+`export_calibrated_results()`: the single-date route writes the shared LPM
+distribution tables, while the temporal route additionally evaluates and
+serializes concentration histories. Reporting does not reload calibration
+tables that the workflow already owns.
 
 ### Workflow execution vocabulary
 
@@ -291,6 +301,16 @@ LPM construction begins in `pyages/lpm/factory.py`. A **factory** is a function
 that creates the appropriate model object from a short configured name. Model
 implementations live in `pyages/lpm/models/`. Their allowed parameter ranges
 and prior distributions live under `data_core/data_lpm/<model>/params.yaml`.
+
+Calibration-time parameter selection is centralized in
+`LpmBase.configure_fixed_parameters()`. The model's `p` mapping always retains
+the complete physical state used by its equations, while calibration-facing
+names, arrays, bounds, proposal steps, and priors expose only free coordinates.
+Algorithms therefore consume an ordinary lower-dimensional LPM interface; the
+workflow and individual optimizers do not splice fixed values into vectors.
+`CalibrationProblem` applies the mapping during preparation, and target
+signatures include it so two different fixed scenarios cannot share an
+identity.
 
 A **prior distribution** describes which parameter values are considered
 plausible before the current observations are taken into account. Changing a
@@ -456,7 +476,7 @@ while editing usually gives feedback much faster than the complete suite.
 
 | Goal | Start here | First check to run |
 | --- | --- | --- |
-| Add or change a YAML option | `pyages/config/models.py` | `python -m pytest -q tests/config` |
+| Add or change a YAML option | the matching `pyages/config/_models_*.py` module; export supported names through `models.py` | `python -m pytest -q tests/config` |
 | Change CLI selection or overrides | `pyages/cli/commands/run.py` | `python -m pytest -q tests/cli` |
 | Change the order of workflow steps | the relevant `runner.py` | `python -m pytest -q tests/workflows` |
 | Change the proposal/accept loop inside one chain | `pyages/calibration/methods/mh/sampler.py` | `python -m pytest -q tests/calibration` |

@@ -186,6 +186,7 @@ class InversionResult:
     runtime_seconds: float
     best_attempt_index: int
     attempts: tuple[InversionAttempt, ...]
+    fixed_parameters: Mapping[str, float]
     target_sha256: str
 
     @property
@@ -239,6 +240,7 @@ class InversionResult:
             "runtime_seconds": self.runtime_seconds,
             "best_attempt_index": self.best_attempt_index,
             "attempts": [attempt.to_dict() for attempt in self.attempts],
+            "fixed_parameters": dict(self.fixed_parameters),
             "target_sha256": self.target_sha256,
         }
         converted = _json_compatible(payload)
@@ -465,6 +467,165 @@ def _minimize_with_powell_recovery(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _PreparedInversion:
+    """Inputs shared unchanged by every optimizer start and final verification."""
+
+    problem: CalibrationProblem
+    objective: ObjectiveSpec
+    optimizer: OptimizerName
+    observed: np.ndarray
+    errors: np.ndarray
+    parameter_names: tuple[str, ...]
+    bounds: tuple[tuple[float, float], ...]
+    options: Mapping[str, Any]
+
+
+def _run_inversion_attempt(
+    prepared: _PreparedInversion,
+    initial: np.ndarray,
+) -> InversionAttempt:
+    """Run and independently verify one optimizer start."""
+    problem = prepared.problem
+    assert problem.lpm is not None
+    working_lpm = deepcopy(problem.lpm)
+    evaluate = _cached_objective(
+        problem,
+        working_lpm,
+        prepared.objective,
+        prepared.observed,
+        prepared.errors,
+    )
+
+    attempt_start = perf_counter()
+    optimization, recovery_message = _minimize_with_powell_recovery(
+        evaluate,
+        initial.copy(),
+        optimizer=prepared.optimizer,
+        bounds=prepared.bounds,
+        options=prepared.options,
+    )
+    attempt_runtime = perf_counter() - attempt_start
+    candidate, candidate_parameters = _optimizer_candidate(
+        optimization.x,
+        parameter_names=prepared.parameter_names,
+    )
+    valid = candidate_parameters is not None and (
+        problem.lpm.param_within_calibration_range_array(candidate)
+    )
+    recomputed = float("inf")
+    if valid:
+        # Verify the physical forward model instead of trusting OptimizeResult.fun.
+        verification_lpm = deepcopy(problem.lpm)
+        predictions = problem.predict_for_lpm(verification_lpm, candidate)
+        recomputed = prepared.objective.evaluate(
+            prepared.observed,
+            predictions,
+            prepared.errors,
+        )
+        valid = np.isfinite(recomputed)
+    message = str(optimization.message)
+    if recovery_message is not None:
+        message = f"{recovery_message}; {message}"
+    if not valid:
+        message = f"{message}; optimizer returned an invalid candidate"
+    return InversionAttempt(
+        initial_parameters=_immutable_mapping(
+            dict(zip(prepared.parameter_names, initial.tolist(), strict=True))
+        ),
+        parameters=candidate_parameters,
+        objective_value=float(recomputed),
+        success=bool(optimization.success) and bool(valid),
+        status=int(getattr(optimization, "status", -1)),
+        message=message,
+        iterations=int(getattr(optimization, "nit", 0)),
+        evaluations=int(getattr(optimization, "nfev", 0)),
+        runtime_seconds=float(attempt_runtime),
+    )
+
+
+def _select_best_attempt(
+    attempts: Sequence[InversionAttempt],
+) -> tuple[int, InversionAttempt]:
+    """Prefer the lowest successful objective, then the lowest finite failure."""
+    selectable = [
+        (index, attempt)
+        for index, attempt in enumerate(attempts)
+        if attempt.success and np.isfinite(attempt.objective_value)
+    ]
+    if not selectable:
+        selectable = [
+            (index, attempt)
+            for index, attempt in enumerate(attempts)
+            if np.isfinite(attempt.objective_value)
+        ]
+    if not selectable:
+        raise RuntimeError("Every inversion attempt returned an invalid result")
+    selected = min(selectable, key=lambda item: item[1].objective_value)
+    if selected[1].parameters is None:
+        raise RuntimeError("The selected inversion attempt has no parameter vector")
+    return selected
+
+
+def _build_inversion_result(
+    prepared: _PreparedInversion,
+    attempts: Sequence[InversionAttempt],
+    best_index: int,
+    *,
+    runtime_seconds: float,
+    target_sha256: str,
+) -> InversionResult:
+    """Re-evaluate the selected attempt and assemble its auditable result."""
+    problem = prepared.problem
+    assert problem.lpm is not None
+    best = attempts[best_index]
+    assert best.parameters is not None
+    selected_vector = np.asarray(
+        [best.parameters[name] for name in prepared.parameter_names],
+        dtype=float,
+    )
+    modeled = np.asarray(
+        problem.predict_for_lpm(deepcopy(problem.lpm), selected_vector),
+        dtype=float,
+    )
+    selected_objective = prepared.objective.evaluate(
+        prepared.observed,
+        modeled,
+        prepared.errors,
+    )
+    metrics = comparison_metrics(
+        prepared.observed,
+        modeled,
+        prepared.errors,
+        relative_floor=prepared.objective.relative_floor,
+    )
+    return InversionResult(
+        parameters=_immutable_mapping(best.parameters),
+        objective=prepared.objective,
+        objective_value=float(selected_objective),
+        metrics=_immutable_mapping(metrics),
+        residuals=_residual_records(
+            problem,
+            prepared.observed,
+            modeled,
+            prepared.errors,
+            relative_floor=prepared.objective.relative_floor,
+        ),
+        optimizer=prepared.optimizer,
+        optimizer_options=_immutable_mapping(prepared.options),
+        success=best.success,
+        status=best.status,
+        message=best.message,
+        iterations=best.iterations,
+        evaluations=best.evaluations,
+        runtime_seconds=float(runtime_seconds),
+        best_attempt_index=best_index,
+        attempts=tuple(attempts),
+        fixed_parameters=_immutable_mapping(problem.lpm.calibration_fixed_parameters()),
+        target_sha256=target_sha256,
+    )
+
+
 def invert_lpm(
     problem: CalibrationProblem,
     *,
@@ -531,126 +692,30 @@ def invert_lpm(
 
     objective_spec = objective or ObjectiveSpec.pyages_default()
     observed, errors = problem.prepared_observation_arrays()
-    parameter_names = problem.lpm.get_param_names()
-    bounds = list(problem.lpm.get_calibration_ranges().values())
     initial_vectors = _resolved_starts(problem, starts)
     effective_options = _optimizer_options(optimizer, options)
+    prepared = _PreparedInversion(
+        problem=problem,
+        objective=objective_spec,
+        optimizer=optimizer,
+        observed=observed,
+        errors=errors,
+        parameter_names=tuple(problem.lpm.get_param_names()),
+        bounds=tuple(problem.lpm.get_calibration_ranges().values()),
+        options=effective_options,
+    )
     target_sha256 = problem.target_signature().sha256
     total_start = perf_counter()
-    attempts: list[InversionAttempt] = []
-
-    for initial in initial_vectors:
-        working_lpm = deepcopy(problem.lpm)
-        evaluate = _cached_objective(
-            problem,
-            working_lpm,
-            objective_spec,
-            observed,
-            errors,
-        )
-
-        attempt_start = perf_counter()
-        optimization, recovery_message = _minimize_with_powell_recovery(
-            evaluate,
-            initial.copy(),
-            optimizer=optimizer,
-            bounds=bounds,
-            options=effective_options,
-        )
-        attempt_runtime = perf_counter() - attempt_start
-        candidate, candidate_parameters = _optimizer_candidate(
-            optimization.x,
-            parameter_names=parameter_names,
-        )
-        valid = candidate_parameters is not None and (
-            problem.lpm.param_within_calibration_range_array(candidate)
-        )
-        recomputed = float("inf")
-        if valid:
-            # Verify the candidate from the physical forward model instead of
-            # trusting a possibly stale or inconsistent OptimizeResult.fun.
-            verification_lpm = deepcopy(problem.lpm)
-            predictions = problem.predict_for_lpm(verification_lpm, candidate)
-            recomputed = objective_spec.evaluate(observed, predictions, errors)
-            valid = np.isfinite(recomputed)
-        success = bool(optimization.success) and bool(valid)
-        message = str(optimization.message)
-        if recovery_message is not None:
-            message = f"{recovery_message}; {message}"
-        if not valid:
-            message = f"{message}; optimizer returned an invalid candidate"
-        attempts.append(
-            InversionAttempt(
-                initial_parameters=_immutable_mapping(
-                    dict(zip(parameter_names, initial.tolist(), strict=True))
-                ),
-                parameters=candidate_parameters,
-                objective_value=float(recomputed),
-                success=success,
-                status=int(getattr(optimization, "status", -1)),
-                message=message,
-                iterations=int(getattr(optimization, "nit", 0)),
-                evaluations=int(getattr(optimization, "nfev", 0)),
-                runtime_seconds=float(attempt_runtime),
-            )
-        )
-
-    # Prefer a genuinely successful start. Finite failed starts remain useful
-    # as explicit diagnostics when no optimizer reaches its stopping criterion.
-    selectable = [
-        (index, attempt)
-        for index, attempt in enumerate(attempts)
-        if attempt.success and np.isfinite(attempt.objective_value)
-    ]
-    if not selectable:
-        selectable = [
-            (index, attempt)
-            for index, attempt in enumerate(attempts)
-            if np.isfinite(attempt.objective_value)
-        ]
-    if not selectable:
-        raise RuntimeError("Every inversion attempt returned an invalid result")
-    best_index, best = min(selectable, key=lambda item: item[1].objective_value)
-    if best.parameters is None:
-        raise RuntimeError("The selected inversion attempt has no parameter vector")
-
-    selected_vector = np.asarray(
-        [best.parameters[name] for name in parameter_names], dtype=float
+    attempts = tuple(
+        _run_inversion_attempt(prepared, initial) for initial in initial_vectors
     )
-    selected_lpm = deepcopy(problem.lpm)
-    modeled = np.asarray(
-        problem.predict_for_lpm(selected_lpm, selected_vector), dtype=float
-    )
-    selected_objective = objective_spec.evaluate(observed, modeled, errors)
-    metrics = comparison_metrics(
-        observed,
-        modeled,
-        errors,
-        relative_floor=objective_spec.relative_floor,
-    )
+    best_index, _ = _select_best_attempt(attempts)
     runtime = perf_counter() - total_start
-    return InversionResult(
-        parameters=_immutable_mapping(best.parameters),
-        objective=objective_spec,
-        objective_value=float(selected_objective),
-        metrics=_immutable_mapping(metrics),
-        residuals=_residual_records(
-            problem,
-            observed,
-            modeled,
-            errors,
-            relative_floor=objective_spec.relative_floor,
-        ),
-        optimizer=optimizer,
-        optimizer_options=_immutable_mapping(effective_options),
-        success=best.success,
-        status=best.status,
-        message=best.message,
-        iterations=best.iterations,
-        evaluations=best.evaluations,
-        runtime_seconds=float(runtime),
-        best_attempt_index=best_index,
-        attempts=tuple(attempts),
+    return _build_inversion_result(
+        prepared,
+        attempts,
+        best_index,
+        runtime_seconds=runtime,
         target_sha256=target_sha256,
     )
 
