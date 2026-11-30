@@ -45,7 +45,9 @@ def _expanded(config_paths: tuple[Path, ...]) -> dict[str, dict]:
         for case in expanded_cases(config):
             case_id = str(case["case_id"])
             if case_id in cases:
-                raise ValueError(f"Identifiant dupliqué entre configurations: {case_id}")
+                raise ValueError(
+                    f"Identifiant dupliqué entre configurations: {case_id}"
+                )
             cases[case_id] = case
     return cases
 
@@ -110,9 +112,7 @@ def select(
                     "noise_relative_sd": noise,
                     "seed": int(case["noise"]["seed"]),
                     "historical_boundary_hit": history["pyages_boundary_hit"] == "True",
-                    "historical_objective": history[
-                        "pyages_selected_objective_name"
-                    ],
+                    "historical_objective": history["pyages_selected_objective_name"],
                 }
             )
     case_ids = [item["case_id"] for item in selected]

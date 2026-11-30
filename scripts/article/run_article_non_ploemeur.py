@@ -46,8 +46,8 @@ from pyages.convolution import (
     ConvolutionSettings,
     ConvolutionTracers,
 )
+from pyages.tracer import Tracer
 from pyages.tracer.simple_tracers import ConstantTracer, SyntheticTracer
-from pyages.tracer.tracer_root import Tracer
 from scripts.article.non_ploemeur_cases import (
     TABLE3_DATE,
     TABLE3_TRACERS,

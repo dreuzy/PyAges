@@ -55,12 +55,16 @@ def _case_index(config_paths: tuple[Path, ...]) -> dict[str, dict]:
         for case in expanded_cases(config):
             case_id = str(case["case_id"])
             if case_id in cases:
-                raise ValueError(f"Identifiant dupliqué entre configurations: {case_id}")
+                raise ValueError(
+                    f"Identifiant dupliqué entre configurations: {case_id}"
+                )
             cases[case_id] = case
     return cases
 
 
-def _load_result(root: Path, case_id: str, branch: str) -> tuple[dict | None, dict | None]:
+def _load_result(
+    root: Path, case_id: str, branch: str
+) -> tuple[dict | None, dict | None]:
     path = root / case_id / "pyages-result.json"
     if not path.is_file():
         return None, {
@@ -430,7 +434,9 @@ def summarize(
     results_path = output_dir / "results-paired.csv"
     if rows:
         with results_path.open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+            writer = csv.DictWriter(
+                stream, fieldnames=list(rows[0]), lineterminator="\n"
+            )
             writer.writeheader()
             writer.writerows(rows)
     else:

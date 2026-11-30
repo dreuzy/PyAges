@@ -113,9 +113,12 @@ def test_safe_resume_separates_branches_and_rejects_wrong_provenance(
     incompatible = _run_one(l1_payload)
     assert incompatible["state"] == "incompatible"
     assert "observation_sha256" in incompatible["mismatches"]
-    assert json.loads(l1_path.read_text(encoding="utf-8"))["provenance"][
-        "observation_sha256"
-    ] == "0" * 64
+    assert (
+        json.loads(l1_path.read_text(encoding="utf-8"))["provenance"][
+            "observation_sha256"
+        ]
+        == "0" * 64
+    )
 
 
 def _fake_result(
@@ -204,9 +207,7 @@ def test_summary_writes_required_artifacts_for_one_exact_pair(tmp_path: Path):
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     case = expanded_cases(config)[0]
     case_file = tmp_path / "cases.json"
-    case_file.write_text(
-        json.dumps({"case_ids": [case["case_id"]]}), encoding="utf-8"
-    )
+    case_file.write_text(json.dumps({"case_ids": [case["case_id"]]}), encoding="utf-8")
     l1_dir, l2_dir = tmp_path / "l1", tmp_path / "l2"
     for root, objective, tau in (
         (l1_dir, "relative_l1", 20.5),

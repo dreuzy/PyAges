@@ -12,7 +12,15 @@ from validation.tracerlpm.benchmark.scripts.generate_inversion_pilot import (
     expanded_cases,
     generate,
 )
-from validation.tracerlpm.benchmark.scripts.invert_pyages_pilot import invert
+from validation.tracerlpm.benchmark.scripts.invert_pyages_pilot import (
+    _objective_spec,
+    invert,
+)
+
+
+def test_obsolete_weighted_l2_objective_alias_is_rejected():
+    with pytest.raises(ValueError, match="Objectif inconnu 'weighted_l2'"):
+        _objective_spec({"objective": {}}, "weighted_l2")
 
 
 def test_emm_inversion_pilot_recovers_truth(tmp_path: Path):

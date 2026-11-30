@@ -36,6 +36,15 @@ DEFAULT_CONFIGS = (
     BENCHMARK_ROOT / "configs" / "robustness-age-noise.yaml",
 )
 MANIFEST_NAME = "campaign-manifest.json"
+REPOSITORY_ROOT = BENCHMARK_ROOT.parents[2]
+PROVENANCE_SOURCES = (
+    Path(__file__).resolve(),
+    (BENCHMARK_ROOT / "scripts" / "generate_inversion_pilot.py").resolve(),
+    (BENCHMARK_ROOT / "scripts" / "invert_pyages_pilot.py").resolve(),
+    (REPOSITORY_ROOT / "pyages" / "calibration" / "inversion.py").resolve(),
+    (REPOSITORY_ROOT / "pyages" / "calibration" / "objective.py").resolve(),
+    (REPOSITORY_ROOT / "pyages" / "calibration" / "problem.py").resolve(),
+)
 
 
 def _now() -> str:
@@ -55,6 +64,14 @@ def _git(*args: str) -> str:
         text=True,
     )
     return completed.stdout.strip()
+
+
+def _source_fingerprints() -> dict[str, str]:
+    """Fingerprint the exact runner and calibration sources used by a campaign."""
+    return {
+        path.relative_to(REPOSITORY_ROOT).as_posix(): _sha256(path)
+        for path in PROVENANCE_SOURCES
+    }
 
 
 def _write_json(path: Path, payload: object) -> None:
@@ -97,7 +114,9 @@ def _tasks(
             if selected is not None and case_id not in selected:
                 continue
             if case_id in seen:
-                raise ValueError(f"Identifiant dupliqué entre configurations: {case_id}")
+                raise ValueError(
+                    f"Identifiant dupliqué entre configurations: {case_id}"
+                )
             seen.add(case_id)
             tasks.append(
                 {
@@ -131,10 +150,7 @@ def _result_compatibility(
         ),
         "optimizer": (result.get("optimizer"), optimizer_name),
         "pyages_version": (provenance.get("pyages_version"), __version__),
-        **{
-            name: (provenance.get(name), digest)
-            for name, digest in expected.items()
-        },
+        **{name: (provenance.get(name), digest) for name, digest in expected.items()},
     }
     return [name for name, (actual, wanted) in checks.items() if actual != wanted]
 
@@ -230,6 +246,7 @@ def _validate_existing_manifest(
     observation_dir: Path,
     configs: list[dict[str, str]],
     case_ids: list[str],
+    source_files: dict[str, str],
 ) -> None:
     expected = {
         "objective": objective_name,
@@ -237,9 +254,12 @@ def _validate_existing_manifest(
         "observations": str(observation_dir.resolve()),
         "configs": configs,
         "case_ids": case_ids,
+        "source_files": source_files,
         "pyages_version": __version__,
     }
-    mismatches = [name for name, value in expected.items() if manifest.get(name) != value]
+    mismatches = [
+        name for name, value in expected.items() if manifest.get(name) != value
+    ]
     if mismatches:
         raise ValueError(
             "Le manifeste existant appartient à une autre campagne: "
@@ -288,9 +308,8 @@ def run(
     tasks = _tasks(config_paths, selected)
     if not tasks:
         raise ValueError("Aucun cas sélectionné")
-    configs = [
-        {"path": str(path), "sha256": _sha256(path)} for path in config_paths
-    ]
+    configs = [{"path": str(path), "sha256": _sha256(path)} for path in config_paths]
+    source_files = _source_fingerprints()
     case_ids = [str(task["case_id"]) for task in tasks]
     result_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = result_dir / MANIFEST_NAME
@@ -303,6 +322,7 @@ def run(
             observation_dir=observation_dir,
             configs=configs,
             case_ids=case_ids,
+            source_files=source_files,
         )
         started_at = str(existing_manifest.get("started_at", _now()))
     else:
@@ -315,7 +335,9 @@ def run(
         "command": command or [],
         "git_head": _git("rev-parse", "HEAD"),
         "git_tags_at_head": _git("tag", "--points-at", "HEAD").splitlines(),
+        "git_status_short": _git("status", "--short").splitlines(),
         "pyages_version": __version__,
+        "source_files": source_files,
         "objective": objective_name,
         "optimizer": optimizer_name,
         "observations": str(observation_dir),
@@ -356,9 +378,7 @@ def run(
         state = str(outcome["state"])
         counts[state] = counts.get(state, 0) + 1
     issues = sum(
-        count
-        for state, count in counts.items()
-        if state not in {"completed", "reused"}
+        count for state, count in counts.items() if state not in {"completed", "reused"}
     )
     manifest["counts"] = counts
     manifest["status"] = "success" if issues == 0 else "completed_with_issues"

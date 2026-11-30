@@ -482,8 +482,14 @@ def _pilot_initials(output: Path, case: Case) -> list[dict[str, float]]:
     ]
 
 
-def _production_job(payload: tuple[str, int, int, int, str]) -> str:
-    case_key, case_index, chain, steps, output_text = payload
+def _production_job(payload: tuple[str, int, int, int, str, float]) -> str:
+    global RELATIVE_ERROR
+
+    case_key, case_index, chain, steps, output_text, relative_error = payload
+    # Windows process workers import this module afresh.  Carry the requested
+    # error explicitly so a non-default sensitivity run cannot silently fall
+    # back to the historical 20 % value in child processes.
+    RELATIVE_ERROR = relative_error
     output = Path(output_text)
     case = next(item for item in CASES if item.key == case_key)
     destination = _chain_path(output, case, chain, steps)
@@ -524,7 +530,9 @@ def run_production(
             continue
         for chain in range(NCHAINS):
             if not _chain_path(output, case, chain, steps).exists():
-                jobs.append((case.key, index, chain, steps, str(output)))
+                jobs.append(
+                    (case.key, index, chain, steps, str(output), RELATIVE_ERROR)
+                )
     if not jobs:
         print(f"All requested n={steps} chains already exist", flush=True)
         return
@@ -715,7 +723,7 @@ def _render_figure4(output: Path, intervals: pd.DataFrame) -> None:
                     ecolor="0.6",
                     elinewidth=0.7,
                     capsize=1.2,
-                    label="Observations ±20 %"
+                    label=f"Observations ±{100 * RELATIVE_ERROR:g} %"
                     if row_index == 0 and column_index == 0
                     else None,
                 )
@@ -764,7 +772,7 @@ def _render_figure4(output: Path, intervals: pd.DataFrame) -> None:
         handles, current_labels = axes[0, 0].get_legend_handles_labels()
         handles_by_label = dict(zip(current_labels, handles, strict=True))
         legend_labels = (
-            "Observations ±20 %",
+            f"Observations ±{100 * RELATIVE_ERROR:g} %",
             "Observations used for 2014–2015-only calibration",
             "Full-record calibration",
             "2014–2015-only calibration",
@@ -1047,7 +1055,7 @@ def _report(
 
 ## Protocole
 
-Shifted exponential uniquement; bornes uniformes `mu ∈ [0.1,70] yr`, `t0 ∈ [0,70] yr`; CFC-11/CFC-12/CFC-113; `sigma_i=0.20*Cobs_i`; `J=sum(((Cmod-Cobs)/sigma)**2)` et `logL=-0.5*J`. Pilote 4 000 pas avec burn-in 20 %, covariance empirique `(mu,t0)` et ridge relatif `1e-6`, production fixe corrélée à l’échelle `2.38/sqrt(2)`, cinq chaînes, burn-in 20 %, aucun thinning diagnostique. Le forward courant CDF–partial-first-moment est utilisé.
+Shifted exponential uniquement; bornes uniformes `mu ∈ [0.1,70] yr`, `t0 ∈ [0,70] yr`; CFC-11/CFC-12/CFC-113; `sigma_i={RELATIVE_ERROR:.2f}*abs(Cobs_i)`; `J=sum(((Cmod-Cobs)/sigma)**2)` et `logL=-0.5*J`. Pilote 4 000 pas avec burn-in 20 %, covariance empirique `(mu,t0)` et ridge relatif `1e-6`, production fixe corrélée à l’échelle `2.38/sqrt(2)`, cinq chaînes, burn-in 20 %, aucun thinning diagnostique. Le forward courant CDF–partial-first-moment est utilisé.
 """
     (output / "PLOEMEUR_SHIFTED_EXPONENTIAL_FINAL.md").write_text(
         report, encoding="utf-8", newline="\n"
@@ -1167,7 +1175,7 @@ def analyze_and_extend(
 
 
 def main(argv: list[str] | None = None) -> int:
-    global DATA_OUTPUT, INSERTION_OUTPUT, OUTPUT
+    global DATA_OUTPUT, INSERTION_OUTPUT, OUTPUT, RELATIVE_ERROR
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "phase",
@@ -1177,6 +1185,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument(
+        "--relative-error",
+        type=float,
+        default=RELATIVE_ERROR,
+        help="Relative observational standard deviation (default: 0.20).",
+    )
+    parser.add_argument(
         "--workers", type=int, default=min(NCHAINS, max(1, os.cpu_count() or 1))
     )
     parser.add_argument(
@@ -1185,6 +1199,9 @@ def main(argv: list[str] | None = None) -> int:
         help="Analyze n=10000 chains without the permitted targeted extension",
     )
     args = parser.parse_args(argv)
+    if not math.isfinite(args.relative_error) or args.relative_error <= 0.0:
+        parser.error("--relative-error must be a finite value greater than zero")
+    RELATIVE_ERROR = float(args.relative_error)
     output = args.output.resolve()
     OUTPUT = output
     DATA_OUTPUT = output / "data_audit"

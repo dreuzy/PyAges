@@ -17,7 +17,7 @@ import yaml
 
 from pyages import __version__
 from pyages.calibration import InversionResult, ObjectiveSpec, invert_lpm
-from pyages.tracer.tracer_root import Tracer
+from pyages.tracer import Tracer
 
 from .generate_inputs import BENCHMARK_ROOT
 from .generate_inversion_pilot import (
@@ -69,8 +69,6 @@ def invert(
 def _objective_spec(config: dict, requested: str | None) -> ObjectiveSpec:
     """Resolve one explicit public objective for the complete selected run."""
     name = requested or config["objective"].get("selected", "uncertainty_l2")
-    aliases = {"weighted_l2": "uncertainty_l2"}
-    name = aliases.get(name, name)
     relative_floor = float(config["objective"].get("relative_floor", 1e-12))
     if name == "relative_l1":
         return ObjectiveSpec.relative_l1(relative_floor=relative_floor)
@@ -94,8 +92,8 @@ def _invert_case(
     optimizer_name: str | None,
     config_sha256: str,
 ) -> dict:
-    observations, problem, adapter, starts, bounds, observation_sha256 = (
-        _prepare_case(config, case, observation_dir)
+    observations, problem, adapter, starts, bounds, observation_sha256 = _prepare_case(
+        config, case, observation_dir
     )
     optimizer, options = _optimizer_settings(str(case["model"]), optimizer_name)
     result = invert_lpm(
@@ -375,7 +373,7 @@ if __name__ == "__main__":
     parser.add_argument("--case", action="append", dest="case_ids")
     parser.add_argument(
         "--objective",
-        choices=[*OBJECTIVE_NAMES, "weighted_l2"],
+        choices=OBJECTIVE_NAMES,
         default=None,
     )
     parser.add_argument("--optimizer", choices=OPTIMIZER_NAMES, default=None)

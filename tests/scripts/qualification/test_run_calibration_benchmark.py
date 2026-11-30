@@ -27,17 +27,18 @@ class _Timer:
 class _Calibration:
     def __init__(self, method: str) -> None:
         self.method = method
+        self.runtime_seconds = 0.0
         self.analysis_calls = 0
         self.problem = SimpleNamespace(analyze=self._analyze)
 
     def _analyze(self) -> None:
         self.analysis_calls += 1
 
-    def write_parameters(self, unused_path: str | Path) -> None:
-        pass
+    def configuration_metadata(self) -> dict[str, object]:
+        return {"method": self.method}
 
-    def write_results(self, unused_path: str | Path) -> None:
-        pass
+    def result_metadata(self) -> dict[str, object]:
+        return {}
 
 
 def test_benchmark_pairs_both_methods_with_the_same_target(

@@ -389,72 +389,20 @@ def _table_coverage(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def build() -> dict:
-    rows = _load_rows()
-    if len(rows) != 480 or len({row["case_id"] for row in rows}) != 480:
-        raise ValueError("La campagne de robustesse doit contenir 480 cas uniques")
-    model_noise = _aggregate(rows, ("model", "noise_relative_sd"))
-    model_age_noise = _aggregate(rows, ("model", "true_tau", "noise_relative_sd"))
-    head_to_head = _head_to_head(rows)
-    objectives = _fit_objective_diagnostic(rows)
-    coverage = _coverage(rows)
-    provenance = _provenance()
-    forward = json.loads(
-        (GENERATED / "pyages_comparison" / "summary.json").read_text(encoding="utf-8")
-    )
-    convergence = json.loads(
-        (GENERATED / "pyages_convergence" / "summary.json").read_text(encoding="utf-8")
-    )
-    sf6 = json.loads(
-        (GENERATED / "sf6-information-gain" / "summary.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    sf6_tools = json.loads(
-        (GENERATED / "tracerlpm-sf6-monte-carlo" / "summary.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    metrics = {
-        "status": "complete_working_report",
-        "provenance": provenance,
-        "scope": {
-            "robustness_case_count": len(rows),
-            "unique_case_count": len({row["case_id"] for row in rows}),
-            "phases": dict(Counter(row["phase"] for row in rows)),
-            "models": dict(Counter(row["model"] for row in rows)),
-            "tracers": ["CFC-11", "CFC-12", "CFC-113", "SF6"],
-            "true_tau_years": sorted({row["true_tau"] for row in rows}),
-            "noise_relative_sd": sorted({row["noise_relative_sd"] for row in rows}),
-            "seeds": sorted({row["seed"] for row in rows}),
-        },
-        "success": {
-            "pyages": sum(row["pyages_success"] for row in rows),
-            "tracerlpm": sum(row["tracerlpm_success"] for row in rows),
-            "pyages_boundary_hits": sum(row["pyages_boundary_hit"] for row in rows),
-            "tracerlpm_boundary_hits": sum(
-                row["tracerlpm_boundary_hit"] for row in rows
-            ),
-        },
-        "model_noise": model_noise,
-        "model_age_noise": model_age_noise,
-        "head_to_head": head_to_head,
-        "objective_diagnostic": objectives,
-        "covered_distribution_mass": coverage,
-        "forward_validation": forward,
-        "pyages_convergence": convergence,
-        "sf6_information_gain": sf6,
-        "sf6_four_tracer_tool_comparison": sf6_tools,
-    }
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    (OUTPUT / "metrics.json").write_text(
-        json.dumps(metrics, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    _make_figure(model_noise, head_to_head, OUTPUT / "diagnostic-overview.png")
-
+def _render_report(
+    *,
+    model_noise: list[dict],
+    model_age_noise: list[dict],
+    head_to_head: dict,
+    objectives: dict,
+    coverage: list[dict],
+    provenance: dict,
+    sf6: dict,
+) -> str:
+    """Render the qualification narrative from already computed evidence."""
     sf6_epm = sf6["models"]["EPM"]
     sf6_dm = sf6["models"]["DM"]
-    report = f"""# Rapport de qualification scientifique ciblée PyAges–TracerLPM
+    return f"""# Rapport de qualification scientifique ciblée PyAges–TracerLPM
 
 ## Statut et objet du document
 
@@ -883,6 +831,80 @@ Jurgens, B. C., Böhlke, J. K. & Eberts, S. M. (2012). *TracerLPM
 from environmental tracer data*. USGS Techniques and Methods 4-F3.
 https://doi.org/10.3133/tm4F3
 """
+
+
+def build() -> dict:
+    rows = _load_rows()
+    if len(rows) != 480 or len({row["case_id"] for row in rows}) != 480:
+        raise ValueError("La campagne de robustesse doit contenir 480 cas uniques")
+    model_noise = _aggregate(rows, ("model", "noise_relative_sd"))
+    model_age_noise = _aggregate(rows, ("model", "true_tau", "noise_relative_sd"))
+    head_to_head = _head_to_head(rows)
+    objectives = _fit_objective_diagnostic(rows)
+    coverage = _coverage(rows)
+    provenance = _provenance()
+    forward = json.loads(
+        (GENERATED / "pyages_comparison" / "summary.json").read_text(encoding="utf-8")
+    )
+    convergence = json.loads(
+        (GENERATED / "pyages_convergence" / "summary.json").read_text(encoding="utf-8")
+    )
+    sf6 = json.loads(
+        (GENERATED / "sf6-information-gain" / "summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    sf6_tools = json.loads(
+        (GENERATED / "tracerlpm-sf6-monte-carlo" / "summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    metrics = {
+        "status": "complete_working_report",
+        "provenance": provenance,
+        "scope": {
+            "robustness_case_count": len(rows),
+            "unique_case_count": len({row["case_id"] for row in rows}),
+            "phases": dict(Counter(row["phase"] for row in rows)),
+            "models": dict(Counter(row["model"] for row in rows)),
+            "tracers": ["CFC-11", "CFC-12", "CFC-113", "SF6"],
+            "true_tau_years": sorted({row["true_tau"] for row in rows}),
+            "noise_relative_sd": sorted({row["noise_relative_sd"] for row in rows}),
+            "seeds": sorted({row["seed"] for row in rows}),
+        },
+        "success": {
+            "pyages": sum(row["pyages_success"] for row in rows),
+            "tracerlpm": sum(row["tracerlpm_success"] for row in rows),
+            "pyages_boundary_hits": sum(row["pyages_boundary_hit"] for row in rows),
+            "tracerlpm_boundary_hits": sum(
+                row["tracerlpm_boundary_hit"] for row in rows
+            ),
+        },
+        "model_noise": model_noise,
+        "model_age_noise": model_age_noise,
+        "head_to_head": head_to_head,
+        "objective_diagnostic": objectives,
+        "covered_distribution_mass": coverage,
+        "forward_validation": forward,
+        "pyages_convergence": convergence,
+        "sf6_information_gain": sf6,
+        "sf6_four_tracer_tool_comparison": sf6_tools,
+    }
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    (OUTPUT / "metrics.json").write_text(
+        json.dumps(metrics, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    _make_figure(model_noise, head_to_head, OUTPUT / "diagnostic-overview.png")
+
+    report = _render_report(
+        model_noise=model_noise,
+        model_age_noise=model_age_noise,
+        head_to_head=head_to_head,
+        objectives=objectives,
+        coverage=coverage,
+        provenance=provenance,
+        sf6=sf6,
+    )
     (OUTPUT / "report.md").write_text(report, encoding="utf-8", newline="\n")
     return metrics
 

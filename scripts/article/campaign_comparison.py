@@ -91,13 +91,6 @@ STAGE_SPECS = (
 )
 
 STAGE_BY_NAME = {spec.name: spec for spec in STAGE_SPECS}
-STAGE_RECORD_ALIASES = {
-    "shifted_exponential": "shifted_exponential",
-    "holten_h4": "holten_h4",
-    "holten_prior": "holten_prior",
-    "ploemeur_shifted": "ploemeur_shifted",
-    "ploemeur_ig": "ploemeur_ig",
-}
 
 IDENTITY_COLUMNS = (
     "case",
@@ -248,7 +241,7 @@ def _find_stage_roots(root: Path, manifest: Mapping[str, Any]) -> dict[str, Path
 
     records = manifest.get("stages", {})
     wanted = (
-        {STAGE_RECORD_ALIASES[name] for name in records if name in STAGE_RECORD_ALIASES}
+        {name for name in records if name in STAGE_BY_NAME}
         if isinstance(records, dict)
         else set()
     )
@@ -327,9 +320,9 @@ def _successful_numerical_stages(manifest: Mapping[str, Any]) -> set[str]:
     if not isinstance(records, dict):
         return set()
     return {
-        STAGE_RECORD_ALIASES[name]
+        name
         for name, record in records.items()
-        if name in STAGE_RECORD_ALIASES
+        if name in STAGE_BY_NAME
         and isinstance(record, dict)
         and record.get("status") == "success"
     }

@@ -161,9 +161,7 @@ def _summary(rows: list[dict]) -> dict[str, Any]:
             "near_best_attempts": sum(
                 int(row[f"{prefix}_near_best_attempt_count"]) for row in rows
             ),
-            "boundary_hits": sum(
-                bool(row[f"{prefix}_boundary_hit"]) for row in rows
-            ),
+            "boundary_hits": sum(bool(row[f"{prefix}_boundary_hit"]) for row in rows),
             "median_relative_attempt_objective_spread": statistics.median(
                 float(row[f"{prefix}_relative_attempt_objective_spread"])
                 for row in rows
@@ -205,9 +203,10 @@ def _recommend(summary: dict[str, Any], result_count: int) -> tuple[str, list[st
         return eligible[0], ["only optimizer with complete finite selected solutions"]
     if not eligible:
         return "none", ["no optimizer met the numerical eligibility gate"]
-    rate_gap = stats["powell"]["attempt_success_rate"] - stats["l-bfgs-b"][
-        "attempt_success_rate"
-    ]
+    rate_gap = (
+        stats["powell"]["attempt_success_rate"]
+        - stats["l-bfgs-b"]["attempt_success_rate"]
+    )
     if abs(rate_gap) >= ATTEMPT_SUCCESS_RATE_PRIORITY_GAP:
         selected = "powell" if rate_gap > 0.0 else "l-bfgs-b"
         return selected, [
@@ -220,7 +219,7 @@ def _recommend(summary: dict[str, Any], result_count: int) -> tuple[str, list[st
         for optimizer in OPTIMIZERS
     }
     if abs(totals["powell"] - totals["l-bfgs-b"]) >= 2:
-        selected = max(totals, key=totals.get)
+        selected = max(totals, key=lambda optimizer: totals[optimizer])
         return selected, ["substantively minimized the selected objectives more often"]
     selected = min(
         eligible,
@@ -252,7 +251,9 @@ def _markdown(report: dict[str, Any]) -> str:
             f"| {stats['total_evaluations']} "
             f"| {stats['total_runtime_seconds']:.3f} |"
         )
-    lines.extend(["", "Selected-objective comparisons (substantive tie tolerance 1e-4):", ""])
+    lines.extend(
+        ["", "Selected-objective comparisons (substantive tie tolerance 1e-4):", ""]
+    )
     for objective in OBJECTIVES:
         wins = summary["objective_minimization"][objective]
         lines.append(
@@ -291,12 +292,8 @@ def summarize(*, pilot_dir: Path, case_file: Path, output_dir: Path) -> dict[str
             "eligibility": (
                 "all selected solutions successful and finite; all start objectives finite"
             ),
-            "priority_1": (
-                "attempt success-rate difference of at least 0.05"
-            ),
-            "priority_2": (
-                "at least two more substantive selected-objective wins"
-            ),
+            "priority_1": ("attempt success-rate difference of at least 0.05"),
+            "priority_2": ("at least two more substantive selected-objective wins"),
             "priority_3": "lower total evaluation count",
             "objective_tie_absolute": OBJECTIVE_TIE_ABSOLUTE,
             "objective_tie_relative": OBJECTIVE_TIE_RELATIVE,
