@@ -569,7 +569,9 @@ def _write_reports(
     min_concentration = float(
         errors.loc[errors["concentration"] > 0, "concentration"].min()
     )
-    zero_count = int(errors["zero_concentration"].sum())
+    zero_count = int(
+        np.count_nonzero(errors["zero_concentration"].to_numpy(dtype=bool))
+    )
     f09 = ensembles.loc[ensembles["well"] == "F09"]
     indexed = ensembles.set_index(["well", "calibration", "uncertainty_percent"])
 

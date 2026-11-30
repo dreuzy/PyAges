@@ -103,6 +103,15 @@ def _scipy_result_value(result: object, attribute: str) -> float:
     return float(getattr(result, attribute))
 
 
+def _column(frame: pd.DataFrame, name: str) -> pd.Series:
+    """Return one named column and reject ambiguous duplicate columns."""
+
+    column = frame.loc[:, name]
+    if isinstance(column, pd.DataFrame):
+        raise CampaignAuditError(f"Duplicate column: {name}")
+    return pd.Series(column, copy=False)
+
+
 class CampaignAuditError(RuntimeError):
     """Raised when the canonical campaign does not satisfy the frozen contract."""
 
@@ -1116,7 +1125,7 @@ def _case9_controls(metrics: pd.DataFrame) -> dict[str, float]:
         "mtt_median": float(row["mtt_median"]),
         "mtt_q10": float(row["mtt_q10"]),
         "mtt_q90": float(row["mtt_q90"]),
-        "median_pearson_all_cases": float(metrics["pearson_mu_t0"].median()),
+        "median_pearson_all_cases": float(_column(metrics, "pearson_mu_t0").median()),
     }
     expected = {
         "pooled_samples": (39_995, 0.0),
@@ -1160,22 +1169,22 @@ def _summary_payload(
     uncertainty = {
         parameter: {
             "median_sd_over_target": float(
-                metrics[f"{parameter}_sd_over_target"].median()
+                _column(metrics, f"{parameter}_sd_over_target").median()
             ),
             "median_half_width_q10_q90_over_target": float(
-                metrics[f"{parameter}_half_width_q10_q90_over_target"].median()
+                _column(metrics, f"{parameter}_half_width_q10_q90_over_target").median()
             ),
         }
         for parameter in PARAMETERS
     }
     return {
         "case_count": len(metrics),
-        "median_pearson_mu_t0": float(metrics["pearson_mu_t0"].median()),
+        "median_pearson_mu_t0": float(_column(metrics, "pearson_mu_t0").median()),
         "pearson_range": [
-            float(metrics["pearson_mu_t0"].min()),
-            float(metrics["pearson_mu_t0"].max()),
+            float(_column(metrics, "pearson_mu_t0").min()),
+            float(_column(metrics, "pearson_mu_t0").max()),
         ],
-        "median_spearman_mu_t0": float(metrics["spearman_mu_t0"].median()),
+        "median_spearman_mu_t0": float(_column(metrics, "spearman_mu_t0").median()),
         "uncertainty": uncertainty,
         "robust_multimodal_candidates": robust[["case", "parameter"]].to_dict(
             "records"

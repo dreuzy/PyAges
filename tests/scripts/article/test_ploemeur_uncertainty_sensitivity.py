@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -128,15 +129,40 @@ def test_historical_20_percent_default_is_retained(
     assert recorded == [tmp_path.resolve()]
 
 
-def test_canonical_20_artifacts_and_inventory_are_qualified():
-    count, mismatches = sensitivity._verify_manifest_artifacts(sensitivity.CANONICAL_20)
+def test_canonical_20_artifacts_and_inventory_are_qualified(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    canonical_20 = (
+        tmp_path / "article-1.0.2" / "campaign" / "ploemeur_shifted_exponential"
+    )
+    canonical_20.mkdir(parents=True)
+    artifact_hashes = {}
+    for index in range(sensitivity.EXPECTED_ARTIFACT_COUNT_20):
+        artifact = canonical_20 / f"artifact_{index:02d}.txt"
+        artifact.write_text(f"qualified artifact {index}\n", encoding="utf-8")
+        artifact_hashes[artifact.name] = sensitivity._sha256(artifact)
+    manifest = {
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "artifact_sha256": artifact_hashes,
+        "protocol": {
+            "model": "exp_shifted",
+            "relative_error": 0.20,
+            "pilot_steps": 2_000,
+            "chains": 5,
+            "production_steps_by_case": {"F09": 40_000, "F11": 40_000},
+            "burn_in": 5_000,
+        },
+    }
+    (canonical_20 / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(sensitivity, "CANONICAL_20", canonical_20)
+    monkeypatch.setattr(sensitivity, "RUNS_ROOT", tmp_path / "runs")
+
+    count, mismatches = sensitivity._verify_manifest_artifacts(canonical_20)
     assert count == sensitivity.EXPECTED_ARTIFACT_COUNT_20
     assert mismatches == []
 
     inventory = pd.DataFrame(sensitivity._inventory_rows())
-    canonical_row = inventory.loc[
-        inventory["path"] == str(sensitivity.CANONICAL_20)
-    ].iloc[0]
+    canonical_row = inventory.loc[inventory["path"] == str(canonical_20)].iloc[0]
     assert bool(canonical_row["canonical_compatible"])
     configurations = inventory.loc[inventory["kind"] == "configuration_only"]
     assert not configurations["canonical_compatible"].any()

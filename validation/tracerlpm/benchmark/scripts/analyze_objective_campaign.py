@@ -230,10 +230,10 @@ def _scientific_summary(merged: pd.DataFrame) -> dict[str, Any]:
     ):
         historical[method] = {
             "tau_absolute_error_median": float(
-                merged[f"{prefix}_tau_absolute_error"].median()
+                _column(merged, f"{prefix}_tau_absolute_error").median()
             ),
             "secondary_absolute_error_median": float(
-                merged[f"{prefix}_secondary_absolute_error"].median()
+                _column(merged, f"{prefix}_secondary_absolute_error").median()
             ),
             "boundary_hits": int(
                 _boolean(_column(merged, f"{prefix}_boundary_hit")).sum()
@@ -280,13 +280,17 @@ def _scientific_summary(merged: pd.DataFrame) -> dict[str, Any]:
             ),
         },
         "numerical_cost": {
-            "relative_l1_total_evaluations": int(merged["l1_evaluations"].sum()),
-            "relative_l2_total_evaluations": int(merged["l2_evaluations"].sum()),
+            "relative_l1_total_evaluations": int(
+                _column(merged, "l1_evaluations").sum()
+            ),
+            "relative_l2_total_evaluations": int(
+                _column(merged, "l2_evaluations").sum()
+            ),
             "relative_l1_total_case_runtime_seconds": float(
-                merged["l1_runtime_seconds"].sum()
+                _column(merged, "l1_runtime_seconds").sum()
             ),
             "relative_l2_total_case_runtime_seconds": float(
-                merged["l2_runtime_seconds"].sum()
+                _column(merged, "l2_runtime_seconds").sum()
             ),
             "slowest_relative_l2_cases": slowest,
         },
