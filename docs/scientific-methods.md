@@ -24,8 +24,12 @@ C(t;\theta)=\int_{0}^{T_{max}}K(t,\tau)\,dF_\theta(\tau),
 $\tau$ is water age in years, $F_\theta$ is the LPM transit-time probability
 measure, and $K(t,\tau)$ is the complete response supplied by the tracer at
 recharge date $t-\tau$. $K$ includes configured radioactive decay or in-situ
-production. $C$ and $K$ retain the concentration unit declared by the tracer;
-$F$ and all objective values are dimensionless.
+production. $C$ and $K$ retain the concentration unit declared by the tracer,
+whereas $F$ is dimensionless. Uncertainty-scaled and relative residual
+objectives are dimensionless. An absolute L1 objective retains the
+concentration unit and an absolute squared-L2 objective retains its square;
+those absolute objectives are scientifically comparable across observations
+only when their units and scales are commensurable.
 
 Observation units are explicit and must match the corresponding tracer unit
 exactly. This contract is checked once when the calibration or temporal-plot
@@ -176,7 +180,10 @@ E[T1(T\leq t)]
 The CDF's reflected normal term is evaluated in log space to avoid overflow
 for narrow distributions. The historical coordinate migration and result
 impact are in {doc}`scientific-migration-ig-decay`. The density convention
-follows Waugh and Hall (2002), [doi:10.1029/2000RG000101](https://doi.org/10.1029/2000RG000101).
+follows Waugh and Hall (2002),
+[doi:10.1029/2000RG000101](https://doi.org/10.1029/2000RG000101). This is a
+mathematical age-spectrum reference from atmospheric transport, not a
+groundwater field validation; see {doc}`reference/scientific-literature`.
 
 ## Objective and likelihood conventions
 

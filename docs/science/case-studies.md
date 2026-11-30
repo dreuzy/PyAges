@@ -9,6 +9,9 @@ documented workflows, not universally applicable preprocessing recipes.
 The Holten benchmark reproduces the four-bin interpretation of seven
 production wells sampled in April 2010. It uses four observables: $^3$H,
 corrected tritiogenic $^3$He, $^{85}$Kr, and $^{39}$Ar.
+The observations, four-bin comparison, and field interpretation come from
+Visser et al. (2013),
+[doi:10.1002/2013WR014012](https://doi.org/10.1002/2013WR014012).
 
 Scientific conventions:
 
@@ -36,6 +39,21 @@ so that they remain non-negative and sum to one. This article-specific helper
 is distinct from the generic finite-bin `shapefree_n_oldbin` LPM. The maintained
 example layout is described in {doc}`../examples/holten/README`.
 
+```{figure} ../figures/example_holten_four_bin_validation.png
+:alt: Four aligned panels compare PyAges posterior age fractions with Visser et al. values for seven Holten wells and the 0 to 20, 20 to 40, 40 to 60, and over 60 year classes.
+:width: 100%
+:name: holten-four-bin-validation
+
+Holten H4 comparison for seven wells. Blue points and horizontal bars are the
+PyAges posterior medians and central 10--90% intervals; orange diamonds are
+the Visser et al. (2013) fractions. Across the 28 fractions, the mean absolute
+difference is 0.00545, the RMSE is 0.00705, and the maximum absolute
+difference is 0.01799. Agreement qualifies this documented benchmark and its
+conventions; it does not turn the prescribed `>60 yr` end member into an exact
+310-year age class. Export provenance is recorded in
+`docs/figures/example_figures_provenance.json`.
+```
+
 The manuscript discusses a sensitivity experiment using a
 Dirichlet(1,1,1,1) prior. The fresh external campaign now includes its immutable
 manifest, retained chains, diagnostics and Figure C1. All diagnostic groups pass
@@ -45,9 +63,15 @@ Holten campaign.
 
 ## Ploemeur
 
-The Ploemeur demonstration uses CFC-11, CFC-12, and CFC-113 records from wells
-F09 and F11, with 20% relative observation uncertainty. It compares two
-inference problems per well:
+Ploemeur is a pumped fractured-rock observatory in Brittany. Its monitoring
+setting, instrumentation, and data-access context are described by the
+[H+ Ploemeur--Guidel observatory](https://hplus.ore.fr/en/ploemeur/). The
+PyAges dataset transformations and redistribution notes remain separately
+recorded in {doc}`../reference/data-provenance`.
+
+The demonstration uses CFC-11, CFC-12, and CFC-113 records from wells F09 and
+F11, with 20% relative observation uncertainty. It compares two inference
+problems per well:
 
 - calibration to every available observation in the monitoring record;
 - an independent calibration using only the 2014--2015 sampling window.
@@ -67,6 +91,22 @@ adopted model.
 The comparison measures the information supplied by different temporal
 sampling extents under one stationary LPM. It does not infer a time-varying age
 distribution and does not compare alternative LPM families for the site.
+
+```{figure} ../figures/example_ploemeur_record_comparison.png
+:alt: Six panels show CFC-11, CFC-12, and CFC-113 observations for Ploemeur wells F11 and F09 together with full-record and 2014 to 2015-only shifted-exponential calibration curves and uncertainty bands.
+:width: 100%
+:name: ploemeur-record-comparison
+
+Ploemeur observations and fitted latent responses for F11 (top) and F09
+(bottom). Black points carry the adopted 20% observation uncertainty; orange
+rings mark the observations used by the independent 2014--2015-only fits.
+Blue curves use each well's complete record and red curves use only that short
+window; shaded bands are posterior intervals of the latent modeled response,
+not posterior predictive intervals. At F09 the longer record resolves an
+ambiguity left by the short window. At F11 neither convergence nor posterior
+concentration removes persistent tracer-specific disagreement. Export
+provenance is recorded in `docs/figures/example_figures_provenance.json`.
+```
 
 ### Current F09 2010 executable qualification
 
@@ -90,8 +130,8 @@ described above.
 
 ### Prior-active and temporal executable qualifications
 
-Two additional development-branch profiles broaden software and scientific
-coverage without changing the interpretation of the historical benchmark:
+Two additional PyAges 1.0.2 profiles broaden software and scientific coverage
+without changing the interpretation of the historical benchmark:
 
 - the F09 2010 `ig_shifted` profile uses the canonical three-parameter uniform
   prior conditioned on the calibration ranges for initialization. It replaces

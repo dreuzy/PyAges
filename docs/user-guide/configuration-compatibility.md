@@ -18,7 +18,8 @@ as a new 1.0.2 result.
 
 You can identify the old syntax from the beginning of the YAML file:
 
-- `schema_version: 2` means the canonical PyAges 1.2 schema;
+- `schema_version: 2` means the intermediate development schema that preceded
+  the current 1.0.2 contract; it was not a separate supported release;
 - no `schema_version` means the older, workflow-specific 1.x layout;
 - `schema_version: 3` is already the current PyAges layout.
 
@@ -32,8 +33,8 @@ to be reviewed by a person.
 1. Create a fresh 1.0.2 example beside the study:
 
    ```bash
-   pyages new config migration-2-0
-   pyages new config migration-2-0-temporal --kind temporal
+   pyages new config migration-schema2
+   pyages new config migration-schema2-temporal --kind temporal
    ```
 
    The first command creates a single-date example; the second creates a
@@ -94,9 +95,9 @@ name instead of choosing one value arbitrarily.
 
 ## One or several MH chains
 
-PyAges 1.2 treated one chain as the absence of a `multichain` block and several
-chains as a separate optional engine. PyAges 1.0.2 uses one block for every
-positive chain count.
+The intermediate schema-2 implementation treated one chain as the absence of a
+`multichain` block and several chains as a separate optional engine. PyAges
+1.0.2 uses one block for every positive chain count.
 
 For example, this schema-2 fragment:
 
@@ -160,7 +161,7 @@ Apply these rules:
 - remove `monitor`. `display_traj` requests a trajectory figure for each
   production chain; low-level in-memory recording is not a YAML workflow
   option;
-- if an old multi-chain block relied on the 1.2 pilot default, write
+- if an old schema-2 multi-chain block relied on the pilot default, write
   `pilot.enabled: true` explicitly. The current default is `false`;
 - an old block with `multichain.enabled: false` was a one-chain run. Migrate it
   as `chains: 1` and discard the inactive nested multi-chain settings.
@@ -290,7 +291,8 @@ recorded `seed`.
 
 ## What numerical equality to expect
 
-A migrated file is not guaranteed to reproduce the exact 1.2 MH trajectory.
+A migrated file is not guaranteed to reproduce the exact schema-2 MH
+trajectory.
 PyAges 1.0.2 derives a production seed for chain 1 through the same seed plan as
 all other chains, and `bounds_stratified` is now also the one-chain default.
 

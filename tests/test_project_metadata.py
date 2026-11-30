@@ -228,6 +228,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "check_qualified_docstrings.py",
             "clean_release_artifacts.py",
             "generate_test_inventory.py",
+            "sync_documentation_figures.py",
         },
     }
 

@@ -12,12 +12,13 @@ checkout may be ahead of the last successful online build; the exact
 documentation for uncommitted work is the version under `docs/` in that
 checkout.
 
-Project status: **release candidate** (`1.0.2`). This source line includes the
-latest configuration, calibration, reporting, and code-quality work while
-retaining the `1.0.2` release identity. Public interfaces, scientific workflows,
-and validation gates are documented and tested. Each public release source is
-identified by its exact annotated Git tag; an untagged checkout must also be
-identified by its exact Git commit.
+Project version: **PyAges 1.0.2**. This is the single current release identity
+for the configuration, calibration, reporting, extension, and code-quality work
+in this source tree. Earlier development labels for parts of this work are
+obsolete: they do not identify a separate supported release. Public interfaces,
+scientific workflows, and validation gates are documented and tested. The exact
+source used for a calculation must be identified by the annotated `1.0.2` tag,
+or by its Git commit when the checkout contains later 1.0.2 work.
 
 Developing from source? Start with the
 [ten-minute developer setup](docs/dev/getting-started.md) and then follow the
@@ -43,7 +44,7 @@ version-specific DOI
 [`10.5281/zenodo.22150863`](https://doi.org/10.5281/zenodo.22150863). See the
 [citation guidance](docs/reference/citation.md) for the distinction between
 the archived `1.0` campaign, the published `1.0.1` maintenance release, and
-the current `1.0.2` candidate. Release changes are recorded in the
+the current `1.0.2` source release. Release changes are recorded in the
 [changelog](CHANGELOG.md) and the current
 [configuration reference](docs/user-guide/configuration.md).
 
@@ -67,10 +68,10 @@ Or activate it on macOS/Linux:
 source .venv/bin/activate
 ```
 
-Then install the latest published stable release from PyPI:
+Install the current PyAges 1.0.2 source from this checkout:
 
 ```bash
-python -m pip install "pyages==1.0.1"
+python -m pip install .
 ```
 
 The separate `install/environment.yml` file records the Python 3.12 /
@@ -88,9 +89,10 @@ pyages check
 The distribution, Python import, and command all use the single identifier
 `pyages`. The wheel contains the reusable library, its CLI,
 and core model data. Repository examples and site studies remain in the Git
-source tree. The `1.0.1` release is available from
-[PyPI](https://pypi.org/project/pyages/1.0.1/). To evaluate the `1.0.2`
-candidate before publication, install this checkout with `python -m pip install .`.
+source tree. PyPI still serves `1.0.1` until the separate package-index
+publication of 1.0.2 is complete; that availability lag does not change the
+version of this source tree. The older distribution is available from
+[PyPI](https://pypi.org/project/pyages/1.0.1/).
 
 Use `python -m pip install pyages` when deliberately selecting the newest
 published compatible release. Prerelease artifacts, if any, require an

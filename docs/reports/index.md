@@ -1,19 +1,30 @@
-# Scientific Reports and Change Records
+:orphan:
 
-These documents record numerical qualifications, scientific migrations, and
-methodological decisions that affect interpretation or reproducibility. They
-are evidence for reviewers and maintainers, not step-by-step user guides.
+# Audit trail for reviewers and maintainers
 
-Each report states its scope and date. Generated or machine-specific evidence
-may live outside the versioned documentation; the report must identify where
-that evidence can be reproduced.
+This material preserves dated evidence behind PyAges 1.0.2. It is intentionally
+absent from the normal Read the Docs navigation: users should follow the user
+guide and scientific reference instead.
 
-The active user and scientific references are written in English. Historical
-reports retain their language of record, including French, so that reviewed
-reasoning is not silently rewritten. Use the current thematic pages under
-`science/` for normative conventions; reports may describe superseded states.
+The audit history has four broad stages:
+
+1. define or correct a scientific and numerical convention;
+2. compare calculations with analytical, published, or independently generated
+   reference values;
+3. run the relevant tests and preserve diagnostics, inputs, and software
+   identity;
+4. summarize the accepted behavior in the current thematic documentation.
+
+Start with {doc}`documentation_1_0_2_reaudit_2026-11-30` for the documentation
+status, {doc}`forward_qualification_2026-08-27` for the forward calculation,
+{doc}`multichain-mh-qualification-2026-08-31` for the maintained multi-chain
+examples, and {doc}`reproduction_campaign_status_2026-08-27` for article
+reproduction. The remaining records are retained for detailed review and
+software maintenance. They may describe an older state and are not user
+instructions.
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 
 ../scientific-migration-ig-decay
@@ -21,6 +32,7 @@ reasoning is not silently rewritten. Use the current thematic pages under
 ../pyages-tracerlpm-targeted-comparison
 mh_proposal_qualification
 scientific_documentation_audit
+documentation_1_0_2_reaudit_2026-11-30
 documentation_remaining_work_audit_2026-08-26
 comments_documentation_reaudit_2026-08-26
 convolution_grid_sensitivity_2026-08-26

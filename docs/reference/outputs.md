@@ -252,9 +252,9 @@ the temporal mode/case and model without duplicating them in every sample row.
 ## MH chain artifacts
 
 ```{note}
-In the next-major development source, one-chain and multi-chain runs use the
-same auditable layout. The standard root posterior files remain available for
-one chain, so downstream readers do not need to open the chain subdirectory.
+In PyAges 1.0.2, one-chain and multi-chain runs use the same auditable layout.
+The standard root posterior files remain available for one chain, so downstream
+readers do not need to open the chain subdirectory.
 ```
 
 The MH calibration directory keeps every production chain separate before any

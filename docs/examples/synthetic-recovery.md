@@ -16,6 +16,28 @@ The generation settings define:
 | Relative observation error | 4% |
 | Random seed | 12345 |
 
+The manuscript's broader shifted-exponential campaign makes the main
+identifiability issue visible. In the selected exact synthetic case, many
+paired values of the exponential mean $\mu$ and delay $t_0$ lie along the same
+low-objective ridge, while their sum (the mean transit time, MTT) is much more
+tightly constrained.
+
+```{figure} ../figures/example_shifted_exponential_identifiability.png
+:alt: Three panels showing a negatively correlated shifted-exponential posterior ridge, the separate mu and delay marginal densities, and the narrower mean-transit-time posterior.
+:width: 100%
+:name: shifted-exponential-identifiability
+
+Shifted-exponential case 9 ($\mu=10$ yr, $t_0=30$ yr, MTT $=40$ yr). Panel A
+overlays paired posterior samples on the objective surface; panel B shows the
+two marginal parameter distributions; panel C shows the row-wise MTT
+posterior. The target is marked by dotted lines or a star, and horizontal bars
+show central 10--90% intervals. The retained samples have Pearson
+$r=-0.9711$ between $\mu$ and $t_0$; the MTT median is 40.27 yr with a
+37.90--43.74 yr interval. This is one qualified synthetic case, not a general
+guarantee of identifiability. The exact reviewed export and generator are
+recorded in `docs/figures/example_figures_provenance.json`.
+```
+
 ## Run
 
 From a source checkout with PyAges installed:

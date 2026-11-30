@@ -3,22 +3,32 @@
 PyAges is a groundwater age-dating toolkit built around environmental tracers,
 lumped-parameter models (LPMs), convolution, and calibration workflows.
 
-The documentation is organized by audience: start with the user guide to run
-PyAges and use the scientific and architecture pages to understand its
-contracts. {doc}`Scientific reports <reports/index>` and
-{doc}`archived notes <archive/index>` remain available for traceability but
-are separated from task-oriented instructions because they are not user
-guides.
+The documentation is deliberately layered: short task-oriented routes sit in
+front of detailed scientific, API, validation, and maintenance references.
+Choose the smallest route that answers the current question:
 
-Contributors should start with the {doc}`developer quickstart
-<dev/getting-started>` and then use the {doc}`code tour <dev/code-tour>` to
-locate a focused implementation and test surface.
+| Goal | Start here | Continue with |
+| --- | --- | --- |
+| Install and run a first case | {doc}`user-guide/tutorial` | {doc}`user-guide/configuration` and {doc}`reference/outputs` |
+| Apply PyAges to data | {doc}`user-guide/index` | {doc}`examples/index` and {doc}`science/forward-model` |
+| Audit equations and interpretation | {doc}`scientific-overview` | {doc}`scientific-methods`, {doc}`science/lpm-reference`, and {doc}`science/validation` |
+| Extend or call the API | {doc}`user-guide/extending` | {doc}`reference/public-api` and {doc}`api/index` |
+| Contribute to the code | {doc}`dev/getting-started` | {doc}`dev/code-tour`, {doc}`dev/testing`, and {doc}`dev/ci` |
+
+The detailed scientific pages are intentionally long because a calculation
+needs explicit equations, assumptions, units, defaults, provenance, and
+limits. Dated audit reports and exploratory notes remain available through
+direct links from the relevant pages and repository history, but are not part
+of the normal Read the Docs navigation.
 
 PyAges 1.0.2 provides a
 {doc}`multi-chain MH qualification workflow <user-guide/multichain-mh>` with
 maintained synthetic, single-date, prior-active, and temporal profiles.
+The {doc}`scientific workflow diagram <figures/figure1_overview>` gives a
+one-page map of how inputs, forward calculations, inference methods, and
+evidence fit together.
 
-## Recent developments in the current source line
+## Capabilities included in PyAges 1.0.2
 
 - {doc}`Extended continuous LPM families <examples/extended-lpm-families>`
   introduces bounded beta, generalized gamma, explicitly truncated Lomax, and
@@ -80,7 +90,7 @@ architecture
 :caption: Examples and Reference
 
 examples/index
-studies/index
+Field-site applications <studies/index>
 reference/index
 api/index
 ```
@@ -90,12 +100,4 @@ api/index
 :caption: Development
 
 dev/index
-```
-
-```{toctree}
-:maxdepth: 1
-:hidden:
-
-reports/index
-archive/index
 ```

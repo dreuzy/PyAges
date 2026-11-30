@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "figures": [
+    {
+      "documentation_file": "example_shifted_exponential_identifiability.png",
+      "source_campaign": "reviewer-rc1-m4-postprocessing-1.0.2-20261129-171624",
+      "source_file": "figure2_revised.png",
+      "source_generator": "scripts/article/postprocess_shifted_exponential_geometry.py",
+      "sha256": "b8650b1d183387d0795272065088e4280a512b2798110ebc8304c0040cdada37"
+    },
+    {
+      "documentation_file": "example_holten_four_bin_validation.png",
+      "source_campaign": "article-1.0.2/article_package",
+      "source_file": "figures/figure3_holten_h4.png",
+      "source_generator": "scripts/article/run_final_holten_h4.py",
+      "sha256": "f701356ee52d0de6160d56a24183df2b7ebaa655766e62884b176d37a3b866dd"
+    },
+    {
+      "documentation_file": "example_ploemeur_record_comparison.png",
+      "source_campaign": "article-1.0.2/article_package",
+      "source_file": "figures/figure4_ploemeur_shifted_exponential.png",
+      "source_generator": "scripts/article/run_ploemeur_shifted_exponential_final.py",
+      "sha256": "2505d3c140d93768196821da1c3a59f883063e69685c54b326314e313dfe7328"
+    }
+  ]
+}

@@ -5,6 +5,11 @@ tracer observations. It combines tracer recharge histories with lumped
 parameter models (LPMs), predicts concentrations by convolution, and calibrates
 model parameters against measurements.
 
+The groundwater LPM framework and its interpretation are described by
+Małoszewski and Zuber (1982), Cook and Herczeg (2000), and the practical USGS
+TracerLPM manual of Jurgens et al. (2012). Full citations and guidance on what
+each source supports are in {doc}`reference/scientific-literature`.
+
 This overview summarizes the workflow. The pages below define the scientific
 contract in enough detail to interpret and audit a calculation. They are
 aligned with revision v14 of the PyAges v1.0 manuscript and checked against the
@@ -13,15 +18,20 @@ identified as validation records rather than general software guarantees.
 
 ## Forward model
 
-For an observation date $t$, the modeled concentration is conceptually
+For an observation date $t$, the implemented modeled concentration is
 
 ```{math}
-C(t) = \int_0^\infty C_{in}(t-\tau)\,g(\tau;\theta)\,d\tau,
+C(t;\theta)=\int_0^{T_{max}}K(t,\tau)\,dF_\theta(\tau),
+\qquad T_{max}=t-t_{min},
 ```
 
-where $C_{in}$ is the tracer input history, $g$ is the LPM transit-time
-distribution, $\theta$ contains the LPM parameters, and $\tau$ is water age.
-Radioactive decay and in-situ production are part of the tracer response.
+where $K$ is the complete tracer response, $F_\theta$ is the LPM probability
+measure, $\theta$ contains the LPM parameters, and $\tau$ is water age.
+Radioactive decay and in-situ production are part of $K$. The upper limit is
+set by the oldest available recharge date $t_{min}$: older probability mass
+contributes zero and is not renormalized. Writing the operator against a
+probability measure also covers exact Dirac ages and mixed discrete--continuous
+models without pretending that every LPM has an ordinary density.
 
 The implementation selects an integration strategy from the probability
 measure exposed by the LPM:
@@ -51,13 +61,15 @@ model contract.
 `CalibrationProblem` prepares the forward model and objective from observations
 and an LPM type. A calibration method then searches that problem:
 
-- Simplex provides deterministic optimization;
-- Metropolis-Hastings provides posterior sampling with explicit burn-in,
+- `invert_lpm()` provides explicit deterministic L1 or squared-L2 inversion;
+- Simplex/FUQ provide the maintained search and uncertainty-sampling path;
+- Metropolis--Hastings provides posterior sampling with explicit burn-in,
   thinning, prior, likelihood, and proposal settings.
 
-Results are sample tables (`LpmSampleTable`) from which summary statistics, selected
-LPMs, diagnostics, and figures are derived. Randomized qualification paths use
-fixed generators or recorded seeds.
+Search and posterior results use paired rows: parameters and quantities derived
+from them must stay together when computing summaries. `LpmSampleTable` is the
+shared sample container for the relevant methods. Randomized qualification
+paths use fixed generators or recorded seeds.
 
 The exact equations, units, finite-window convention, objective transformations,
 and Metropolis-Hastings acceptance rule are specified in

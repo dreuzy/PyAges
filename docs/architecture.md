@@ -139,9 +139,17 @@ contract. Supported Python imports and the deprecation policy are listed in
 {doc}`reference/public-api`.
 
 The maintained diagrams below summarize package dependencies and runtime flow.
+The {ref}`developer-run-sequence` adds the complementary UML-style call
+sequence from the CLI to result publication. Together these views answer three
+different questions: which areas may depend on one another, how scientific data
+move through a calculation, and which layer calls the next one.
+
 Exhaustive UML class diagrams are intentionally omitted: they duplicate the API
 reference, expose private details, and become stale without improving
-understanding of this pipeline-oriented design.
+understanding of this pipeline-oriented design. Use the generated
+{doc}`api/index` for object-level inheritance and signatures. Add a focused
+class diagram only when it clarifies a stable public or contributor contract
+that cannot be understood from those signatures and the extension procedure.
 
 ## Package dependency diagram
 

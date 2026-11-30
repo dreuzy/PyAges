@@ -5,7 +5,11 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
-## Unreleased
+## 1.0.2 - 2026-11-30
+
+PyAges 1.0.2 is the single current release identity. It includes all changes
+listed in this section, including work that previously carried intermediate
+development version labels.
 
 ### Added
 
@@ -83,9 +87,9 @@ Before 1.0, incompatible public changes are identified explicitly below.
   named construction snapshot, and decomposed deterministic inversion and CLI
   override orchestration into focused internal operations.
 
-## 1.0.2 - 2026-11-29
+### Core 1.0.2 release work
 
-### Added
+#### Added
 
 - Added the public deterministic `pyages.calibration.invert_lpm()` interface,
   explicit absolute, relative, or uncertainty-scaled L1/L2 objectives, bounded
@@ -127,7 +131,7 @@ Before 1.0, incompatible public changes are identified explicitly below.
   temporal examples. Isolated boundary tests install generated and maintained
   providers and exercise both workflow kinds.
 
-### Changed
+#### Changed
 
 - Removed the internal MH target adapter and class-only LPM registry lookup.
   The sampler now consumes `PosteriorTarget` directly while preserving the
@@ -164,7 +168,7 @@ Before 1.0, incompatible public changes are identified explicitly below.
   and packaging guidance.
 - Promoted `LpmBase`, `LpmScipy`, and `ConvolutionStrategy` to the stable
   `pyages.lpm` facade used by external packages, and raised generated plugin
-  requirements to the first compatible PyAges candidate, version 1.0.2.
+  requirements to the first compatible PyAges release, version 1.0.2.
 - Added plugin publication metadata, negative registry and checker contracts,
   and a real single-date workflow test that records installed-provider and
   parameter-file provenance in the terminal manifest.
@@ -173,10 +177,10 @@ Before 1.0, incompatible public changes are identified explicitly below.
   error, side-effect, and scientific-scope explanations; added a dated audit
   report covering the verified extension boundary and remaining limits.
 
-### Changed
+#### Changed
 
 - Integrated the configuration, calibration, reporting, and code-quality work
-  selected for the 1.0.2 release candidate, with synchronized package,
+  selected for the 1.0.2 release, with synchronized package,
   citation, documentation, and release-validation metadata.
 - Refreshed the qualified runtime constraints for PyYAML, Click, and Pydantic
   after reviewing the corresponding Dependabot update group.
@@ -191,14 +195,14 @@ Before 1.0, incompatible public changes are identified explicitly below.
   workflows so Pyright validates the pandas 3.1 environment consistently on
   Windows and Linux.
 
-### Security
+#### Security
 
 - Raised the optional JupyterLab minimum and qualified constraint from 4.6.3
   to 4.6.6 to include upstream security fixes while remaining on the 4.x line.
 - Raised the qualified Setuptools bootstrap version from 84.0.0 to 84.1.0 to
   address `GHSA-xmj3-9gf7-h52w` reported by the dependency audit.
 
-### Added
+#### Added
 
 - Added an explicit `not_applicable` MH qualification status for a run with one
   chain, where inter-chain R-hat and ESS diagnostics have no statistical
@@ -209,7 +213,7 @@ Before 1.0, incompatible public changes are identified explicitly below.
   paths, seeds, temporal priors, Python API replacements, and expected
   stochastic differences.
 
-### Changed
+#### Changed
 
 - Routed one-chain and multi-chain MH workflows through the same auditable
   orchestration and result writer. Every MH run now records its production
@@ -272,7 +276,7 @@ Before 1.0, incompatible public changes are identified explicitly below.
   `article_reproduction` namespace; current workflows continue to use only the
   canonical MH diagnostics.
 
-### Removed
+#### Removed
 
 - Removed the deprecated flattened `LauncherParams`, single-date
   `load_params()`/`load_params_payload()`, LPM `load_params()`, and module-level
@@ -297,9 +301,12 @@ Before 1.0, incompatible public changes are identified explicitly below.
 - Removed three disabled HYP-26-0172 experiment aliases and their unreferenced
   configurations; maintained examples now select an active primary experiment.
 
-## 1.2.0 - 2026-09-06
+### Earlier development work incorporated into 1.0.2
 
-### Added
+The following work was completed during intermediate development and is part of
+1.0.2. It does not define a separate supported release.
+
+#### Added
 
 - Added explicit `observation_key` alignment for model-space reference tables,
   including replicate keys such as `#0` and `#1`, plus a deterministic
@@ -345,7 +352,7 @@ Before 1.0, incompatible public changes are identified explicitly below.
   a non-destructive `pyages config migrate` command, and `pyages new config`
   self-contained synthetic quickstarts that work from an installed wheel.
 
-### Deprecated
+#### Deprecated
 
 - Retained the deprecated module-level LPM parameter helpers
   `get_calibration_ranges()`, `get_domains()`, and `get_init()` for 1.x
@@ -355,9 +362,9 @@ Before 1.0, incompatible public changes are identified explicitly below.
 - Retained the 1.0.1 `LauncherParams`, single-date `load_params*()`, LPM
   `load_params()`, temporal `lpm_models.list`, and `pyages run --transient`
   interfaces as deprecated 1.x compatibility aliases. Their canonical
-  replacements are documented in the 1.2 compatibility guide.
+  replacements are documented in the configuration compatibility guide.
 
-### Removed
+#### Removed
 - Removed the ambiguous LPM parameter name `bounds` from parameter YAML,
   `LPMParameterDefinition`, and the module-level helpers. Use `domain` for
   mathematical validity and `calibration_range` for the finite calibration
@@ -367,7 +374,7 @@ Before 1.0, incompatible public changes are identified explicitly below.
   `_contained_path` compatibility alias. Staged-run journals now use the
   strict schema version 4.
 
-### Changed
+#### Changed
 
 - CLI migration and template commands now publish complete text files through
   one atomic writer with explicit create-only or overwrite semantics. New

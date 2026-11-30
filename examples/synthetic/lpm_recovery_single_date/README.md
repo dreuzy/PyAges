@@ -29,7 +29,7 @@ is useful for inspecting the workflow but is not a convergence qualification.
 
 ## Multi-chain scientific qualification
 
-The development branch also contains a canonical multi-chain profile:
+PyAges 1.0.2 also contains a canonical multi-chain profile:
 
 ```bash
 pyages run examples/synthetic/lpm_recovery_single_date/lpm_recovery_single_date_multichain.yaml

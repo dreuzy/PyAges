@@ -1,5 +1,11 @@
 # LPM Scientific Reference
 
+This page defines the exact distributions implemented by PyAges. For the
+hydrogeological meaning and limitations of choosing an LPM, consult
+Małoszewski and Zuber (1982), Jurgens et al. (2012), and Eberts et al. (2012)
+through {doc}`../reference/scientific-literature`. A mathematically available
+family is not automatically appropriate for a particular well or aquifer.
+
 Lumped-parameter models describe the distribution of groundwater transit time
 $T$. The keys below are the names accepted by the PyAges model registry. Runtime
 availability remains discoverable with `pyages list lpms`.

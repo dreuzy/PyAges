@@ -63,6 +63,7 @@ Use this narrower reading process:
 This turns the code tour into a sequence of small questions: “What enters this
 function?”, “What comes out?”, and “What observable state may it change?”
 
+(developer-run-sequence)=
 ## From the command line to a workflow
 
 A user starts a calculation with:
@@ -83,6 +84,49 @@ YAML file supplied by the user
   -> plots and tables produced
   -> result manifest written and completed result directory published
 ```
+
+The following UML-style sequence shows which layer owns each transition. It is
+intentionally a call-level map rather than a diagram of every private helper.
+The loop represents independent prepared problems for each enabled method and,
+inside MH, for each stage or chain.
+
+```{mermaid}
+sequenceDiagram
+  actor User
+  participant CLI as pyages CLI
+  participant Config as config loading
+  participant Workflow as workflow runner
+  participant Runtime as calibration runtime
+  participant Core as scientific core
+  participant Report as reporting
+  participant Result as result lifecycle
+
+  User->>CLI: pyages run CONFIG
+  CLI->>Config: read YAML and identify workflow
+  Config-->>CLI: mapping plus workflow kind
+  Note over CLI,Config: CLI overrides leave the source YAML unchanged
+  CLI->>Workflow: run single-date or temporal workflow
+  Workflow->>Config: validate strict schema 3 and resolve paths
+  Config-->>Workflow: typed configuration
+  Workflow->>Runtime: run_calibration_methods(request)
+  Runtime->>Core: CalibrationProblem.prepare()
+  loop Each method or MH stage/chain
+    Runtime->>Core: clone_prepared() and run selected method
+    Core-->>Runtime: typed result and diagnostics
+  end
+  Runtime-->>Workflow: CalibrationRunResults
+  Workflow->>Report: render completed typed results
+  Report-->>Workflow: tables and optional figures
+  Workflow->>Result: write manifest last
+  Workflow->>Result: publish staged result tree
+  Result-->>Workflow: final result directory
+  Workflow-->>CLI: final result directory
+  CLI-->>User: location or explicit failure
+```
+
+The two workflow branches differ while they construct their contexts and
+temporal cases. They converge on the same calibration runtime and result types,
+which is why the diagram shows one shared path after the runner.
 
 At each arrow, the same user request is represented in a form better suited to
 the next layer:
@@ -469,6 +513,7 @@ change. They describe the reliability of the sampling process; they do not by
 themselves prove that the selected LPM is the correct scientific model or that
 the observations are free from bias.
 
+(developer-common-changes)=
 ## Where to make common changes
 
 The final column shows a focused test command. Running only the closest tests

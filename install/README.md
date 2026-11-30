@@ -81,17 +81,17 @@ conda install -c conda-forge spyder imageio ffmpeg av imageio-ffmpeg
 ```
 
 The distribution, import package, and CLI share the same `pyages` name. The
-latest stable distribution currently published is
-[`1.0.1` on PyPI](https://pypi.org/project/pyages/1.0.1/) and can be installed
-with:
+current source version is `1.0.2`; install it from the repository checkout with:
 
 ```bash
-python -m pip install "pyages==1.0.1"
+python -m pip install .
 pyages check
 ```
 
-This repository prepares the `1.0.2` maintenance release. Use the editable
-commands above to exercise that version before publication or to qualify an
-exact source checkout. The `--pre` flag is needed only when deliberately
-installing a published beta or release-candidate version. Python code continues
-to use `import pyages`.
+PyPI still serves
+[`1.0.1`](https://pypi.org/project/pyages/1.0.1/) until publication of the
+1.0.2 distribution is complete. This package-index lag does not define a
+different current source version. Use the editable commands above when
+developing or qualifying an exact checkout. The `--pre` flag is needed only
+when deliberately installing a published prerelease. Python code continues to
+use `import pyages`.

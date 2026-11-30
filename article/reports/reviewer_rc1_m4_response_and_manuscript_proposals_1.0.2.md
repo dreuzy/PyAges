@@ -7,6 +7,26 @@ working response-letter source on 29 November 2026. The numerical content is
 based exclusively on read-only post-processing of the canonical PyAges 1.0.2
 shifted-exponential chains; no MCMC chain was rerun.
 
+Formatting convention for submission-facing reuse: the reviewer comment is
+shown in blue, while the author response and evidence remain in the normal text
+colour.
+
+## Reviewer comment
+
+<div style="color: #0000FF;">
+
+The manuscript repeatedly discusses non-uniqueness, commonly referred to as
+equifinality in hydrology. However, the posterior characteristics associated
+with this phenomenon are not sufficiently explored. Equifinality may manifest
+as strong parameter correlations, broad posterior regions, or multimodal
+distributions. I suggest presenting additional figures demonstrating marginal
+and bivariate posterior distributions to better illustrate parameter
+equifinality and potential multimodality.
+
+See DOI: 10.1002/2017WR020906.
+
+</div>
+
 ## Recommended editorial scope
 
 The current r019 manuscript already contains the central uncertainty result:
@@ -121,31 +141,28 @@ Otherwise it should remain in the archive.
 
 ## Draft response to Reviewer 1, major comment 4
 
-The wording below summarizes the supplied scientific request; the reviewer's
-original wording should be pasted above it verbatim in the final response
-letter.
+The response below follows the official reviewer wording reproduced above.
 
-> **Response.** We thank the reviewer for asking us to characterize the
-> posterior geometry of the shifted-exponential benchmark more explicitly. We
-> performed a new, fully reproducible post-processing analysis of the retained
-> samples from the canonical PyAges 1.0.2 campaign. No MCMC chain was rerun.
-> For each of the 19 configurations, we pooled only the five final
-> manifest-selected chains after the campaign burn-in, calculated
-> MTT = μ + t0 for each paired posterior draw, and retained the canonical
-> split-R-hat and ESS diagnostics. We also verified that case 10 uses only the
-> five final 20,000-iteration chains and that the superseded 10,000-iteration
-> chains are not counted twice.
+> **Response.** We characterized the posterior geometry of the
+> shifted-exponential benchmark by post-processing the retained samples from
+> the canonical PyAges 1.0.2 campaign; no MCMC chain was rerun. For each of the
+> 18 ordinary configurations, the analysis uses the five final
+> 10,000-iteration chains and 39,995 retained samples. Case 10 uses only the
+> five final chains extended to 20,000 iterations, yielding 79,995 retained
+> samples; the superseded 10,000-iteration chains are not counted twice. We
+> calculated MTT = μ + t0 for each paired posterior draw and retained the
+> canonical split-R-hat and ESS diagnostics.
 >
 > The new analysis shows a strong negative dependence between μ and t0. Across
 > the 19 configurations, the median Pearson correlation is -0.951 and the
 > median Spearman correlation is -0.949. The median posterior standard
-> deviations relative to the generating values are 32.1 % for μ, 26.6 % for
-> t0, and 8.6 % for MTT; the corresponding median relative half-widths of the
-> central 10-90 % intervals are 40.8 %, 34.2 %, and 11.0 %. Thus, μ and t0 can
+> deviations relative to the generating values are 32.1% for μ, 26.6% for
+> t0, and 8.6% for MTT; the corresponding median relative half-widths of the
+> central 10–90% intervals are 40.8%, 34.2%, and 11.0%. Thus, μ and t0 can
 > compensate along an equifinal ridge, while their row-wise sum is much better
 > constrained. For the representative case shown in revised Figure 2
 > (μ = 10 yr, t0 = 30 yr), Pearson r = -0.9711 and the MTT posterior median is
-> 40.27 yr with a central 10-90 % interval of 37.90-43.74 yr.
+> 40.27 yr with a central 10–90% interval of 37.90–43.74 yr.
 >
 > We also screened the pooled and chain-specific marginal distributions for
 > separated modes using KDEs with explicit bandwidth sensitivity, and examined

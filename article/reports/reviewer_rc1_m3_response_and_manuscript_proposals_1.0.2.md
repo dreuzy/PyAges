@@ -3,8 +3,25 @@
 Date: 29 November 2026
 
 Status: scientific analysis complete; integrated into the tracked manuscript
-revision r021 and the working response-letter source. The verbatim reviewer
-comment and final supplementary numbering still require author confirmation.
+revision r021 and the working response-letter source. The final supplementary
+numbering still requires author confirmation.
+
+Formatting convention for submission-facing reuse: the reviewer comment is
+shown in blue, while the author response and evidence remain in the normal text
+colour.
+
+## Reviewer comment
+
+<div style="color: #0000FF;">
+
+Table 3 indicates that PyAges and TracerLPM exhibit different advantages under
+different experimental conditions. The authors should further explain the
+reasons for these differences, particularly why one toolkit achieves better
+parameter recovery in certain cases but performs worse in others. The
+influence of the optimization methods and objective functions should also be
+discussed.
+
+</div>
 
 ## Scientific conclusion
 
@@ -67,6 +84,5 @@ loss function or software globally.
 
 ## Author validation still required
 
-Replace the summarized reviewer request with its verbatim wording and approve
-the final numbering and placement of Table B3 and Figure B1. No additional
-simulation is required for this comment.
+Approve the final numbering and placement of Table B3 and Figure B1. No
+additional simulation is required for this comment.

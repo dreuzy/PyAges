@@ -1,17 +1,25 @@
 # Version, manuscript, citation, and DOI identity
 
-PyAges uses one immutable release identity for the final article campaign:
+## Current release identity
 
-- the article-campaign Python package and CLI version is ``1.0``;
-- the reviewed Git tag is exactly ``1.0`` (without a ``v`` prefix);
-- ``CITATION.cff``, the changelog, the scientific archive, and the Zenodo
-  bundle must all report ``1.0``;
-- every calculation also records the immutable Git commit used for its stage.
+PyAges has one current release identity: ``1.0.2``. The following values must
+agree:
 
-The campaign became citable as ``1.0`` only after the exact clean, reviewed
-campaign commit was tagged ``1.0`` and its release/archive gates passed.
-Subsequent maintenance releases use a new patch version and tag, such as
-``1.0.1``; they never move the campaign tag or rewrite its archived evidence.
+- `pyages/_version.py`, the installed package, and `pyages --version`;
+- `CITATION.cff` and the current changelog heading;
+- the version accepted by the article campaign launcher;
+- the exact annotated Git tag used to publish or reproduce the current
+  release.
+
+For the maintained source line these all use ``1.0.2``. Every calculation also
+records the exact Git commit and environment used. A checkout containing later
+unreleased work may still report ``1.0.2``; in that case the commit is required
+to distinguish it from the annotated release.
+
+A former ``2.0.0`` development label was an error, not a separate supported
+release line. It must not be used for citation, compatibility policy, article
+reproduction, or new artifacts. The functionality developed under that label
+is included in ``1.0.2``.
 
 The project uses one canonical identity: the display name is ``PyAges`` and
 the distribution, import package, and command are all ``pyages``. Therefore
@@ -19,23 +27,39 @@ the distribution, import package, and command are all ``pyages``. Therefore
 to this project. Former ``PyAge`` names are historical only and are not public
 compatibility aliases.
 
-## Reuse of the tag name
+## Historical release identities
+
+Earlier releases remain immutable provenance records, not active development
+lines:
+
+- ``1.0`` identifies the published historical article archive and its reviewed
+  source tag;
+- ``1.0.1`` identifies its subsequent maintenance release;
+- neither tag is moved or rewritten when ``1.0.2`` changes.
+
+The historical ``1.0`` campaign became citable only after its clean, reviewed
+commit was tagged and its release/archive gates passed. Its manifests keep the
+version and commit that actually generated or accepted each retained result;
+they are not relabelled as ``1.0.2``.
+
+### Historical reuse of the `1.0` tag name
 
 An earlier misleading ``1.0`` tag was deleted on 27 August 2026. Its former
 target remains identifiable as commit
 ``5af69268da4ed1e22cc5307eac8d6f46522f8ade`` and is retained in the historical
-article manifests as ``legacy_pre_refactor_commit``.
+article manifests as ``legacy_pre_refactor_commit``. This history explains the
+extra tag/commit checks for the archived ``1.0`` campaign; it is not a reason to
+use ``1.0`` for current work.
 
-The release decision now assigns the exact tag ``1.0`` to the new reviewed
-stable commit. Because some clones may have cached the deleted tag, the commit
-hash is always recorded alongside the tag. Before running or publishing the
-campaign, verify locally and remotely that ``1.0`` resolves to the same clean
-commit. Never force-move the new tag after publication.
+Because some clones may have cached the deleted tag, the historical commit hash
+is always recorded alongside ``1.0``. When reconstructing that archive, verify
+locally and remotely that the tag resolves to the reviewed clean commit. Never
+force-move any published release tag.
 
 Historical case manifests keep ``release_tag: null`` and
 ``requested_stable_tag: null`` because they describe older calculations. They
-must not be rewritten. The fresh campaign manifest and archive record the new
-``1.0`` tag, version, and per-stage commits.
+must not be rewritten. A fresh ``1.0.2`` campaign writes a new manifest and
+records the ``1.0.2`` tag, version, and per-stage commits.
 
 ## DOI rule
 
@@ -44,19 +68,19 @@ The published article archive has version-specific DOI
 concept DOI
 [`10.5281/zenodo.22150862`](https://doi.org/10.5281/zenodo.22150862). Cite the
 version DOI for the immutable `1.0` campaign. These identifiers do not describe
-the later `1.0.1` maintenance release.
+the later `1.0.1` or current `1.0.2` releases.
 
-No placeholder or anticipated DOI belongs in ``CITATION.cff``. Reserve the
-Zenodo DOI before building the final reader-facing bundle and pass it through
-``--doi``. Add a DOI to ``CITATION.cff`` only when it identifies the same
-immutable source release and its landing metadata has been checked. If the
-manuscript has a separate DOI, pass it as ``--article-doi`` and record it as an
-article relationship rather than as the software identifier.
+The current ``CITATION.cff`` therefore identifies ``1.0.2`` without reusing the
+``1.0`` version DOI. No placeholder or anticipated DOI belongs in that file.
+Add a DOI only when it identifies the same immutable source release and its
+landing metadata has been checked. If the manuscript has a separate DOI, pass
+it as ``--article-doi`` and record it as an article relationship rather than as
+the software identifier.
 
-For the stable article archive:
+For a new ``1.0.2`` archive:
 
-1. qualify the exact source commit and create the annotated tag ``1.0``;
-2. verify that local and remote ``1.0`` resolve to that commit;
+1. qualify the exact source commit and use the annotated tag ``1.0.2``;
+2. verify that local and remote ``1.0.2`` resolve to that commit;
 3. run the complete campaign from the tagged, clean commit in the qualified
    article environment;
 4. validate the campaign, editorial package, and core scientific archive;
@@ -64,6 +88,9 @@ For the stable article archive:
 6. review creators, affiliations, related identifiers, licences, version,
    commit, tag, file inventory, sizes, and SHA-256 digests;
 7. upload the already validated ZIP without rebuilding or modifying it.
+
+The historical ``1.0`` archive is not rebuilt by this procedure. Its DOI,
+source tag, manifests, and checksums remain unchanged.
 
 ## Promotion of retained calculations by functional equivalence
 
@@ -85,7 +112,8 @@ Such a promotion is acceptable only when all of the following hold:
    release tree with ``scripts.release.promote_article_campaign``;
 6. the editorial package includes the promotion document, and the final archive
    records ``numerical_provenance_mode: maintainer-functional-equivalence``;
-7. the release commit itself still carries the annotated ``1.0`` tag and all
+7. the release commit itself still carries the annotated tag for the release
+   being promoted (``1.0.2`` for current work), and all
    package, archive, and Zenodo validation gates pass without development flags.
 
 This route preserves the distinction between the version that generated each

@@ -1,14 +1,20 @@
-# Site Studies
+# Field-site applications
 
-Site studies preserve observations, configuration, provenance, and scientific
-decisions that belong to one field site. They are intentionally separate from
-the reusable examples: an example teaches a supported PyAges workflow, whereas
-a site study records how that workflow was applied to a particular dataset and
-publication question.
+This section is for applications tied to a real observation site. A field-site
+application keeps the measurements, their provenance, the local preparation
+choices, and the hydrogeological questions together. It is different from a
+general example: an example teaches how to run PyAges, whereas a field-site
+application explains why particular data and assumptions were used at one
+location.
 
-Study code is part of the source repository and is not installed in the PyAges
-wheel. Clone or download the repository before running commands whose paths
-start with `sites/`.
+Only Ploemeur currently has this additional study layer. Most readers looking
+for a runnable calculation should start with {doc}`../user-guide/running-examples`
+instead. The material here is useful when reviewing the site data, reproducing
+article figures, or extending the long-term Ploemeur analysis.
+
+The study files are part of the source repository and are not installed in the PyAges
+package. Clone or download the repository before running a command whose path
+starts with `sites/`.
 
 ```{toctree}
 :maxdepth: 1

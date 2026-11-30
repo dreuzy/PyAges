@@ -121,8 +121,8 @@ it should normally call `load_parameter_schema()`: the returned typed,
 immutable object exposes the
 shared per-parameter fields (`domain`, `calibration_range`, `init`, `step`, and
 `prior`) and the aggregate `calibration_ranges`, `domains`, and
-`initial_values` properties. The next major-version source no longer exposes
-the former module-level `get_calibration_ranges()`, `get_domains()`,
+`initial_values` properties. PyAges 1.0.2 no longer exposes the former
+module-level `get_calibration_ranges()`, `get_domains()`,
 `get_init()`, or `load_params()` aliases. Use `load_parameter_document()` only
 for model-specific YAML fields that are not part of the shared schema; it
 returns a defensive, mutable copy of the raw document.
