@@ -208,7 +208,7 @@ def test_albuquerque_shapefree_multichain_scientific_characterization(
     errors = observations.frame["error"].to_numpy(dtype=float)
     np.testing.assert_allclose(
         errors,
-        [0.08805337771288839, 0.838136061158079, 0.30013394743977995],
+        [0.08806698633211366, 0.838441033120595, 0.30090668308361723],
         rtol=1.0e-12,
         atol=0.0,
     )

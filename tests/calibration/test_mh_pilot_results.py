@@ -103,7 +103,7 @@ def test_diagnostic_quantity_contract_rejects_zero_retained_draws_clearly() -> N
     first = _sample_table(10.0)
     second = _sample_table(20.0)
     for table in (first, second):
-        table.frame.drop(index=table.frame.index, inplace=True)
+        table.replace_frame(table.frame.iloc[0:0])
 
     with pytest.raises(ValueError, match="at least one draw per chain"):
         build_diagnostic_quantities((first, second))
@@ -543,7 +543,7 @@ def test_run_record_requires_exact_diagnostic_qualification_inclusion() -> None:
 def test_run_record_reports_a_diagnostic_missing_from_one_chain() -> None:
     first = _sample_table(10.0)
     second = _sample_table(20.0)
-    second.frame.drop(columns="mean", inplace=True)
+    del second.frame["mean"]
     chains = (
         MHChainResult(1, 101, {"mu": 10.0}, first, 0.25, 1.0),
         MHChainResult(2, 102, {"mu": 20.0}, second, 0.30, 1.2),

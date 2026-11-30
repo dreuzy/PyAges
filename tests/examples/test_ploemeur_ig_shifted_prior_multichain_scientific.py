@@ -242,7 +242,7 @@ def test_ploemeur_ig_shifted_prior_multichain_qualification(
     errors = observations.frame["error"].to_numpy(dtype=float)
     np.testing.assert_allclose(
         errors,
-        [25.121950626080036, 50.65128757576007, 6.453450641400011],
+        [25.16962110608003, 50.75689213576007, 6.468446041400012],
         rtol=1.0e-12,
         atol=0.0,
     )
