@@ -20,7 +20,7 @@ adding mathematical flexibility.
 
 ## Claim-to-evidence map
 
-| Interpretation point | Evidence retained in tracked revision r031 | Boundary |
+| Interpretation point | Evidence introduced in r031 and retained in current revision r035 | Boundary |
 |---|---|---|
 | Site knowledge enters before inversion. | Sect. 2.1 separates the likelihood from physically justified bounds and informative priors. | PyAges does not infer the conceptual model automatically. |
 | Holten represents mixtures in long-screened production wells. | Sect. 4.1 states that the wells mix a broad age range and uses the four published age classes. | The four-bin structure is a benchmark choice, not proof that it is uniquely correct. |

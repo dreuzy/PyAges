@@ -3,9 +3,9 @@
 Date: 30 November 2026
 
 <!-- Internal working note, not for submission:
-RC2-M4 remains open. Manuscript base: tracked revision r031
-(PyAges_GMD_revision_1.0.2_tracked_r031.docx; SHA-256
-5ED1F4174357033C12375E97F3C379110D24DD0ACCD22D2CBB7A6866B7ED39E3).
+RC2-M4 remains open. Manuscript base: tracked revision r035
+(PyAges_GMD_revision_1.0.2_tracked_r035.docx; SHA-256
+AAA8A24CC9E75B8C1CFD383C08AC2FC301EAA92E6158FEEEE6D66BF394BFF98C).
 Final page and line references will be added after the manuscript has
 stabilized. Reviewer comments are reproduced verbatim in blue.
 -->
@@ -26,26 +26,25 @@ the proposed toolkit from those of previous implementations.
 
 ### Response
 
-We clarified the scope of PyAges in the Introduction, Sect. 2.2, the
-Discussion, and Appendix G. The revised text makes two points more directly.
-First, the CDF–partial-first-moment formulation provides a common treatment of
-continuous LPMs with contrasting shapes, while discrete masses are handled
-directly. Second, deterministic calibration and posterior sampling call the
-same forward calculation, and the run configuration records the model and
+We revised the Introduction, Sect. 2.2, the Discussion, and Appendix G to
+explain what PyAges adds. The CDF–partial-first-moment formulation
+provides a common treatment of continuous LPMs with contrasting shapes, while
+discrete masses are handled directly. Deterministic calibration and posterior
+sampling call the same forward calculation, and each run records its model and
 numerical settings.
 
 Figure 1 and Sect. 2.2 show how users supply tracer data or LPM implementations
-and retain the same calculation path and diagnostics. Appendix G compares the
-documented scope of PyAges 1.0.2 with PyTracerLab and TracerLPM. We do not
-present PyAges as a new LPM theory, a new Bayesian sampler, or a generally
-superior replacement for existing software.
+while retaining the same calculation path and diagnostics. Appendix G compares
+the documented scope of PyAges 1.0.2 with PyTracerLab and TracerLPM. PyAges
+builds on established LPM theory and Bayesian sampling; the comparison does
+not claim general superiority over existing software.
 
 ### Manuscript changes and evidence
 
-- Introduction: clarified the intended role and contribution of PyAges.
-- Sect. 2.2 and Figure 1: clarified the component interfaces and the route from
+- Introduction: states the intended role and contribution of PyAges.
+- Sect. 2.2 and Figure 1: show the component interfaces and the route from
   tracer and LPM definitions to convolution, calibration, and posterior output.
-- Sect. 5.3: connected configurability and extension to controlled scientific
+- Sect. 5.3: connects configurability and extension to controlled scientific
   comparisons and reproducibility.
 - Appendix G and Table G1: added a version-specific comparison with PyTracerLab
   and TracerLPM without assigning an overall ranking.
@@ -452,7 +451,7 @@ structure.
 ## Reviewer 1 — Minor comments
 
 The official requests are reproduced verbatim in blue. All 13 minor comments
-are closed in tracked revision r031. For Minor Comment 7, the authors retained
+are closed in tracked revision r035. For Minor Comment 7, the authors retained
 the current Figure 1 together with the more detailed explanation in Sect. 2.2
 rather than expanding the figure into a software-architecture diagram.
 
@@ -659,48 +658,38 @@ software landscape.
 
 ### Response
 
-As described in our response to Reviewer 1, Major Comment 1, we clarified the
-role of PyAges in the manuscript. Appendix G now provides a version-specific
-comparison with PyTracerLab and TracerLPM. Table G1 reports the documented
-model families, numerical methods, calibration options, extension mechanisms,
-reproducibility records, and published verification evidence. It is a
-comparison of scope, not a performance ranking.
+As described in our response to Reviewer 1, Major Comment 1, Appendix G now
+compares the documented scope of PyAges 1.0.2, PyTracerLab 0.2.9, and
+TracerLPM 1.1.0. Table G1 covers tracer and LPM support, numerical methods,
+calibration, extension, reproducibility, and published verification. The
+comparison is version-specific; we did not perform a direct
+PyAges–PyTracerLab performance test.
 
 The current PyAges 1.0.2 source contains 19 registered LPM definitions,
 whereas the frozen article campaign used 12. The independent forward
 qualification covers four classical families. Tracer and LPM extensions use
 the same convolution and calibration interfaces, and each run retains its
-configuration and provider information. No direct PyAges–PyTracerLab
-performance test was performed, and Table G1 does not imply one.
+configuration and provider information.
+
+Table G1 also records a design choice specific to PyAges. Generic numerical
+operations are delegated to SciPy, while PyAges code implements tracer/LPM
+interfaces, convolution, validation, and run records. This limits the numerical
+code maintained within the package. We report the choice without ranking the
+long-term maintainability of the three tools.
 
 ### Manuscript changes and evidence
 
-- A source-based comparison identifies the software versions, common
-  capabilities, interface choices, and claims that remain unestablished.
-- The attached PyTracerLab preprint has been checked against that comparison.
-  It confirms the Python/GUI architecture, the four documented solvers, the
-  scenario treatment of mixing fractions, and the forward, inverse, and
-  multi-tracer examples. Because the preprint is not peer reviewed and does
-  not identify a package release number, exact 0.2.9 claims remain tied to the
-  versioned package and documentation.
-- The detailed, version-specific comparison is now included in Appendix G and
-  Table G1. Appendix G is used because Appendix F already contains the
-  Ploemeur observational-uncertainty sensitivity analysis.
-- The Introduction now identifies TracerLPM and PyTracerLab explicitly and
-  presents the PyAges contribution through its numerical formulation,
-  qualification, configurability, and traceable reuse.
-- Sect. 5.3 now relates the user-facing workflow to the 270-case forward
-  qualification, the 480 paired PyAges–TracerLPM inversions, the controlled
-  L1/L2 analysis, and the Bayesian and field applications.
-- The numerical-verification and cross-software sections distinguish
-  implementation checks, parameter recovery, posterior analysis, and field
-  interpretation.
-- Sect. 4.1 now states explicitly the decay, conservation, stable-daughter,
-  retention, and gas-exchange assumptions of the Holten 3H/3He calculation;
-  this clarification does not change any campaign result.
-- The 1.0.2 boundary is retained: the coupled Holten 3H/3He calculation belongs
-  to the frozen campaign, whereas normalized `81Kr` and `36Cl_ideal`
-  definitions remain Unreleased and are not listed as 1.0.2 capabilities.
+- The comparison uses the versioned package and documentation for each tool;
+  the PyTracerLab preprint supports its architecture and examples but does not
+  establish release-specific claims on its own.
+- Appendix G and Table G1 separate feature availability from scientific
+  qualification. They also distinguish the 19 LPM definitions in the current
+  source from the 12 used in the frozen article campaign.
+- The Introduction and Sect. 5.3 connect the design choices to the 270 forward
+  cases, 480 paired inversions, L1/L2 analysis, and Bayesian and field examples.
+- Sect. 4.1 states the tracer assumptions used at Holten. The 1.0.2 boundary is
+  unchanged: normalized `81Kr` and `36Cl_ideal` remain Unreleased and are not
+  listed as 1.0.2 capabilities.
 
 ## Reviewer 2 — Major comment 2: numerical verification and demonstrated added value
 
@@ -800,9 +789,9 @@ while retaining this structure.
 At Ploemeur, the shifted-exponential model is held fixed while the observation
 period is changed. The longer record reduces the age ambiguity at F09 but
 reveals persistent tracer discrepancies at F11. Chain convergence is not
-treated as evidence that the model is adequate. Holten is therefore the main
-demonstration of hydrogeological conditioning, and Ploemeur provides a
-complementary test of robustness to the observation period. We have not
+treated as evidence that the model is adequate. Holten is the main
+hydrogeological demonstration. Ploemeur complements it by showing how the
+inferred age changes when the observation period is extended. We have not
 performed a quantitative sensitivity analysis of pumping, recharge regime,
 aquifer geometry, or future hydroclimatic conditions.
 
@@ -857,23 +846,17 @@ applicability and reveal difficult or unsuccessful cases. The published
 TracerLPM interpretations in the proposed USGS release are conditional
 benchmark interpretations, not independent measurements of groundwater age.
 
-The USGS source and compatibility audit is now in progress. The present
-revision does not yet report a USGS reanalysis and does not imply that the two
-field applications span the range of hydrogeological and data conditions in
-the proposed release. The staged feasibility protocol first audits the source
-tables, units, tracer corrections, uncertainty information, model structures,
-licensing, and lineage; it then classifies compatibility with the tracer, LPM,
-unit, likelihood, and provenance contracts of PyAges 1.0.2. No representative
-site subset or pilot result will be reported until that documentary audit has
-established that the scientific semantics are sufficiently documented. A
-limited forward or deterministic smoke test, short MCMC diagnostic, or broader
-campaign each requires the corresponding decision gate specified in the
-protocol.
+We are auditing the USGS release before deciding whether a scientifically
+comparable PyAges reanalysis is possible. The audit checks the source tables,
+units, tracer corrections, uncertainty information, and model assumptions
+against the capabilities of PyAges 1.0.2. No site subset or pilot result is
+reported in the present revision. Any calculation will be limited to cases
+whose inputs and preprocessing can be reconstructed from the published
+material, and a broader campaign will require a separate author decision.
 
-This procedure is intended to prevent apparent agreement caused by treating a
-derived age as truth, silently changing preprocessing assumptions, or
-selecting only compatible successes. The feasibility study must include at
-least one difficult or failed candidate and must report convergence,
+The audit also guards against treating a derived age as an independent
+observation or selecting only compatible sites. If a pilot is justified, it
+will include a difficult or unsuccessful case and will report convergence,
 model–data agreement, identifiability, and computational cost separately.
 
 ### Manuscript changes and evidence
@@ -896,7 +879,7 @@ interpretations, an applicability range, a cost result, or a campaign outcome.
 
 ## Reviewer 2 — Minor comments
 
-The three corrections below are already present in tracked revision r031. The
+The three corrections below are already present in tracked revision r035. The
 official comments are reproduced verbatim in blue.
 
 ### Minor comment 1 — missing `t0` symbols in Table 4

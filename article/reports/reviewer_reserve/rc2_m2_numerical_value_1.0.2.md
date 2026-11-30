@@ -3,8 +3,9 @@
 Date: 30 November 2026
 
 Status: response integrated in the global reviewer-response draft. The
-manuscript wording is consolidated in tracked revision r031; no additional
-numerical campaign was made for this response.
+manuscript wording was consolidated in tracked revision r031 and is retained
+in the current tracked revision r035; no additional numerical campaign was
+made for this response.
 
 ## Scope of the comment
 
@@ -54,7 +55,7 @@ analyses can therefore be attributed more directly to that choice. We revised
 the manuscript to distinguish this demonstrated use from untested claims about
 computational cost or general software superiority.
 
-## Evidence consolidated in r031
+## Evidence consolidated in r031 and retained in r035
 
 - Sect. 3 distinguishes verification from evaluation.
 - Appendix A documents the independent 270-case qualification.

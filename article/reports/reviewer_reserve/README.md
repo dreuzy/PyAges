@@ -26,8 +26,9 @@ Current RC2-M1 notes:
 
 - `rc2_m1_tracer_boundary_1.0.2.md`: separates frozen 1.0.2 tracer evidence
   from Unreleased developments;
-- `rc2_m1_software_comparison_draft_1.0.2.md`: source-based working table for
-  author discussion before any manuscript or supplement insertion;
+- `rc2_m1_software_comparison_draft_1.0.2.md`: detailed source-based comparison
+  retained as an evidence note after consolidation of the compact Table G1 in
+  tracked revision r035;
 - `rc2_m1_response_and_manuscript_proposals_1.0.2.md`: submission-facing
   response, main-text additions, and integrated Appendix G with Table G1.
 
@@ -65,7 +66,7 @@ Current RC2-M3 note:
 | --- | --- | --- |
 | RC1-M2 | Closed | External matched comparison completed; retain MH and do not add DREAM on the present low-dimensional evidence. |
 | RC1 minor 7 | Closed | Current Figure 1 plus Sect. 2.2 approved; no architecture expansion is required. |
-| RC2-M1 | Closed | Compact version-specific Table G1 retained in r031; the 19-model current-source versus 12-model frozen-campaign distinction and the separation of availability from qualification are retained. |
+| RC2-M1 | Closed | Compact version-specific Table G1 retained in r035; the 19-model current-source versus 12-model frozen-campaign distinction, the separation of availability from qualification, and the documented software-design and method-traceability choices are retained. |
 | RC2-M2 | Closed | The response claims numerical robustness and controlled reuse, not a general speed, cost, or superiority result. |
 | RC2-M3 | Closed | Holten is the primary hydrogeological demonstration, complemented by the Ploemeur observation-period contrast, within the stated limits. |
 | RC2-M4 | Open | Review the USGS source/compatibility audit before selecting sites or authorizing any pilot or broader campaign. |

@@ -2,9 +2,10 @@
 
 Date: 29 November 2026
 
-Status: working draft for author discussion. This table has not yet been
-inserted into the manuscript or supplement and must not be cited as a completed
-revision.
+Status: detailed evidence note retained in reserve. A shorter, version-specific
+comparison was consolidated in Appendix G and Table G1 of tracked revision
+r035. This file documents the source analysis behind that table; it is not the
+submission-facing response.
 
 ## Purpose and reading rule
 
@@ -45,7 +46,7 @@ limitations, but it is not used alone to establish that every described feature
 belongs specifically to release 0.2.9. Release-level claims remain tied to the
 versioned package and documentation.
 
-## Proposed Supplement Table Sx
+## Detailed source comparison retained in reserve
 
 | Dimension | PyAges 1.0.2 revision candidate | PyTracerLab 0.2.9 | TracerLPM 1.1.0 | Interpretation for RC2-M1 |
 | --- | --- | --- | --- | --- |
@@ -58,6 +59,7 @@ versioned package and documentation.
 | Calibration and uncertainty | Deterministic bounded calibration with explicit L1/L2 and scaling choices, plus single- or multi-chain Metropolis–Hastings posterior sampling using the same forward workflow. | Non-linear least squares, differential evolution, Metropolis–Hastings, and DREAM are documented. The paper's Bayesian examples use bounded uniform priors and Gaussian likelihoods. It states that only one scalar measurement uncertainty per tracer is currently supported, not time-varying uncertainties. | Deterministic, error-weighted calibration through Excel Solver is documented. A Bayesian sampler is not established for the official 1.1.0 workbook. | PyTracerLab offers the broadest solver set. PyAges instead emphasizes comparability: deterministic objectives and posterior sampling reuse the same qualified forward operator, parameter definitions, bounds, and recorded configuration. |
 | Controlled sensitivity and reuse | A validated configuration can be copied or overridden to change one tracer, LPM, objective, uncertainty assumption, or numerical control while retaining the remaining workflow. Outputs record the realized configuration and target provenance. | Scripts and the Python API support many model variants. The paper specifically treats uncertain mixing fractions through scenario analysis; the GUI also provides tracer–tracer exploration and editable solver settings. A PyAges-style validated YAML and hashed run-manifest contract is not established. | Workbook inputs and model settings can be varied and workbook copies can preserve scenarios. A machine-readable campaign-manifest contract is not documented in the official release. | All three can support scenarios. PyAges more specifically turns them into controlled, machine-readable variants: the changed assumption, unchanged settings, software provider, and resulting artifacts can be reviewed together. |
 | Diagnostics and outputs | Structured parameter, posterior, convergence, prediction, runtime, and provenance outputs; multi-chain diagnostics include rank-normalized split-R-hat and effective sample sizes, with configurable qualification gates. | Posterior samples, convergence information, simulations, editable plots, exported data, and pre-formatted reports are documented. The paper displays joint and marginal DREAM posteriors and uncertainty intervals. | Fitted concentrations, residual/error information, age distributions, and workbook plots are documented; MCMC convergence diagnostics are not applicable to the documented Solver workflow. | PyAges and PyTracerLab both expose posterior diagnostics. PyAges additionally documents terminal status and artifact-level manifest rules. |
+| Software design, maintainability, and methodological traceability | Established libraries, notably SciPy, provide generic numerical methods. Package-specific code concentrates on tracer/LPM contracts, convolution, validation, diagnostics, and provenance, with backends and controls recorded. | Versioned Python package with documented object-oriented model and solver components; implemented methods are identified in the source, package documentation, and examples. | Versioned Excel workbook with documented calculation and Solver workflows; the workbook and technical guidance preserve the implemented method and analysis settings. | These are documented design choices, not a ranking of long-term maintenance. PyAges' distinction is the deliberate separation between established numerical backends and traceable domain-specific code. |
 | Reproducibility boundary | Versioned YAML schemas, explicit seeds and controls, provider and parameter digests, result manifests, and archived article evidence. External Excel execution remains only partially portable. | Versioned open-source package, examples/notebooks, random-state controls, and exportable reports. A per-run artifact-hash manifest is not established in the consulted release documentation. | Versioned workbook and documentation with built-in data. Reproduction depends on the workbook, Excel/XLL/Solver environment, and preserved worksheet state. The separate PyAges validation runner must not be attributed to TracerLPM itself. | All three provide reproducibility mechanisms, but only PyAges is documented here with a run-level chain from validated configuration to provider/version and parameter digests, terminal manifests, and archived article evidence. |
 | Direct evidence relevant to the manuscript | Independent 270-case forward qualification, including grid-refinement checks; 480 paired PyAges–TracerLPM inversions; controlled PyAges L1/L2 analysis; posterior and field-case diagnostics. | The non-peer-reviewed preprint compares PM, EM, EPM, and DM against TracerLPM under three parameter settings each. It also demonstrates parameter recovery with differential evolution and DREAM, a scenario-based mixing analysis, and a three-tracer DREAM example. No new PyAges–PyTracerLab campaign is included in the revision. | Direct counterpart in the submitted 480-case comparison and reference implementation for several examples in the PyTracerLab preprint. | PyAges has the more extensive numerical qualification assembled for this manuscript, notably across model shapes, grid refinement, inverse recovery, and posterior diagnostics. The designs nevertheless answer different questions and must not be pooled into a global score. |
 
@@ -174,15 +176,16 @@ The comparison supports three concise conclusions:
 - [USGS Techniques and Methods 4-F3](https://pubs.usgs.gov/tm/4-f3/pdf/tm4-F3.pdf)
 - [Recent USGS description of the five LPM families](https://pubs.usgs.gov/publication/sir20245127/full)
 
-## Human decisions still required
+## Decisions recorded in tracked revision r035
 
-- approve the software-version boundaries;
-- approve the distinction between installed-package extension and source-level
-  extension;
-- approve the proposed placement in the supplement;
-- decide whether the non-peer-reviewed PyTracerLab preprint should be cited in
-  the supplement or retained only as comparison evidence;
-- decide whether a direct, forward-only PyAges–PyTracerLab check is necessary;
-- validate the three manuscript conclusions before any tracked DOCX change;
-- decide whether the table should retain rows on direct evidence and
-  reproducibility or move those details to its caption and accompanying text.
+- the comparison uses the stated PyAges 1.0.2, PyTracerLab 0.2.9, and
+  TracerLPM 1.1.0 version boundaries;
+- the compact comparison is placed in Appendix G as Table G1;
+- feature availability is separated from scientific qualification;
+- the current-source catalogue of 19 LPM definitions is distinguished from
+  the 12 definitions used in the frozen article campaign;
+- no direct PyAges–PyTracerLab performance comparison is claimed;
+- the software-design row reports documented choices without ranking the
+  long-term maintainability of the tools;
+- final page and line references remain to be added after manuscript
+  stabilization.
