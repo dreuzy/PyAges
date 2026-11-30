@@ -14,7 +14,7 @@ matplotlib==3.11.2
 PyYAML==6.0.4
 click==8.5.1
 pydantic==2.14.4
-packaging==26.3
+packaging==26.4
 
 build==1.6.1
 pip-audit==2.10.1
