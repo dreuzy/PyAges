@@ -1,25 +1,36 @@
 # Draft captions for the final article figures — campaign 1.0.2
 
 These captions are factual working drafts based on the immutable editorial
-package in `C:\pyages-runs\article-1.0.2\article_package`. Scientific wording
-and journal style remain to be approved by the authors.
+package in `C:\pyages-runs\article-1.0.2\article_package` and, for revised
+Figure 2, the non-destructive read-only post-processing directory
+`C:\pyages-runs\reviewer-rc1-m4-postprocessing-1.0.2-20261129-171624`.
+Scientific wording and journal style remain to be approved by the authors.
+
+The controlled objective-function captions additionally use
+`C:\pyages-runs\reviewer-rc1-m3-1.0.2-20261129-125428`.
 
 ## Figure 2 — synthetic shifted-exponential experiment
 
-**Figure 2.** Posterior parameter samples for synthetic shifted-exponential
-case 9 (open circles), generated with an exponential timescale
-`mu = 10 yr` and a shift `t0 = 30 yr` (star). The background shows the
-normalized root-mean-square data misfit, `sqrt(J_data/4)`, calculated from
-CFC-11, CFC-12, CFC-113, and SF6 concentrations with an 8 % relative error
-model. The posterior was sampled with five independent chains of 10 000 steps
-each. The elongated posterior illustrates the compensation between `mu` and
-`t0`; for this case, the posterior median MTT is 40.27 yr and its 10–90 %
-credible interval is 37.90–43.74 yr, compared with the generating MTT of
-40 yr.
+**Figure 2.** Posterior geometry for shifted-exponential case 9, generated
+with an exponential timescale `mu = 10 yr`, a shift `t0 = 30 yr`, and
+`MTT = 40 yr`. (A) Normalized root-mean-square data misfit,
+`sqrt(J_data/4)`, calculated from CFC-11, CFC-12, CFC-113, and SF6 with an
+8 % relative observational standard deviation, together with the 39 995
+posterior samples retained from the five final chains; the star marks the
+generating parameter pair. (B) Marginal KDEs of `mu` and `t0`. Dotted lines
+mark the generating values; points and horizontal bars show posterior medians
+and central 10–90 % intervals. (C) Marginal posterior of the row-wise quantity
+`MTT = mu + t0`, with the same target, median, and interval conventions. The
+posterior follows a continuous negatively correlated ridge (Pearson
+`r = -0.9711`), whereas MTT is more tightly constrained, with median 40.27 yr
+and central 10–90 % interval 37.90–43.74 yr. The KDE curves are descriptive;
+the bandwidth-sensitivity analysis and mode-screen criteria are reported in
+Appendix C.
 
-Sources: `figures/figure2_shifted_exponential.pdf`,
-`supporting_data/figure2_objective_grid.csv`,
-`supporting_data/figure2_chain_samples.csv`, and `tables/table4.csv`.
+Sources: `C:\pyages-runs\reviewer-rc1-m4-postprocessing-1.0.2-20261129-171624\figure2_revised.pdf`,
+`case_metrics.csv`, `modality_screen.csv`, and the canonical
+`supporting_data/figure2_objective_grid.csv` and
+`supporting_data/figure2_chain_samples.csv`.
 
 ## Figure 3 — Holten H4 reproduction
 
@@ -82,6 +93,26 @@ or weakly constrained cases.
 
 Sources: `tables/table3_pyages_tracerlpm_cases.csv` and
 `tables/table3_pyages_tracerlpm_summary.json`.
+
+## Table B3 — controlled L1 and L2 sensitivity
+
+**Table B3.** Paired parameter-recovery results for the 480 synthetic PyAges
+cases optimized with relative L1 and relative L2. The two branches retain the
+same observations, bounds, starting points, Powell optimizer, and numerical
+settings. Counts identify the objective yielding the smaller absolute recovery
+error within each case. Reported `p` values are paired Wilcoxon signed-rank
+tests with Holm adjustment across the six overall and model-stratified
+comparisons. Boundary solutions and six documented local-minimization
+exceptions are retained.
+
+## Figure B1 — paired recovery errors for L1 and L2
+
+**Figure B1.** Paired absolute parameter-recovery errors for 480 synthetic
+PyAges inversions optimized with relative L1 (horizontal axes) and relative L2
+(vertical axes). Panels show mean-age and second-parameter errors for EPM and
+DM. Points below the 1:1 line favour L2; colours indicate whether either
+solution reaches a parameter bound. All cases, including boundary solutions
+and six documented local-minimization exceptions, are retained.
 
 ## Table 4 — shifted-exponential posterior summaries
 

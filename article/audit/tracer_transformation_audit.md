@@ -4,7 +4,7 @@
 
 `CONFIRMED`
 
-L'implémentation se trouve dans `pyage/tracer/tracer_root.py::Tracer.get_concentration`.
+L'implémentation se trouve dans `pyages/tracer/tracer_from_data.py::Tracer.get_concentration`.
 
 ## Équations implémentées
 

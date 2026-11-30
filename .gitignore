@@ -75,6 +75,7 @@ Thumbs.db
 .artifacts/
 figures_out/
 results/
+/tmp/
 tmp_path/
 /.env
 /package-lock.json

@@ -1,10 +1,15 @@
 # Results draft based on the final 1.0.2 campaign
 
-This is an insertion-oriented working draft. All numerical statements are
-linked to the immutable package at
-`C:\pyages-runs\article-1.0.2\article_package`. Section numbers can be adapted
-to the manuscript. The authors must approve the interpretation, especially
-for the cross-software comparison and the Ploemeur F11 results.
+This is an insertion-oriented working draft. Numerical statements are linked
+to the immutable package at `C:\pyages-runs\article-1.0.2\article_package` and,
+for the posterior-geometry additions, to the non-destructive read-only
+post-processing directory at
+`C:\pyages-runs\reviewer-rc1-m4-postprocessing-1.0.2-20261129-171624` and,
+for the controlled objective-function analysis, to
+`C:\pyages-runs\reviewer-rc1-m3-1.0.2-20261129-125428`.
+Section numbers can be adapted to the manuscript. The authors must approve the
+interpretation, especially for the cross-software comparison, the exploratory
+mode-screen thresholds, and the Ploemeur F11 results.
 
 ## 3. Numerical qualification and synthetic experiments
 
@@ -44,18 +49,38 @@ pooled statistics do not support a global ranking of the two tools. The
 grouped results in Table 3 are used instead to distinguish model, noise, age,
 and boundary effects.
 
+To isolate the effect of the loss function, all 480 PyAges cases were
+re-optimized with either relative L1 or relative L2 while retaining identical
+observations, parameter bounds, starting points, the Powell optimizer, and
+numerical settings. Both branches completed all 480 cases. Relative L2
+produced a smaller absolute mean-age error in 288 cases, compared with 187 for
+L1 and five ties; the median errors were 1.79 and 2.13 yr, respectively
+(Holm-adjusted paired Wilcoxon `p = 2.7e-6`). Recovery of the second parameter
+did not differ clearly between the objectives (223 cases favouring L2, 215
+favouring L1, and 42 ties; `p = 0.181`). Aligning PyAges with the relative-L1
+criterion used by TracerLPM reduced the median absolute between-software age
+difference from 0.514 to 0.322 yr, but did not improve recovery of the
+generating parameters. Objective choice therefore contributes to the typical
+differences between the tools, without supporting a general ranking of either
+loss function or software. Full paired results, boundary counts, and six
+retained local-minimization exceptions are reported in Appendix B.
+
 Evidence: `tables/table3_pyages_tracerlpm_cases.csv`,
 `tables/table3_pyages_tracerlpm_summary.json`, and
-`reports/00_pyages_tracerlpm.md`.
+`reports/00_pyages_tracerlpm.md`; controlled objective-function evidence:
+`C:\pyages-runs\reviewer-rc1-m3-1.0.2-20261129-125428\analysis\full\results-paired.csv`
+and `analysis/final/scientific-summary.json`.
 
-### 3.3 Recovery of shifted-exponential parameters
+### 3.3 Posterior geometry of the shifted-exponential benchmark
 
-All 19 synthetic shifted-exponential experiments met the convergence criteria
-of split-Rhat below 1.01 and bulk and tail effective sample sizes of at least
-300. The maximum split-Rhat was 1.00382 and the minimum effective sample size
-was 510.96. Eighteen cases used five chains of 10 000 steps, whereas case 10
-was extended to 20 000 steps per chain before the final summaries were
-generated.
+All 19 synthetic shifted-exponential experiments met the convergence criteria.
+Eighteen cases used five final chains of 10 000 iterations, whereas case 10
+used only the five final chains extended to 20 000 iterations. The superseded
+10 000-iteration chains for case 10 were not pooled with the final chains.
+After the campaign burn-in and retained-sample convention were applied, the
+pooled posteriors contained 39 995 samples for each ordinary case and 79 995
+samples for case 10. The canonical split-R-hat and ESS values are retained
+without changing their definitions.
 
 For each of `mu`, `t0`, and MTT, the generating value lay within the
 2.5–97.5 % posterior interval in all 19 cases and within the 10–90 % interval
@@ -65,18 +90,39 @@ their respective 10–90 % intervals. Across the 19 experiments, the median
 absolute differences between the posterior median and the generating value
 were 1.672 yr for `mu`, 0.570 yr for `t0`, and 0.469 yr for MTT.
 
-Figure 2 illustrates the posterior geometry for case 9 (`mu = 10 yr`,
-`t0 = 30 yr`). Although the individual parameters show a pronounced
-compensation, the generating MTT of 40 yr is close to the posterior median of
-40.27 yr and lies within its 10–90 % credible interval of 37.90–43.74 yr. The
-synthetic concentrations were not randomly perturbed; the posterior widths
-therefore reflect the assumed 8 % observation-error model and parameter
-non-uniqueness rather than repeated noisy realisations.
+The posterior geometry shows strong equifinality between `mu` and `t0`.
+Across the 19 configurations, the median Pearson and Spearman correlations are
+-0.951 and -0.949, respectively. The median posterior standard deviations
+relative to the generating values are 32.1 % for `mu`, 26.6 % for `t0`, and
+8.6 % for MTT. The corresponding median relative half-widths of the central
+10–90 % intervals are 40.8 %, 34.2 %, and 11.0 %. Thus, the two model
+parameters can compensate along a negatively correlated ridge while the
+row-wise quantity `MTT = mu + t0` remains substantially better constrained.
+
+Figure 2 illustrates this geometry for case 9 (`mu = 10 yr`, `t0 = 30 yr`).
+The pooled posterior contains 39 995 retained samples, with Pearson
+correlation -0.9711. The generating MTT of 40 yr is close to the posterior
+median of 40.27 yr and lies within its central 10–90 % interval of
+37.90–43.74 yr. The revised figure shows the joint ridge, the marginal
+distributions of `mu` and `t0`, and the narrower marginal distribution of MTT.
+
+Apparent secondary peaks were examined across several smoothing levels and in
+the individual chains, together with the joint posterior geometry. No stable
+separated marginal modes or joint posterior groups were identified in the 19
+cases. The `mu` marginals of cases 2, 5, and 8 contain smoothing-sensitive
+shoulders. These findings distinguish equifinality and marginal asymmetry from
+multimodality, but the exploratory check is not a formal test of unimodality.
+The synthetic concentrations were not randomly
+perturbed; the posterior widths therefore reflect the assumed 8 %
+observation-error model and parameter non-uniqueness rather than repeated noisy
+realisations.
 
 Evidence: `tables/table4.csv`,
 `tables/shifted_exponential_posterior_summaries.csv`,
 `diagnostics/shifted_exponential_convergence.csv`, and
-`supporting_data/figure2_chain_samples.csv`.
+`supporting_data/figure2_chain_samples.csv`, supplemented by
+`C:\pyages-runs\reviewer-rc1-m4-postprocessing-1.0.2-20261129-171624\case_metrics.csv`,
+`modality_screen.csv`, `joint_geometry.csv`, and `summary.json`.
 
 ## 4. Applications and sensitivity analyses
 
@@ -179,8 +225,8 @@ Evidence: `tables/ploemeur_ig_stabilized.csv`,
 1. Decide whether the TracerLPM comparison is discussed primarily as a
    software cross-check or as an identifiability experiment. The present draft
    avoids a global ranking.
-2. Confirm whether the stronger constraint on MTT than on `mu` and `t0` is a
-   central result of the synthetic experiment or a secondary observation.
+2. Confirm the proposed central interpretation: negative `mu`-`t0`
+   equifinality with substantially tighter MTT uncertainty.
 3. Confirm the wording “quantified prior sensitivity” for Holten rather than
    the stronger term “prior robustness”.
 4. Present F11 as a model-adequacy limitation and structural-sensitivity case,
@@ -188,3 +234,8 @@ Evidence: `tables/ploemeur_ig_stabilized.csv`,
 5. Decide whether the inverse-Gaussian comparison belongs in the main Results
    or at the start of the Discussion with its detailed diagnostics in the
    supplement.
+6. The author approved a proportionate presentation of the exploratory
+   posterior-shape check: report whether apparent peaks persist across
+   smoothing levels and individual chains, keep the detailed KDE settings in
+   the reproducibility archive, and do not present the result as a proof of
+   unimodality.

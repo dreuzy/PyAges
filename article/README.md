@@ -102,6 +102,10 @@ Les légendes de travail associées sont dans
 [`reports/article_caption_drafts_1.0.2.md`](reports/article_caption_drafts_1.0.2.md).
 Un premier texte anglais de la section Résultats est disponible dans
 [`reports/article_results_draft_1.0.2.md`](reports/article_results_draft_1.0.2.md).
+La proposition de méthodes concernant les développements de traceurs
+postérieurs à `1.0.2` est isolée dans
+[`reports/tracer_methods_proposal_unreleased.md`](reports/tracer_methods_proposal_unreleased.md),
+afin de ne pas les attribuer rétroactivement à la campagne figée.
 
 ## Code Git et archive scientifique
 

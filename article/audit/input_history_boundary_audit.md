@@ -6,7 +6,7 @@
 
 ## Comportement réel
 
-La classe `pyage.tracer.tracer_root.Tracer` lit `recharge.csv` puis crée `scipy.interpolate.interp1d(..., kind="linear")`. L'interpolateur lui-même n'est jamais appelé hors domaine: `Tracer.get_concentration` vérifie d'abord l'intervalle fermé `[datemin, datemax]`.
+La classe `pyages.tracer.tracer_from_data.Tracer` lit `recharge.csv` puis crée `scipy.interpolate.interp1d(..., kind="linear")`. L'interpolateur lui-même n'est jamais appelé hors domaine: `Tracer.get_concentration` vérifie d'abord l'intervalle fermé `[datemin, datemax]`.
 
 - avant la première date: composante de recharge égale à zéro;
 - après la dernière date: composante de recharge égale à zéro;
