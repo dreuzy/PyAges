@@ -52,4 +52,6 @@ code_quality_audit_2026-09-02
 simplification_inheritance_aliases_2026-09-08
 article_diagnostic_migration_2026-11-28
 external_lpm_extension_audit_2026-11-28
+external_comparison_bridge_boundary_2026-12-01
+usgs_exhaustive_campaign_handoff_2026-12-01
 ```

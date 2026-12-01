@@ -2,9 +2,9 @@
 
 Date: 30 November 2026
 
-Status: revised and integrated in tracked revision r035 on 30 November 2026.
-Revision r035 derives from r034, preserves the PyAges 1.0.2 campaign boundary,
-and contains no new calibration or MCMC result.
+Status: integrated in r036 and harmonized with tracked revision r039 on
+1 December 2026. Revision r039 derives from r038, preserves the PyAges 1.0.2
+campaign boundary, and contains no new calibration or MCMC result.
 
 ## Recommended placement
 
@@ -48,24 +48,34 @@ software landscape.
 
 ## Proposed response to Reviewer 2
 
-As described in our response to Reviewer 1, Major Comment 1, Appendix G now
-compares the documented scope of PyAges 1.0.2, PyTracerLab 0.2.9, and
-TracerLPM 1.1.0. Table G1 covers tracer and LPM support, numerical methods,
-calibration, extension, reproducibility, and published verification. The
-comparison is version-specific; we did not perform a direct
-PyAges–PyTracerLab performance test.
+Appendix G now compares the documented scope of PyAges 1.0.2, PyTracerLab
+0.2.9, and TracerLPM 1.1.0. Table G1 covers their tracer and LPM support,
+numerical methods, calibration, extension, reproducibility, and published
+verification. We did not run a direct PyAges–PyTracerLab performance test.
 
-The current PyAges 1.0.2 source contains 19 registered LPM definitions,
-whereas the frozen article campaign used 12. The independent forward
-qualification covers four classical families. Tracer and LPM extensions use
-the same convolution and calibration interfaces, and each run retains its
-configuration and provider information.
+PyTracerLab provides a graphical interface and a wider choice of samplers. Its
+demonstrations are reported in the cited SSRN preprint, which had not been peer
+reviewed when we prepared the revision. Statements about release 0.2.9 are
+therefore based on the versioned package and documentation. The table lists
+DREAM as an available method, but does not take its presence as evidence of
+greater sampling efficiency.
 
-Table G1 also records a design choice specific to PyAges. Generic numerical
-operations are delegated to SciPy, while PyAges code implements tracer/LPM
-interfaces, convolution, validation, and run records. This limits the numerical
-code maintained within the package. We report the choice without ranking the
-long-term maintainability of the three tools.
+Our separate DREAMzs–MH comparison, described in the response to Reviewer 1,
+Major Comment 2, found no DREAMzs advantage for the low-dimensional PyAges
+cases tested. This was not a test of the DREAM implementation in PyTracerLab.
+
+TracerLPM is an established USGS release with a documented Excel/Solver
+workflow. Its approach to extension and reproducible batch analyses differs
+from that of PyAges, but the comparison does not rank the scientific validity
+or future maintenance of the tools.
+
+The case for PyAges rests on the evidence assembled for this study. Its forward
+calculation was checked independently in 270 cases and then used in the 480
+paired inversions, the sensitivity analyses, and the field examples. The
+source, configurations, tests, and numerical outputs are versioned and
+archived. PyAges also delegates general numerical operations to SciPy, leaving
+its own code to handle tracer and LPM interfaces, convolution, validation, and
+run records.
 
 ## Proposed Introduction replacement
 
@@ -109,7 +119,7 @@ broader tracer-analysis workflows*.
 This paragraph makes the testing strategy part of the scientific contribution
 without repeating the detailed numerical results from Sect. 3.
 
-## Appendix G integrated and extended in r035
+## Appendix G integrated in r036 and harmonized in r039
 
 ### Appendix G Comparison with related tracer LPM software
 
@@ -137,9 +147,9 @@ assumptions, numerical implementation, or evidence across tools.
 | Forward calculation | CDF-partial-first-moment integration for continuous LPMs, direct treatment of discrete masses, and a curvature-aware midpoint fallback. | Discrete numerical convolution with internal TTD normalization and documented classical unit formulations. | Time-stepped convolution with analytical formulations for classical LPMs where available. |
 | Calibration and uncertainty | Bounded L1/L2 deterministic calibration and single- or multi-chain Metropolis-Hastings sampling through the same forward workflow. | Non-linear least squares, differential evolution, Metropolis-Hastings, and DREAM. | Deterministic error-weighted calibration through Excel Solver. |
 | Extension and sensitivity analysis | Installable tracer/LPM packages, validated schemas and checker commands, with provider provenance; configuration variants can isolate one assumption. | Object-oriented extension of units, tracers, and solvers; scripts and the graphical interface support model and scenario variants. | User-defined age distributions and workbook scenarios support alternative models and parameter settings. |
-| Software design, maintainability and methodological traceability | Generic numerical methods are delegated to SciPy. PyAges code covers tracer/LPM interfaces, convolution, validation, and run records; configurations record the selected methods and numerical controls. | Versioned Python package with documented object-oriented model and solver components; methods are identified in the source and documentation. | Versioned Excel workbook with documented calculation and Solver workflows; analysis settings can be retained in the workbook. |
+| Software design and methodological traceability | Generic numerical methods are delegated to SciPy. PyAges code covers tracer/LPM interfaces, convolution, validation, and run records; configurations record the selected methods and numerical controls. | Versioned Python package with documented object-oriented model and solver components; methods are identified in the source and documentation. | Versioned Excel workbook with documented calculation and Solver workflows; analysis settings can be retained in the workbook. |
 | Reproducibility records | Explicit seeds and controls, versioned schemas, provider/parameter digests, result manifests, and archived case-level evidence. | Versioned open-source package, documented examples, notebooks, random-state controls, and exportable reports. | Versioned workbook, technical documentation, built-in data, and preservable worksheet states. |
-| Verification and demonstration | 270 independent forward cases across four classical families; 480 paired PyAges-TracerLPM inversions; L1/L2 and posterior analyses; Holten and Ploemeur applications. | Published forward comparison with TracerLPM for four units and three parameter settings; synthetic solver examples; and scenario and multi-tracer demonstrations. | Published technical examples and an established reference implementation used in the PyAges and PyTracerLab comparisons. |
+| Verification and demonstration | 270 independent forward cases across four classical families; 480 paired PyAges-TracerLPM inversions; L1/L2 and posterior analyses; Holten and Ploemeur applications. | Forward comparison with TracerLPM and solver, scenario, and multi-tracer examples reported in a non-peer-reviewed SSRN preprint; release-specific claims based on package 0.2.9 and its documentation. | Published technical examples and an established reference implementation used in the PyAges and PyTracerLab comparisons. |
 
 All three tools perform tracer convolution with classical LPMs; PyAges and
 PyTracerLab also provide Python workflows and Bayesian sampling. In PyAges,
@@ -147,8 +157,8 @@ tracers and LPMs share one convolution interface, and each run records its
 configuration and providers. Users can change a tracer, LPM, or inference
 method without rebuilding the rest of the analysis. SciPy supplies the generic
 numerical operations; PyAges implements the domain-specific interfaces,
-convolution, validation, and run records. Table G1 reports these design choices
-but does not compare long-term maintainability.
+convolution, validation, and run records. Table G1 reports these concrete
+design choices; it does not predict how any of the projects will be maintained.
 
 PyAges' numerical formulation is intended for distributions that are narrow,
 shifted, mixed, or partly discrete. For continuous LPMs, the contribution of an
@@ -158,17 +168,18 @@ tracer response is too curved for the linear approximation. The manuscript
 makes no general claim about speed. The 270-case qualification covers four
 classical LPM families, not the full catalogue.
 
-The comparison of features and the verification results answer different
-questions. The 270 forward cases test the convolution, and the 480 paired
-inversions test parameter recovery. The L1/L2 experiment isolates the
-objective function, while the Bayesian and field cases test posterior sampling
-and interpretation. PyTracerLab is supported by its own published examples; no
-direct PyAges–PyTracerLab performance comparison was made. The table uses
-versioned PyAges source documentation and article archives, the PyTracerLab
-0.2.9 package documentation and examples, and the TracerLPM 1.1.0 software page
-and technical documentation.
+Available features and supporting evidence are reported separately. The
+PyAges forward calculation was checked against independent calculations in 270
+cases and then used in the 480 paired inversions, the L1/L2 analysis, and the
+Bayesian and field examples. PyTracerLab 0.2.9 is described from its versioned
+package and documentation; the cited demonstrations are reported in an SSRN
+preprint that had not been peer reviewed at the time of this revision.
+TracerLPM 1.1.0 is an official USGS release built around a documented
+Excel/Solver workflow. No direct PyAges–PyTracerLab performance comparison was
+made. Likewise, the availability of an additional sampler is not taken as
+evidence that it is more efficient.
 
-## References and source basis used in r035
+## References and source basis retained in r039
 
 - Jurgens et al. (2012), TracerLPM technical documentation;
 - Rudolph et al. (2026), PyTracerLab SSRN preprint;

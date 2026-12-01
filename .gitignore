@@ -106,6 +106,9 @@ docs/api/generated/
 /validation/tracerlpm/benchmark/configs/tracerlpm-inversion-sf6-*-30.yaml
 /validation/tracerlpm/benchmark/configs/tracerlpm-inversion-sf6-*-remaining-*.yaml
 /validation/tracerlpm/benchmark/configs/tracerlpm-robustness-*.yaml
+/validation/pytracerlab/output/
+/validation/pytracerlab/work/
+/validation/pytracerlab/vendor/
 
 # Third-party publications are referenced by DOI instead of redistributed.
 /examples/natural/holten/doc/*.pdf

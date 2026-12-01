@@ -49,6 +49,23 @@ Results are written under the configured results root. By default:
 
 You can override this with `PYAGES_RESULTS_DIR` (see the root `README.md`).
 
+### Local artifacts
+
+For new temporary work, group outputs under the Git-ignored `.artifacts/`
+directory. Use a short task name or date below the relevant directory:
+
+- `.artifacts/build/` for package builds and test installations.
+- `.artifacts/docs/` for local Sphinx builds and link checks.
+- `.artifacts/qualification/` for temporary test and qualification outputs.
+- `.artifacts/experiments/` for exploratory runs.
+- `.artifacts/scratch/` for other temporary files.
+
+Use the output option provided by the command when choosing one of these
+paths. Remove temporary builds, caches, and test environments when their
+checks are complete. Preserve outputs that support a published result in a
+versioned scientific archive with a manifest and checksums, as described in
+the [article reproducibility guide](../article/README.md).
+
 ## Script overview
 
 The maintained entry points are grouped by responsibility:
