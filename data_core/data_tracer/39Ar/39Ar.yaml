@@ -13,6 +13,9 @@
 # Unit of concentration measurement
 # Options: pptv (parts per trillion by volume), TU (Tritium Units), pmC (percent modern carbon), fraction_modern
 unit: "fraction_modern"
+implementation_status: tested
+scientific_status: idealized
+recommended_for_age_inference: true
 
 # =============================================================================
 # Recharge Configuration

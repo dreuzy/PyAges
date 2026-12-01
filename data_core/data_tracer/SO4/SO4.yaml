@@ -1,7 +1,7 @@
 # SO4 (Sulfate) Tracer Configuration
 #
-# This file configures the Sulfate tracer for groundwater studies.
-# Sulfate is a conservative tracer for geochemical processes.
+# This legacy definition is retained as a constant-response implementation
+# example. It is not a qualified groundwater-age tracer.
 #
 # Author: Jean-Raynald de Dreuzy
 # Date: 2026-01-18 (YAML conversion)
@@ -10,9 +10,11 @@
 # Tracer Properties
 # =============================================================================
 
-# Unit of concentration measurement
-# mol/l = molar concentration
-unit: mol/l
+# Unit of the illustrative sulfate concentration
+unit: mg/L
+implementation_status: tested
+scientific_status: illustrative
+recommended_for_age_inference: false
 
 # =============================================================================
 # Recharge Configuration
@@ -46,3 +48,20 @@ recharge_constant: 10
 # These parameters define the valid computation range for this tracer
 datemin: 1950
 datemax: 2020
+
+scientific_scope:
+  model: stable_constant_recharge_demo
+  role: numerical example for a constant stable-solute response
+  equation: C(age) = 10 mg/L
+  included:
+    - constant sulfate concentration at recharge
+    - conservative transport after recharge
+  excluded:
+    - temporal or spatial variability at recharge
+    - sulfide oxidation and mineral dissolution
+    - sulfate reduction and other redox transformations
+    - sulfur or oxygen isotope ratios
+  limitation: >-
+    A normalized age distribution always produces 10 mg/L, so this definition
+    cannot constrain groundwater age or LPM parameters by itself.
+  source: legacy PyAges illustrative value; no authoritative observational dataset

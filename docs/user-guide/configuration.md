@@ -796,6 +796,11 @@ Each tracer has a YAML file in `data_core/data_tracer/<tracer>/<tracer>.yaml`.
 # Unit of concentration
 unit: pptv
 
+# Technical readiness and interpretation status
+implementation_status: tested
+scientific_status: qualified
+recommended_for_age_inference: true
+
 # Recharge configuration
 recharge: true                      # Load from recharge.csv
 # recharge_constant: 100.0          # Or use constant value
@@ -823,6 +828,9 @@ recharge: true                      # Load from recharge.csv
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `unit` | string | Yes | Concentration unit (pptv, TU, pmC, etc.) |
+| `implementation_status` | enum | No* | `tested` or `incomplete`; required explicitly for built-ins |
+| `scientific_status` | enum | No* | `qualified`, `idealized`, `site_specific`, `illustrative`, `legacy_unverified`, or backward-compatible `unspecified`; required explicitly for built-ins |
+| `recommended_for_age_inference` | boolean | No* | Controls ordinary built-in catalogue visibility; required explicitly for built-ins |
 | `recharge` | boolean | Yes* | Load from recharge.csv |
 | `recharge_constant` | number | Yes* | Constant concentration (if no chronicle) |
 | `half_life` | number | No | Published radioactive half-life (years) |
@@ -840,6 +848,11 @@ Scientific numeric fields must be finite and cannot be YAML booleans.
 `recharge` must itself be the boolean `true` or `false`: quoted text such as
 `"false"` is rejected rather than treated as true. When both dates are given,
 `datemin` must be strictly smaller than `datemax`.
+
+Status metadata does not change the response equation. It prevents technical
+readiness from being confused with scientific qualification. See
+{doc}`tracer-catalog` for the packaged classifications and
+{doc}`../dev/tracer-qualification` for the maintainer gate.
 
 ### Recharge Chronicle (recharge.csv)
 

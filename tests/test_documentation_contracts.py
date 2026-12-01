@@ -113,6 +113,33 @@ def test_radioactive_tracer_pages_are_in_the_published_documentation_tree() -> N
     assert "pyages.tracer.tracer_root" not in release
 
 
+def test_tracer_status_pages_are_published_and_actionable() -> None:
+    catalogue = (ROOT / "docs/user-guide/tracer-catalog.md").read_text(encoding="utf-8")
+    procedure = (ROOT / "docs/dev/tracer-qualification.md").read_text(encoding="utf-8")
+    user_index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    dev_index = (ROOT / "docs/dev/index.md").read_text(encoding="utf-8")
+    data_readme = (ROOT / "data_core/README.md").read_text(encoding="utf-8")
+
+    assert "tracer-catalog" in user_index
+    assert "tracer-qualification" in dev_index
+    assert "pyages list tracers --all --verbose" in catalogue
+    assert "acknowledge_nonqualified=True" in catalogue
+    for name in ("SO4", "NO3", "Li"):
+        assert f"`{name}`" in catalogue
+        assert f"`{name}`" in procedure
+        assert f"`{name}`" in data_readme
+    for field in (
+        "implementation_status",
+        "scientific_status",
+        "recommended_for_age_inference",
+    ):
+        assert field in catalogue
+        assert field in procedure
+        assert field in data_readme
+    assert "pyages check tracer NAME" in procedure
+    assert "python -m sphinx -W --keep-going" in procedure
+
+
 def test_radioactive_tracer_guide_runs_its_complete_public_examples() -> None:
     guide = (ROOT / "docs/user-guide/radioactive-tracer-pairs.md").read_text(
         encoding="utf-8"

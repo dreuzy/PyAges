@@ -16,6 +16,32 @@ can be copied directly into workflow configuration files.
 import click
 
 
+def _select_tracer_names(
+    advertised_names,
+    by_name,
+    tracer_class,
+    data_directory,
+    *,
+    show_all: bool,
+):
+    """Construct built-ins once and split recommended from hidden names."""
+    tracers_by_name = {}
+    visible_names = []
+    hidden_names = []
+    for name in advertised_names:
+        item = by_name[name]
+        tracer = None
+        if item.built_in:
+            tracer = tracer_class(data_directory, name)
+            tracers_by_name[name] = tracer
+        recommended = getattr(tracer, "recommended_for_age_inference", True)
+        if item.built_in and not recommended and not show_all:
+            hidden_names.append(name)
+        else:
+            visible_names.append(name)
+    return tracers_by_name, visible_names, hidden_names
+
+
 @click.group(name="list")
 def list_group():
     """List scientific resources visible to the current PyAges installation.
@@ -77,13 +103,24 @@ def list_lpms(verbose: bool):
 
 @list_group.command(name="tracers")
 @click.option("--verbose", "-v", is_flag=True, help="Show detailed information")
-def list_tracers(verbose: bool):
-    """List conflict-free built-in and installed external tracer names.
+@click.option(
+    "--all",
+    "show_all",
+    is_flag=True,
+    help="Include definitions not recommended for age inference.",
+)
+def list_tracers(verbose: bool, show_all: bool):
+    """List recommended built-in and installed external tracer names.
+
+    Built-in definitions explicitly marked as unsuitable for ordinary age
+    inference are hidden unless ``--all`` is supplied. They remain selectable
+    by exact name for reproducibility and deliberate experimental work.
 
     \b
     Example:
         pyages list tracers
         pyages list tracers --verbose
+        pyages list tracers --all --verbose
     """
     from pyages.config.paths import DIRECTORY_TRACER_DATA
     from pyages.tracer import tracer_from_data
@@ -92,8 +129,17 @@ def list_tracers(verbose: bool):
 
     catalog = list_tracer_catalog()
     by_name = {item.name: item for item in catalog}
-    tracer_names = list_available_tracers()
-    click.echo(f"Available tracers ({len(tracer_names)}):")
+    advertised_names = list_available_tracers()
+    tracers_by_name, tracer_names, hidden_names = _select_tracer_names(
+        advertised_names,
+        by_name,
+        tracer_from_data.Tracer,
+        DIRECTORY_TRACER_DATA,
+        show_all=show_all,
+    )
+
+    heading = "Available tracer definitions" if show_all else "Recommended tracers"
+    click.echo(f"{heading} ({len(tracer_names)}):")
     if verbose:
         click.echo(f"Location: {DIRECTORY_TRACER_DATA}")
     click.echo()
@@ -102,16 +148,27 @@ def list_tracers(verbose: bool):
         if verbose:
             item = by_name[name]
             if item.built_in:
-                tracer = tracer_from_data.Tracer(DIRECTORY_TRACER_DATA, name)
+                tracer = tracers_by_name[name]
                 click.echo(
                     f"  {name:16s} pyages (built-in), unit: {tracer.unit:6s}  "
-                    f"range: {tracer.datemin:g}-{tracer.datemax:g}"
+                    f"range: {tracer.datemin:g}-{tracer.datemax:g}  "
+                    f"status: {getattr(tracer, 'scientific_status', 'unspecified')}"
                 )
             else:
                 provider = ", ".join(item.providers)
                 click.echo(f"  {name:16s} {provider} ({item.targets[0]})")
         else:
             click.echo(f"  - {name}")
+
+    if hidden_names:
+        click.echo()
+        hidden = ", ".join(hidden_names)
+        click.echo(
+            click.style(
+                f"Hidden non-qualified built-ins: {hidden}. Use --all to inspect them.",
+                fg="yellow",
+            )
+        )
 
     problems = [item for item in catalog if item.status != "available"]
     if problems:

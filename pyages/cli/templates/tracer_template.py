@@ -44,6 +44,20 @@ TRACER_CONFIG_TEMPLATE = """\
 # Common options: pptv, TU (Tritium Units), pmC (percent modern carbon), mol
 unit: {unit}
 
+# Technical readiness and scientific interpretation are deliberately separate.
+# Generated values are illustrative until their provenance and validation are
+# replaced, reviewed, and documented.
+implementation_status: tested
+scientific_status: illustrative
+recommended_for_age_inference: false
+
+scientific_scope:
+  model: generated_placeholder
+  role: replace with the intended scientific use
+  included: []
+  excluded: [site-specific validation]
+  source: replace with a persistent scientific citation
+
 # =============================================================================
 # Recharge Configuration
 # =============================================================================
@@ -200,6 +214,9 @@ def _plugin_readme(name: str) -> str:
         ```
 
         PyAges loads the entry point only when `{name}` is selected or checked.
+        The generated YAML is marked `illustrative`, so construction emits a
+        non-qualified-use warning. Replace that status only after completing
+        and reviewing `DATA_PROVENANCE.md`.
         The smoke workflow discovers the installed provider from the tracer name
         in `examples/observations.tsv`; it must not declare
         `tracers.data_directory`.
@@ -260,6 +277,8 @@ def _plugin_data_provenance(name: str) -> str:
         - Decay or production assumptions: TODO
         - Independent numerical reference used by the tests: TODO
         - Scientific reviewer and review date: TODO
+        - `implementation_status`, `scientific_status`, and rationale: TODO
+        - Recommended for groundwater-age inference (`true`/`false`): TODO
 
         Generated recharge values are illustrative and are not scientific
         evidence.

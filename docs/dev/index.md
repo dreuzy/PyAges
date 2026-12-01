@@ -33,6 +33,7 @@ precise.
 | --- | --- |
 | Prepare a development environment | {doc}`getting-started`, then {doc}`dependencies` and {doc}`ide` |
 | Change scientific or workflow code | {doc}`code-tour`, {doc}`../architecture`, and {doc}`testing` |
+| Add or reclassify tracer data | {doc}`tracer-qualification`, {doc}`../user-guide/adding-tracer`, and {doc}`testing` |
 | Add a calibration method or workflow | {doc}`extending-calibration-workflows` |
 | Add an LPM or tracer through a supported extension | {doc}`../user-guide/extending` and its linked procedures |
 | Change tests, automation, or documentation policy | {doc}`testing`, {doc}`ci`, and {doc}`documentation-scope` |
@@ -55,6 +56,7 @@ dependencies
 code-tour
 ide
 testing
+tracer-qualification
 extending-calibration-workflows
 contributing
 ci

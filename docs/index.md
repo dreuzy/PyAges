@@ -11,6 +11,7 @@ Choose the smallest route that answers the current question:
 | --- | --- | --- |
 | Install and run a first case | {doc}`user-guide/tutorial` | {doc}`user-guide/configuration` and {doc}`reference/outputs` |
 | Apply PyAges to data | {doc}`user-guide/index` | {doc}`examples/index` and {doc}`science/forward-model` |
+| Choose and interpret a tracer | {doc}`user-guide/tracer-catalog` | {doc}`user-guide/convolution` and {doc}`science/validation` |
 | Audit equations and interpretation | {doc}`scientific-overview` | {doc}`scientific-methods`, {doc}`science/lpm-reference`, and {doc}`science/validation` |
 | Extend or call the API | {doc}`user-guide/extending` | {doc}`reference/public-api` and {doc}`api/index` |
 | Contribute to the code | {doc}`dev/getting-started` | {doc}`dev/code-tour`, {doc}`dev/testing`, and {doc}`dev/ci` |
@@ -40,6 +41,9 @@ evidence fit together.
 - {doc}`Radioactive tracers and parent--stable-daughter pairs
   <user-guide/radioactive-tracer-pairs>` covers coupled tritium/helium-3 and
   the idealized `81Kr` and `36Cl_ideal` definitions.
+- {doc}`Tracer catalogue and scientific status <user-guide/tracer-catalog>`
+  separates field-oriented, idealized, site-specific, and illustrative
+  definitions and explains the quarantined `SO4`, `NO3`, and `Li` entries.
 - {doc}`Extending LPMs and tracers <user-guide/extending>` gives the single
   supported route for built-in, project-local, and installed extensions;
   {doc}`dev/testing` explains how each route is checked.

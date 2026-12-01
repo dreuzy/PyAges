@@ -73,8 +73,11 @@ class TracerProvenance:
     recharge_sha256: str | None
     scientific_signature_version: int
     scientific_sha256: str
+    implementation_status: str
+    scientific_status: str
+    recommended_for_age_inference: bool
 
-    def as_dict(self) -> dict[str, str | int | None]:
+    def as_dict(self) -> dict[str, str | int | bool | None]:
         """Return an independent plain dictionary suitable for result files."""
         return asdict(self)
 

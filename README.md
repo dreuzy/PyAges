@@ -199,14 +199,19 @@ The CLI provides quick access to common workflows once the package is installed.
 
 Main commands:
 - `pyages check` : validate installation, data paths, LPM registry, tracers.
-- `pyages list lpms|tracers` : list available models or tracers.
+- `pyages list lpms|tracers` : list available models or recommended tracers;
+  use `pyages list tracers --all --verbose` to inspect retained non-qualified
+  definitions and their status.
 - `pyages run <config.yaml>` : run the workflow declared by `workflow.kind`.
 - `pyages new config <directory>` : create a self-contained synthetic quickstart.
 - `pyages new lpm|tracer ...` : scaffold a new model or tracer template.
 
 External tracer datasets can be installed as Python packages and discovered
-through the same registry pattern as external LPMs. Existing built-in tracers
-remain available unchanged. See `docs/user-guide/external-tracers.md`.
+through the same registry pattern as external LPMs. Built-in tracer definitions
+carry separate implementation and scientific status metadata; non-qualified
+definitions remain accessible by exact name for reproducibility but are hidden
+from the ordinary catalogue. See `docs/user-guide/tracer-catalog.md` and
+`docs/user-guide/external-tracers.md`.
 
 Examples:
 ```

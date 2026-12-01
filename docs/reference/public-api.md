@@ -16,7 +16,8 @@ The following interfaces are intended for users:
 - `pyages.lpm.checks.check_lpm` for programmatic integration checks;
 - `pyages.lpm.samples.LpmSampleTable`;
 - `Tracer`, `ParentStableDaughterTracer`, `TracerDefinition`,
-  `TracerProvenance`, `build_tracer()`,
+  `TracerProvenance`, `build_tracer()` (including explicit
+  `acknowledge_nonqualified=True` for retained non-qualified definitions),
   `build_parent_stable_daughter_tracers()`,
   `build_tritium_helium_tracers()`, `list_available_tracers()`, and
   `describe_tracer_provenance()`, and `uniform_response_scale()` exported by

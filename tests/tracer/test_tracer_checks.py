@@ -19,12 +19,30 @@ def test_distributed_chronicle_passes_technical_checks() -> None:
     )
 
 
-def test_legacy_zero_response_is_advisory_for_builtin() -> None:
+def test_incomplete_zero_response_fails_for_builtin() -> None:
     report = check_tracer("NO3")
+
+    assert report.failed
+    assert any(
+        finding.check == "recharge" and finding.level == "ERROR"
+        for finding in report.findings
+    )
+    assert any(
+        finding.check == "implementation status" and finding.level == "ERROR"
+        for finding in report.findings
+    )
+
+
+def test_constant_so4_is_nonqualified_and_age_insensitive() -> None:
+    report = check_tracer("SO4")
 
     assert not report.failed
     assert any(
-        finding.check == "recharge" and finding.level == "WARNING"
+        finding.check == "scientific status" and finding.level == "WARNING"
+        for finding in report.findings
+    )
+    assert any(
+        finding.check == "age sensitivity" and finding.level == "WARNING"
         for finding in report.findings
     )
 

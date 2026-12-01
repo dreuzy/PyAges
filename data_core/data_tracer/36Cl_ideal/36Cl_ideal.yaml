@@ -10,6 +10,9 @@
 # ratio before comparing them with this tracer.
 
 unit: fraction_initial
+implementation_status: tested
+scientific_status: idealized
+recommended_for_age_inference: true
 
 # A value of 1 means 100% of the assumed recharge ratio.
 recharge_constant: 1

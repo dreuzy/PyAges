@@ -222,6 +222,16 @@ def test_scientific_scope_is_visible_without_exposing_mutable_state() -> None:
     )
 
 
+def test_nonqualified_factory_use_warns_until_explicitly_acknowledged() -> None:
+    with pytest.warns(UserWarning, match="not recommended for age inference"):
+        build_tracer("Li")
+
+    tracer = build_tracer("Li", acknowledge_nonqualified=True)
+    assert tracer.provenance is not None
+    assert tracer.provenance.scientific_status == "idealized"
+    assert tracer.provenance.recommended_for_age_inference is False
+
+
 def test_convolution_dates_cannot_mutate_signature_or_provenance() -> None:
     tracer = build_tracer("cfc11")
     signature = tracer.scientific_signature().sha256

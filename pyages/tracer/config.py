@@ -41,7 +41,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping, cast
 
 import yaml
 
@@ -58,7 +58,32 @@ _CORE_KEYS = {
     "unit",
     "datemin",
     "datemax",
+    "implementation_status",
+    "scientific_status",
+    "recommended_for_age_inference",
 }
+
+TracerImplementationStatus = Literal["tested", "incomplete"]
+TracerScientificStatus = Literal[
+    "qualified",
+    "idealized",
+    "site_specific",
+    "illustrative",
+    "legacy_unverified",
+    "unspecified",
+]
+
+_IMPLEMENTATION_STATUSES = frozenset({"tested", "incomplete"})
+_SCIENTIFIC_STATUSES = frozenset(
+    {
+        "qualified",
+        "idealized",
+        "site_specific",
+        "illustrative",
+        "legacy_unverified",
+        "unspecified",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -69,7 +94,9 @@ class TracerConfig:
     entry into the groundwater system. ``production_rate`` adds tracer produced
     during travel, while ``decay_rate`` removes radioactive tracer during
     travel. ``datemin`` and ``datemax`` bound valid recharge dates when no CSV
-    chronicle supplies those bounds.
+    chronicle supplies those bounds. The status fields separately describe
+    technical completeness, scientific interpretation, and default catalogue
+    recommendation; they never alter the numerical response.
 
     The object cannot be modified after creation.
     """
@@ -81,6 +108,9 @@ class TracerConfig:
     decay_rate: float | None = None
     datemin: float | None = None
     datemax: float | None = None
+    implementation_status: TracerImplementationStatus = "tested"
+    scientific_status: TracerScientificStatus = "unspecified"
+    recommended_for_age_inference: bool = True
     scientific_scope: dict[str, Any] | None = None
 
     @classmethod
@@ -126,6 +156,32 @@ class TracerConfig:
             )
 
         scientific_scope = _normalized_scientific_scope(values, name)
+        implementation_status = cast(
+            TracerImplementationStatus,
+            _choice(
+                values,
+                "implementation_status",
+                name,
+                allowed=_IMPLEMENTATION_STATUSES,
+                default="tested",
+            ),
+        )
+        scientific_status = cast(
+            TracerScientificStatus,
+            _choice(
+                values,
+                "scientific_status",
+                name,
+                allowed=_SCIENTIFIC_STATUSES,
+                default="unspecified",
+            ),
+        )
+        recommended_for_age_inference = _optional_bool(
+            values,
+            "recommended_for_age_inference",
+            name,
+            default=True,
+        )
 
         return cls(
             unit=unit,
@@ -135,6 +191,9 @@ class TracerConfig:
             decay_rate=decay_rate,
             datemin=datemin,
             datemax=datemax,
+            implementation_status=implementation_status,
+            scientific_status=scientific_status,
+            recommended_for_age_inference=recommended_for_age_inference,
             scientific_scope=scientific_scope,
         )
 
@@ -224,6 +283,26 @@ def _optional_bool(
     if not isinstance(value, bool):
         raise _tracer_errors.TracerConfigError(
             f"Tracer {tracer_name}: {key} must be true or false, got {value!r}"
+        )
+    return value
+
+
+def _choice(
+    values: Mapping[str, Any],
+    key: str,
+    tracer_name: str,
+    *,
+    allowed: frozenset[str],
+    default: str,
+) -> str:
+    """Read one controlled status label without accepting close spellings."""
+    if key not in values:
+        return default
+    value = values[key]
+    if not isinstance(value, str) or value not in allowed:
+        choices = ", ".join(sorted(allowed))
+        raise _tracer_errors.TracerConfigError(
+            f"Tracer {tracer_name}: {key} must be one of: {choices}"
         )
     return value
 

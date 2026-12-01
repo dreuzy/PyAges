@@ -9,6 +9,9 @@
 # before comparison with this ``fraction_modern`` response.
 
 unit: fraction_modern
+implementation_status: tested
+scientific_status: idealized
+recommended_for_age_inference: true
 
 # Modern recharge is the reference value 1.0 (100% modern krypton).
 recharge_constant: 1

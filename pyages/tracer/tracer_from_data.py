@@ -162,6 +162,12 @@ class Tracer:
     scientific_scope : dict or None
         Defensive copy of optional interpretation limits and sources recorded
         in the YAML definition.
+    implementation_status : str
+        Technical readiness declared by the YAML definition.
+    scientific_status : str
+        Interpretation class such as ``qualified`` or ``idealized``.
+    recommended_for_age_inference : bool
+        Whether the built-in appears in the default recommended catalogue.
 
     Examples
     --------
@@ -213,6 +219,9 @@ class Tracer:
         self._data_directory = root
         self._provenance: TracerProvenance | None = None
         self._scientific_scope = deepcopy(config.scientific_scope)
+        self._implementation_status = config.implementation_status
+        self._scientific_status = config.scientific_status
+        self._recommended_for_age_inference = config.recommended_for_age_inference
         self.__name = name
         self.__unit = config.unit
         self.__recharge_constant = config.recharge_constant or 0.0
@@ -316,6 +325,27 @@ class Tracer:
         digest in :attr:`provenance`.
         """
         return deepcopy(self._scientific_scope)
+
+    @property
+    def implementation_status(self) -> str:
+        """Return whether the packaged definition is complete and tested."""
+        return self._implementation_status
+
+    @property
+    def scientific_status(self) -> str:
+        """Return the declared level of scientific interpretation."""
+        return self._scientific_status
+
+    @property
+    def recommended_for_age_inference(self) -> bool:
+        """Return whether the definition may appear in the default catalogue.
+
+        ``False`` does not make the numerical implementation inaccessible. It
+        marks a definition whose name, inputs, or process assumptions are not
+        qualified for ordinary groundwater-age inference without explicit user
+        acknowledgement and site-specific justification.
+        """
+        return self._recommended_for_age_inference
 
     @property
     def provenance(self) -> TracerProvenance | None:

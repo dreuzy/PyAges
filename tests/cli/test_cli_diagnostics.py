@@ -77,21 +77,26 @@ def test_cli_lists_sorted_visible_tracers_with_verbose_metadata(
             self.unit = "TU" if name == "alpha" else "pptv"
             self.datemin = 1960.0
             self.datemax = 2020.0
+            self.recommended_for_age_inference = name == "alpha"
+            self.scientific_status = "qualified" if name == "alpha" else "illustrative"
 
     monkeypatch.setattr(config_paths, "DIRECTORY_TRACER_DATA", tmp_path)
     monkeypatch.setattr(tracer_from_data, "Tracer", FakeTracer)
     runner = CliRunner()
 
     compact = runner.invoke(list_group, ["tracers"])
-    verbose = runner.invoke(list_group, ["tracers", "--verbose"])
+    verbose = runner.invoke(list_group, ["tracers", "--all", "--verbose"])
 
     assert compact.exit_code == 0
-    assert compact.output.index("alpha") < compact.output.index("zeta")
+    assert "  - alpha" in compact.output
+    assert "  - zeta" not in compact.output
+    assert "Hidden non-qualified built-ins: zeta" in compact.output
     assert ".hidden" not in compact.output
     assert verbose.exit_code == 0
     assert f"Location: {tmp_path}" in verbose.output
     assert "unit: TU" in verbose.output
     assert "range: 1960-2020" in verbose.output
+    assert "status: illustrative" in verbose.output
 
 
 @pytest.mark.parametrize(

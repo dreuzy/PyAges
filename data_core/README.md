@@ -23,6 +23,28 @@ New runtime LPM or tracer data should be added under `data_lpm/` or
 `data_tracer/` respectively and covered by a test. Raw material used to derive
 those runtime resources belongs under `sources/`.
 
+## Tracer readiness metadata
+
+Every built-in tracer YAML declares three machine-readable fields:
+
+- `implementation_status`: `tested` or `incomplete`;
+- `scientific_status`: `qualified`, `idealized`, `site_specific`,
+  `illustrative`, or `legacy_unverified`;
+- `recommended_for_age_inference`: whether it appears in the default built-in
+  catalogue.
+
+These fields describe different evidence. A numerically tested response can
+still be illustrative or site-specific. Definitions not recommended for age
+inference remain available by exact name for reproducibility, but construction
+warns unless the caller explicitly acknowledges their status.
+
+`SO4`, `NO3`, and `Li` are deliberately quarantined from the ordinary
+catalogue. `SO4` is a constant stable-solute example and therefore has no age
+sensitivity; `NO3` has no active source and is incomplete; `Li` is an ideal
+linear accumulation clock with no universal lithium interpretation. The public
+explanation is in `docs/user-guide/tracer-catalog.md`; the evidence and status
+transition procedure is in `docs/dev/tracer-qualification.md`.
+
 ## Carbon-14 runtime contracts
 
 The three carbon-14 identifiers are intentionally distinct:

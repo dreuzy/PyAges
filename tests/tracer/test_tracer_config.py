@@ -31,6 +31,9 @@ def test_mapping_is_normalized_and_metadata_is_ignored() -> None:
             "half_life": 10,
             "datemin": 1900,
             "datemax": 2100,
+            "implementation_status": "tested",
+            "scientific_status": "idealized",
+            "recommended_for_age_inference": False,
             "metadata": {"source": "test"},
         },
     )
@@ -41,6 +44,9 @@ def test_mapping_is_normalized_and_metadata_is_ignored() -> None:
     assert config.decay_rate == pytest.approx(0.06931471805599453)
     assert config.datemin == pytest.approx(1900.0)
     assert config.datemax == pytest.approx(2100.0)
+    assert config.implementation_status == "tested"
+    assert config.scientific_status == "idealized"
+    assert config.recommended_for_age_inference is False
 
 
 def test_numeric_fields_report_the_tracer_and_field() -> None:
@@ -73,6 +79,24 @@ def test_scientific_numbers_reject_booleans_and_nonfinite_values(
 def test_recharge_switch_requires_a_real_boolean() -> None:
     with pytest.raises(TracerConfigError, match="recharge must be true or false"):
         TracerConfig.from_mapping("sample", {"unit": "TU", "recharge": "false"})
+
+
+def test_qualification_metadata_uses_controlled_values() -> None:
+    with pytest.raises(TracerConfigError, match="implementation_status"):
+        TracerConfig.from_mapping(
+            "sample",
+            {"unit": "TU", "implementation_status": "almost"},
+        )
+    with pytest.raises(TracerConfigError, match="scientific_status"):
+        TracerConfig.from_mapping(
+            "sample",
+            {"unit": "TU", "scientific_status": "experimental"},
+        )
+    with pytest.raises(TracerConfigError, match="recommended_for_age_inference"):
+        TracerConfig.from_mapping(
+            "sample",
+            {"unit": "TU", "recommended_for_age_inference": "false"},
+        )
 
 
 def test_recharge_chronicle_and_constant_are_mutually_exclusive() -> None:

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
 
 from pyages.tracer.decay import rate_from_half_life
 from pyages.tracer.tracer_from_data import Tracer
@@ -141,3 +142,45 @@ def test_every_carbon14_directory_has_one_canonical_yaml() -> None:
             path.name for path in (DATA_TRACER_DIR / name).glob("*.yaml")
         )
         assert yaml_files == [f"{name}.yaml"]
+
+
+def test_every_builtin_declares_scientific_readiness_metadata() -> None:
+    allowed_scientific = {
+        "qualified",
+        "idealized",
+        "site_specific",
+        "illustrative",
+        "legacy_unverified",
+    }
+    for directory in DATA_TRACER_DIR.iterdir():
+        if not directory.is_dir():
+            continue
+        values = yaml.safe_load(
+            (directory / f"{directory.name}.yaml").read_text(encoding="utf-8")
+        )
+        assert values["implementation_status"] in {"tested", "incomplete"}
+        assert values["scientific_status"] in allowed_scientific
+        assert isinstance(values["recommended_for_age_inference"], bool)
+
+
+def test_quarantined_definitions_have_explicit_numerical_contracts() -> None:
+    sulfate = _tracer("SO4")
+    nitrate = _tracer("NO3")
+    lithium = _tracer("Li")
+
+    assert sulfate.unit == "mg/L"
+    assert sulfate.get_concentration(2000.0, 0.0) == pytest.approx(10.0)
+    assert sulfate.get_concentration(1950.0, 70.0) == pytest.approx(10.0)
+    assert sulfate.scientific_status == "illustrative"
+    assert sulfate.recommended_for_age_inference is False
+
+    assert nitrate.unit == "mg/L"
+    assert nitrate.get_concentration(2000.0, 0.0) == pytest.approx(0.0)
+    assert nitrate.get_concentration(1950.0, 70.0) == pytest.approx(0.0)
+    assert nitrate.implementation_status == "incomplete"
+    assert nitrate.recommended_for_age_inference is False
+
+    assert lithium.get_concentration(2000.0, 0.0) == pytest.approx(0.0)
+    assert lithium.get_concentration(1950.0, 70.0) == pytest.approx(70.0)
+    assert lithium.scientific_status == "idealized"
+    assert lithium.recommended_for_age_inference is False
