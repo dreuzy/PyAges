@@ -64,7 +64,7 @@ Use the output option provided by the command when choosing one of these
 paths. Remove temporary builds, caches, and test environments when their
 checks are complete. Preserve outputs that support a published result in a
 versioned scientific archive with a manifest and checksums, as described in
-the [article reproducibility guide](../article/README.md).
+the [article reproducibility guide](https://github.com/dreuzy/PyAges/blob/main/article/README.md).
 
 ## Script overview
 
