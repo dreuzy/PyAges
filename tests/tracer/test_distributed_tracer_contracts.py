@@ -144,13 +144,13 @@ def test_every_carbon14_directory_has_one_canonical_yaml() -> None:
         assert yaml_files == [f"{name}.yaml"]
 
 
-def test_every_builtin_declares_scientific_readiness_metadata() -> None:
-    allowed_scientific = {
+def test_every_builtin_declares_one_qualification() -> None:
+    allowed_qualifications = {
         "qualified",
         "idealized",
         "site_specific",
         "illustrative",
-        "legacy_unverified",
+        "incomplete",
     }
     for directory in DATA_TRACER_DIR.iterdir():
         if not directory.is_dir():
@@ -158,9 +158,12 @@ def test_every_builtin_declares_scientific_readiness_metadata() -> None:
         values = yaml.safe_load(
             (directory / f"{directory.name}.yaml").read_text(encoding="utf-8")
         )
-        assert values["implementation_status"] in {"tested", "incomplete"}
-        assert values["scientific_status"] in allowed_scientific
-        assert isinstance(values["recommended_for_age_inference"], bool)
+        assert values["qualification"] in allowed_qualifications
+        assert not {
+            "implementation_status",
+            "scientific_status",
+            "recommended_for_age_inference",
+        }.intersection(values)
 
 
 def test_quarantined_definitions_have_explicit_numerical_contracts() -> None:
@@ -171,16 +174,16 @@ def test_quarantined_definitions_have_explicit_numerical_contracts() -> None:
     assert sulfate.unit == "mg/L"
     assert sulfate.get_concentration(2000.0, 0.0) == pytest.approx(10.0)
     assert sulfate.get_concentration(1950.0, 70.0) == pytest.approx(10.0)
-    assert sulfate.scientific_status == "illustrative"
-    assert sulfate.recommended_for_age_inference is False
+    assert sulfate.qualification == "illustrative"
+    assert sulfate.is_recommended_for_age_inference is False
 
     assert nitrate.unit == "mg/L"
     assert nitrate.get_concentration(2000.0, 0.0) == pytest.approx(0.0)
     assert nitrate.get_concentration(1950.0, 70.0) == pytest.approx(0.0)
-    assert nitrate.implementation_status == "incomplete"
-    assert nitrate.recommended_for_age_inference is False
+    assert nitrate.qualification == "incomplete"
+    assert nitrate.is_recommended_for_age_inference is False
 
     assert lithium.get_concentration(2000.0, 0.0) == pytest.approx(0.0)
     assert lithium.get_concentration(1950.0, 70.0) == pytest.approx(70.0)
-    assert lithium.scientific_status == "idealized"
-    assert lithium.recommended_for_age_inference is False
+    assert lithium.qualification == "illustrative"
+    assert lithium.is_recommended_for_age_inference is False

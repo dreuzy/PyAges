@@ -34,7 +34,7 @@ def _select_tracer_names(
         if item.built_in:
             tracer = tracer_class(data_directory, name)
             tracers_by_name[name] = tracer
-        recommended = getattr(tracer, "recommended_for_age_inference", True)
+        recommended = getattr(tracer, "is_recommended_for_age_inference", True)
         if item.built_in and not recommended and not show_all:
             hidden_names.append(name)
         else:
@@ -152,7 +152,7 @@ def list_tracers(verbose: bool, show_all: bool):
                 click.echo(
                     f"  {name:16s} pyages (built-in), unit: {tracer.unit:6s}  "
                     f"range: {tracer.datemin:g}-{tracer.datemax:g}  "
-                    f"status: {getattr(tracer, 'scientific_status', 'unspecified')}"
+                    f"qualification: {getattr(tracer, 'qualification', None) or 'unspecified'}"
                 )
             else:
                 provider = ", ".join(item.providers)

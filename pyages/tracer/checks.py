@@ -94,32 +94,36 @@ def _check_chronicle(path: Path) -> list[TracerCheckFinding]:
 
 
 def _check_status(tracer: Tracer) -> list[TracerCheckFinding]:
-    """Report technical completeness separately from scientific scope."""
-    if tracer.implementation_status == "incomplete":
-        implementation = _finding(
-            "implementation status",
-            "ERROR",
-            "definition is explicitly marked incomplete",
+    """Report the effects derived from the single qualification field."""
+    if tracer.qualification == "incomplete":
+        return [
+            _finding(
+                "qualification",
+                "ERROR",
+                "definition is explicitly marked incomplete",
+            )
+        ]
+    if tracer.qualification is None:
+        return [
+            _finding(
+                "qualification",
+                "OK",
+                "not declared; technical checks only (legacy-compatible behavior)",
+            )
+        ]
+    if tracer.is_recommended_for_age_inference:
+        qualification = _finding(
+            "qualification",
+            "OK",
+            f"{tracer.qualification}; recommended for age inference",
         )
     else:
-        implementation = _finding(
-            "implementation status",
-            "OK",
-            tracer.implementation_status,
-        )
-    if tracer.recommended_for_age_inference:
-        scientific = _finding(
-            "scientific status",
-            "OK",
-            f"{tracer.scientific_status}; recommended for age inference",
-        )
-    else:
-        scientific = _finding(
-            "scientific status",
+        qualification = _finding(
+            "qualification",
             "WARNING",
-            f"{tracer.scientific_status}; not recommended for age inference",
+            f"{tracer.qualification}; not recommended for age inference",
         )
-    return [implementation, scientific]
+    return [qualification]
 
 
 def _check_source(tracer: Tracer, name: str) -> list[TracerCheckFinding]:
@@ -176,7 +180,9 @@ def _check_age_sensitivity(tracer: Tracer) -> TracerCheckFinding:
             "OK",
             "response varies over the configured recharge-date/age range",
         )
-    level: CheckLevel = "ERROR" if tracer.recommended_for_age_inference else "WARNING"
+    level: CheckLevel = (
+        "ERROR" if tracer.is_recommended_for_age_inference else "WARNING"
+    )
     return _finding(
         "age sensitivity",
         level,

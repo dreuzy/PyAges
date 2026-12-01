@@ -82,7 +82,7 @@ def test_generated_tracer_plugin_is_installable(tmp_path: Path) -> None:
         cwd=tmp_path,
         env=env,
     )
-    assert "scientific status: illustrative" in check
+    assert "qualification: illustrative" in check
     assert "passed with 1 advisory check" in check
     probe = _run(
         [

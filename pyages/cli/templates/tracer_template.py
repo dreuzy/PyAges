@@ -44,12 +44,9 @@ TRACER_CONFIG_TEMPLATE = """\
 # Common options: pptv, TU (Tritium Units), pmC (percent modern carbon), mol
 unit: {unit}
 
-# Technical readiness and scientific interpretation are deliberately separate.
-# Generated values are illustrative until their provenance and validation are
-# replaced, reviewed, and documented.
-implementation_status: tested
-scientific_status: illustrative
-recommended_for_age_inference: false
+# A generated definition is illustrative until its provenance and validation
+# are replaced, reviewed, and documented.
+qualification: illustrative
 
 scientific_scope:
   model: generated_placeholder
@@ -277,8 +274,7 @@ def _plugin_data_provenance(name: str) -> str:
         - Decay or production assumptions: TODO
         - Independent numerical reference used by the tests: TODO
         - Scientific reviewer and review date: TODO
-        - `implementation_status`, `scientific_status`, and rationale: TODO
-        - Recommended for groundwater-age inference (`true`/`false`): TODO
+        - `qualification` and rationale: TODO
 
         Generated recharge values are illustrative and are not scientific
         evidence.

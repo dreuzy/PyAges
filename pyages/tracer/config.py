@@ -58,32 +58,39 @@ _CORE_KEYS = {
     "unit",
     "datemin",
     "datemax",
-    "implementation_status",
-    "scientific_status",
-    "recommended_for_age_inference",
+    "qualification",
 }
 
-TracerImplementationStatus = Literal["tested", "incomplete"]
-TracerScientificStatus = Literal[
+TracerQualification = Literal[
     "qualified",
     "idealized",
     "site_specific",
     "illustrative",
-    "legacy_unverified",
-    "unspecified",
+    "incomplete",
 ]
 
-_IMPLEMENTATION_STATUSES = frozenset({"tested", "incomplete"})
-_SCIENTIFIC_STATUSES = frozenset(
+_QUALIFICATIONS = frozenset(
     {
         "qualified",
         "idealized",
         "site_specific",
         "illustrative",
-        "legacy_unverified",
-        "unspecified",
+        "incomplete",
     }
 )
+_RECOMMENDED_QUALIFICATIONS = frozenset({"qualified", "idealized"})
+
+
+def qualification_is_recommended(
+    qualification: TracerQualification | None,
+) -> bool:
+    """Return the catalogue recommendation derived from one qualification.
+
+    Absence of a qualification makes no recommendation claim. Compatibility
+    for older files is handled separately by keeping them constructible and
+    warning-free. Packaged PyAges definitions always state an explicit value.
+    """
+    return qualification in _RECOMMENDED_QUALIFICATIONS
 
 
 @dataclass(frozen=True)
@@ -94,9 +101,9 @@ class TracerConfig:
     entry into the groundwater system. ``production_rate`` adds tracer produced
     during travel, while ``decay_rate`` removes radioactive tracer during
     travel. ``datemin`` and ``datemax`` bound valid recharge dates when no CSV
-    chronicle supplies those bounds. The status fields separately describe
-    technical completeness, scientific interpretation, and default catalogue
-    recommendation; they never alter the numerical response.
+    chronicle supplies those bounds. The optional ``qualification`` summarizes
+    the definition's intended scientific use; it never alters the numerical
+    response.
 
     The object cannot be modified after creation.
     """
@@ -108,9 +115,7 @@ class TracerConfig:
     decay_rate: float | None = None
     datemin: float | None = None
     datemax: float | None = None
-    implementation_status: TracerImplementationStatus = "tested"
-    scientific_status: TracerScientificStatus = "unspecified"
-    recommended_for_age_inference: bool = True
+    qualification: TracerQualification | None = None
     scientific_scope: dict[str, Any] | None = None
 
     @classmethod
@@ -156,31 +161,15 @@ class TracerConfig:
             )
 
         scientific_scope = _normalized_scientific_scope(values, name)
-        implementation_status = cast(
-            TracerImplementationStatus,
+        qualification = cast(
+            TracerQualification | None,
             _choice(
                 values,
-                "implementation_status",
+                "qualification",
                 name,
-                allowed=_IMPLEMENTATION_STATUSES,
-                default="tested",
+                allowed=_QUALIFICATIONS,
+                default=None,
             ),
-        )
-        scientific_status = cast(
-            TracerScientificStatus,
-            _choice(
-                values,
-                "scientific_status",
-                name,
-                allowed=_SCIENTIFIC_STATUSES,
-                default="unspecified",
-            ),
-        )
-        recommended_for_age_inference = _optional_bool(
-            values,
-            "recommended_for_age_inference",
-            name,
-            default=True,
         )
 
         return cls(
@@ -191,9 +180,7 @@ class TracerConfig:
             decay_rate=decay_rate,
             datemin=datemin,
             datemax=datemax,
-            implementation_status=implementation_status,
-            scientific_status=scientific_status,
-            recommended_for_age_inference=recommended_for_age_inference,
+            qualification=qualification,
             scientific_scope=scientific_scope,
         )
 
@@ -293,8 +280,8 @@ def _choice(
     tracer_name: str,
     *,
     allowed: frozenset[str],
-    default: str,
-) -> str:
+    default: str | None,
+) -> str | None:
     """Read one controlled status label without accepting close spellings."""
     if key not in values:
         return default

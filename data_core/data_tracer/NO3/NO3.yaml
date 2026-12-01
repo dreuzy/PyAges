@@ -13,9 +13,7 @@
 # Unit used by the retained legacy recharge candidates. Their chemical basis
 # (mass of NO3- or mass of N) is unresolved and must be established before use.
 unit: mg/L
-implementation_status: incomplete
-scientific_status: site_specific
-recommended_for_age_inference: false
+qualification: incomplete
 
 # =============================================================================
 # Recharge Configuration

@@ -47,7 +47,11 @@ import pyages.tracer.errors as _tracer_errors
 from pyages._plotting import create_figure, finalize_figure
 from pyages.config.runtime import DisplayOptions
 from pyages.tracer._recharge_history import load_recharge_history
-from pyages.tracer.config import load_tracer_config
+from pyages.tracer.config import (
+    TracerQualification,
+    load_tracer_config,
+    qualification_is_recommended,
+)
 from pyages.tracer.decay import half_life_from_rate
 from pyages.tracer.response_scale import uniform_response_scale
 
@@ -162,12 +166,9 @@ class Tracer:
     scientific_scope : dict or None
         Defensive copy of optional interpretation limits and sources recorded
         in the YAML definition.
-    implementation_status : str
-        Technical readiness declared by the YAML definition.
-    scientific_status : str
-        Interpretation class such as ``qualified`` or ``idealized``.
-    recommended_for_age_inference : bool
-        Whether the built-in appears in the default recommended catalogue.
+    qualification : str or None
+        Interpretation class such as ``qualified`` or ``idealized``. ``None``
+        identifies a legacy or project file that does not declare one.
 
     Examples
     --------
@@ -219,9 +220,7 @@ class Tracer:
         self._data_directory = root
         self._provenance: TracerProvenance | None = None
         self._scientific_scope = deepcopy(config.scientific_scope)
-        self._implementation_status = config.implementation_status
-        self._scientific_status = config.scientific_status
-        self._recommended_for_age_inference = config.recommended_for_age_inference
+        self._qualification: TracerQualification | None = config.qualification
         self.__name = name
         self.__unit = config.unit
         self.__recharge_constant = config.recharge_constant or 0.0
@@ -327,25 +326,14 @@ class Tracer:
         return deepcopy(self._scientific_scope)
 
     @property
-    def implementation_status(self) -> str:
-        """Return whether the packaged definition is complete and tested."""
-        return self._implementation_status
+    def qualification(self) -> TracerQualification | None:
+        """Return the definition's declared scientific-use classification."""
+        return self._qualification
 
     @property
-    def scientific_status(self) -> str:
-        """Return the declared level of scientific interpretation."""
-        return self._scientific_status
-
-    @property
-    def recommended_for_age_inference(self) -> bool:
-        """Return whether the definition may appear in the default catalogue.
-
-        ``False`` does not make the numerical implementation inaccessible. It
-        marks a definition whose name, inputs, or process assumptions are not
-        qualified for ordinary groundwater-age inference without explicit user
-        acknowledgement and site-specific justification.
-        """
-        return self._recommended_for_age_inference
+    def is_recommended_for_age_inference(self) -> bool:
+        """Return the catalogue recommendation derived from qualification."""
+        return qualification_is_recommended(self._qualification)
 
     @property
     def provenance(self) -> TracerProvenance | None:

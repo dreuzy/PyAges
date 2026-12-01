@@ -13,9 +13,7 @@
 # Unit of concentration measurement
 # Options: TU (Tritium Units), mol, pptv, pmC, fraction_modern
 unit: TU
-implementation_status: tested
-scientific_status: qualified
-recommended_for_age_inference: true
+qualification: qualified
 
 # =============================================================================
 # Recharge Configuration

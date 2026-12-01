@@ -796,10 +796,8 @@ Each tracer has a YAML file in `data_core/data_tracer/<tracer>/<tracer>.yaml`.
 # Unit of concentration
 unit: pptv
 
-# Technical readiness and interpretation status
-implementation_status: tested
-scientific_status: qualified
-recommended_for_age_inference: true
+# Optional scientific-use classification
+qualification: qualified
 
 # Recharge configuration
 recharge: true                      # Load from recharge.csv
@@ -828,9 +826,7 @@ recharge: true                      # Load from recharge.csv
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `unit` | string | Yes | Concentration unit (pptv, TU, pmC, etc.) |
-| `implementation_status` | enum | No* | `tested` or `incomplete`; required explicitly for built-ins |
-| `scientific_status` | enum | No* | `qualified`, `idealized`, `site_specific`, `illustrative`, `legacy_unverified`, or backward-compatible `unspecified`; required explicitly for built-ins |
-| `recommended_for_age_inference` | boolean | No* | Controls ordinary built-in catalogue visibility; required explicitly for built-ins |
+| `qualification` | enum | No | `qualified`, `idealized`, `site_specific`, `illustrative`, or `incomplete`; omitted means no declared qualification |
 | `recharge` | boolean | Yes* | Load from recharge.csv |
 | `recharge_constant` | number | Yes* | Constant concentration (if no chronicle) |
 | `half_life` | number | No | Published radioactive half-life (years) |
@@ -849,10 +845,19 @@ Scientific numeric fields must be finite and cannot be YAML booleans.
 `"false"` is rejected rather than treated as true. When both dates are given,
 `datemin` must be strictly smaller than `datemax`.
 
-Status metadata does not change the response equation. It prevents technical
-readiness from being confused with scientific qualification. See
+Qualification metadata does not change the response equation. Catalogue
+visibility and warnings are derived from it: `qualified` and `idealized` are
+shown by default; the other values require deliberate selection. See
 {doc}`tracer-catalog` for the packaged classifications and
 {doc}`../dev/tracer-qualification` for the maintainer gate.
+
+`qualification` is optional in user, external-provider, and existing tracer
+files. Omitting it preserves historical availability and makes no scientific
+qualification claim; no migration is required. PyAges' own packaged tracer
+definitions nevertheless declare it explicitly so that their reviewed
+classification is visible. That repository policy does not make the field part
+of the required input schema. Technical usability is determined by
+`pyages check tracer`, not by another YAML flag.
 
 ### Recharge Chronicle (recharge.csv)
 

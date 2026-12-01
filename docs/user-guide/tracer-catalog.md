@@ -1,12 +1,14 @@
-# Tracer catalogue and scientific status
+# Tracer catalogue and qualification
 
-PyAges separates two questions that must not be confused:
+Each packaged definition has one `qualification` describing how its numerical
+response may be used. PyAges derives ordinary catalogue visibility from that
+value: `qualified` and `idealized` definitions are shown by default;
+`site_specific`, `illustrative`, and `incomplete` definitions require an exact
+name or `--all`.
 
-- `implementation_status` says whether the packaged definition is complete
-  and technically tested;
-- `scientific_status` says how its numerical response may be interpreted;
-- `recommended_for_age_inference` controls whether a built-in is shown in the
-  ordinary recommended catalogue.
+Technical usability is checked independently by `pyages check tracer`. The
+special `incomplete` qualification makes that check fail even when the YAML can
+still be constructed for preservation or diagnosis.
 
 Passing `pyages check tracer` is therefore necessary but is never proof that a
 tracer is suitable for a particular aquifer. Site conditions, sampling,
@@ -36,7 +38,7 @@ and its `scientific_scope`:
 from pyages.tracer import build_tracer
 
 linear_demo = build_tracer("Li", acknowledge_nonqualified=True)
-print(linear_demo.scientific_status)
+print(linear_demo.qualification)
 print(linear_demo.scientific_scope)
 ```
 
@@ -45,26 +47,26 @@ change its calculation.
 
 ## Packaged catalogue
 
-`recommended` means that the definition may appear in the ordinary catalogue.
-It does not mean that it is universally applicable.
+Catalogue visibility does not mean that a definition is universally
+applicable.
 
-| Definition | Implementation | Scientific status | Recommended | Intended interpretation |
-| --- | --- | --- | --- | --- |
-| `3H` | tested | qualified | yes | Dated tritium recharge history with radioactive decay |
-| `cfc11`, `cfc12`, `cfc113` | tested | qualified | yes | Dated atmospheric input histories |
-| `sf6` | tested | qualified | yes | Dated atmospheric input history |
-| `kr85` | tested | qualified | yes | Simplified, cited atmospheric input history with decay |
-| `14C_NH`, `14C_SH` | tested | qualified | yes | Hemisphere-specific carbon-14 histories with decay |
-| `14C` | tested | idealized | yes | Constant 100 pmC initial activity with decay |
-| `39Ar` | tested | idealized | yes | Normalized constant initial activity with decay |
-| `81Kr` | tested | idealized | yes | Normalized ideal radioactive-decay response |
-| `36Cl_ideal` | tested | idealized | yes | Ideal initial-ratio decay without site corrections |
-| `SO4` | tested | illustrative | **no** | Stable constant-response numerical example |
-| `NO3` | **incomplete** | site-specific | **no** | Inactive legacy placeholder; response is zero |
-| `Li` | tested | idealized | **no** | Synthetic linear accumulation response |
+| Definition | Qualification | Default catalogue | Intended interpretation |
+| --- | --- | --- | --- |
+| `3H` | qualified | yes | Dated tritium recharge history with radioactive decay |
+| `cfc11`, `cfc12`, `cfc113` | qualified | yes | Dated atmospheric input histories |
+| `sf6` | qualified | yes | Dated atmospheric input history |
+| `kr85` | qualified | yes | Simplified, cited atmospheric input history with decay |
+| `14C_NH`, `14C_SH` | qualified | yes | Hemisphere-specific carbon-14 histories with decay |
+| `14C` | idealized | yes | Constant 100 pmC initial activity with decay |
+| `39Ar` | idealized | yes | Normalized constant initial activity with decay |
+| `81Kr` | idealized | yes | Normalized ideal radioactive-decay response |
+| `36Cl_ideal` | idealized | yes | Ideal initial-ratio decay without site corrections |
+| `SO4` | illustrative | **no** | Stable constant-response numerical example |
+| `NO3` | **incomplete** | **no** | Inactive legacy placeholder; response is zero |
+| `Li` | illustrative | **no** | Synthetic linear accumulation response |
 
 The precise input-data provenance and redistribution notes are in the
-repository-level `NOTICE-DATA.md`. The status fields are also stored in each
+repository-level `NOTICE-DATA.md`. The qualification is also stored in each
 constructed tracer's provenance record.
 
 ## Why SO4 is illustrative only
@@ -116,7 +118,7 @@ one sourced site-specific input must be selected, its chemical basis and units
 must be explicit, reactive processes must be addressed, and representative
 observations must be validated independently.
 
-## Why Li is an ideal linear clock
+## Why Li is an illustrative linear clock
 
 The packaged Li definition has no recharge term, no decay, and a constant
 accumulation rate \(q=1\ \mathrm{mol\,L^{-1}\,year^{-1}}\). It computes
@@ -154,7 +156,7 @@ A tracer intended for scientific inference must document:
 5. transformations, interpolation, extrapolation, and uncertainty;
 6. included and excluded reactions or exchange processes;
 7. independent numerical or observational validation;
-8. implementation and scientific status, reviewer, and review date.
+8. qualification, reviewer, and review date.
 
 The contributor gate and status-transition procedure are maintained in
 {doc}`../dev/tracer-qualification`.

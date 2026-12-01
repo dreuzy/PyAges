@@ -128,14 +128,17 @@ def test_tracer_status_pages_are_published_and_actionable() -> None:
         assert f"`{name}`" in catalogue
         assert f"`{name}`" in procedure
         assert f"`{name}`" in data_readme
-    for field in (
+    assert "qualification" in catalogue
+    assert "qualification" in procedure
+    assert "qualification" in data_readme
+    for superseded_field in (
         "implementation_status",
         "scientific_status",
         "recommended_for_age_inference",
     ):
-        assert field in catalogue
-        assert field in procedure
-        assert field in data_readme
+        assert superseded_field not in catalogue
+        assert superseded_field not in procedure
+        assert superseded_field not in data_readme
     assert "pyages check tracer NAME" in procedure
     assert "python -m sphinx -W --keep-going" in procedure
 

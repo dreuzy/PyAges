@@ -12,9 +12,7 @@
 
 # Unit of the illustrative sulfate concentration
 unit: mg/L
-implementation_status: tested
-scientific_status: illustrative
-recommended_for_age_inference: false
+qualification: illustrative
 
 # =============================================================================
 # Recharge Configuration

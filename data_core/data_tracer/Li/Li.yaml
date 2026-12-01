@@ -13,9 +13,7 @@
 # Unit of concentration measurement
 # mol/l = molar concentration
 unit: mol/l
-implementation_status: tested
-scientific_status: idealized
-recommended_for_age_inference: false
+qualification: illustrative
 
 # =============================================================================
 # Recharge Configuration

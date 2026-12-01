@@ -28,7 +28,7 @@ def test_incomplete_zero_response_fails_for_builtin() -> None:
         for finding in report.findings
     )
     assert any(
-        finding.check == "implementation status" and finding.level == "ERROR"
+        finding.check == "qualification" and finding.level == "ERROR"
         for finding in report.findings
     )
 
@@ -38,7 +38,7 @@ def test_constant_so4_is_nonqualified_and_age_insensitive() -> None:
 
     assert not report.failed
     assert any(
-        finding.check == "scientific status" and finding.level == "WARNING"
+        finding.check == "qualification" and finding.level == "WARNING"
         for finding in report.findings
     )
     assert any(

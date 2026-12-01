@@ -82,10 +82,9 @@ Create `data_core/data_tracer/mytracer/mytracer.yaml`:
 # Unit of concentration measurement
 unit: pptv
 
-# Keep generated or unreviewed inputs out of the recommended catalogue
-implementation_status: tested
-scientific_status: illustrative
-recommended_for_age_inference: false
+# Optional, but recommended for a new contribution. A generated definition is
+# illustrative until its scientific evidence has been reviewed.
+qualification: illustrative
 
 scientific_scope:
   model: generated_placeholder
@@ -163,7 +162,7 @@ The checker constructs the tracer, records its provenance, validates canonical
 `recharge.csv` columns and finite rows, requires unique increasing dates,
 checks that a recharge or production source exists, and exercises finite
 scalar and vector responses at representative travel times. It also reports
-the declared implementation/scientific status and checks whether the response
+the declared qualification and checks whether the response
 varies over the configured recharge-date/age range.
 
 Passing this check proves technical usability, not scientific correctness or
@@ -171,10 +170,10 @@ site-specific informativeness. The provider must still justify the source
 chronicle, units, transformations, decay or production assumptions, and
 expected values against cited independent references.
 
-Do not promote a generated definition from `illustrative`, set
-`recommended_for_age_inference: true`, or describe it as qualified merely
-because this checker passes. Follow {doc}`../dev/tracer-qualification` and make
-the intended interpretation visible in {doc}`tracer-catalog`.
+Do not promote a generated definition from `illustrative` to `idealized` or
+`qualified` merely because this checker passes. Follow
+{doc}`../dev/tracer-qualification` and make the intended interpretation visible
+in {doc}`tracer-catalog`.
 
 For a tracer contributed to PyAges, run the focused repository tests:
 
@@ -205,13 +204,17 @@ workflow, {doc}`../dev/testing` for test scopes, and
 
 ### Basic Configuration
 
+The `qualification` field below is optional for project-specific or legacy
+files. Its omission makes no qualification claim and retains historical
+availability. Declare it explicitly for a contribution to the built-in PyAges
+catalogue, where repository policy requires a reviewed classification.
+
 ```yaml
 # Required: concentration unit
 unit: pptv      # or TU, pmC, Bq/L, fraction_modern, mol, etc.
 
-implementation_status: tested
-scientific_status: qualified
-recommended_for_age_inference: true
+# Optional for external and project-specific tracer files
+qualification: qualified
 
 # Required: recharge source (choose one)
 recharge: true                 # Load from recharge.csv

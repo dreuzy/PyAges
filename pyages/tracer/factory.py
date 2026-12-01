@@ -102,9 +102,7 @@ def _provenance_for(
         ),
         scientific_signature_version=signature.version,
         scientific_sha256=signature.sha256,
-        implementation_status=tracer.implementation_status,
-        scientific_status=tracer.scientific_status,
-        recommended_for_age_inference=tracer.recommended_for_age_inference,
+        qualification=tracer.qualification,
     )
 
 
@@ -168,10 +166,14 @@ def _warn_if_nonqualified(
     acknowledge_nonqualified: bool,
 ) -> Tracer:
     """Keep explicit access while making non-qualified use unmistakable."""
-    if not tracer.recommended_for_age_inference and not acknowledge_nonqualified:
+    if (
+        tracer.qualification is not None
+        and not tracer.is_recommended_for_age_inference
+        and not acknowledge_nonqualified
+    ):
         warnings.warn(
-            f"Tracer {tracer.name!r} has scientific_status="
-            f"{tracer.scientific_status!r} and is not recommended for age "
+            f"Tracer {tracer.name!r} has qualification="
+            f"{tracer.qualification!r} and is not recommended for age "
             "inference. It remains available for reproducibility and explicit "
             "experimental use. Pass acknowledge_nonqualified=True only after "
             "reviewing its scientific_scope and documentation.",

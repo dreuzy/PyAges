@@ -77,8 +77,8 @@ def test_cli_lists_sorted_visible_tracers_with_verbose_metadata(
             self.unit = "TU" if name == "alpha" else "pptv"
             self.datemin = 1960.0
             self.datemax = 2020.0
-            self.recommended_for_age_inference = name == "alpha"
-            self.scientific_status = "qualified" if name == "alpha" else "illustrative"
+            self.is_recommended_for_age_inference = name == "alpha"
+            self.qualification = "qualified" if name == "alpha" else "illustrative"
 
     monkeypatch.setattr(config_paths, "DIRECTORY_TRACER_DATA", tmp_path)
     monkeypatch.setattr(tracer_from_data, "Tracer", FakeTracer)
@@ -96,7 +96,7 @@ def test_cli_lists_sorted_visible_tracers_with_verbose_metadata(
     assert f"Location: {tmp_path}" in verbose.output
     assert "unit: TU" in verbose.output
     assert "range: 1960-2020" in verbose.output
-    assert "status: illustrative" in verbose.output
+    assert "qualification: illustrative" in verbose.output
 
 
 @pytest.mark.parametrize(

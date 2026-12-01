@@ -228,8 +228,8 @@ def test_nonqualified_factory_use_warns_until_explicitly_acknowledged() -> None:
 
     tracer = build_tracer("Li", acknowledge_nonqualified=True)
     assert tracer.provenance is not None
-    assert tracer.provenance.scientific_status == "idealized"
-    assert tracer.provenance.recommended_for_age_inference is False
+    assert tracer.provenance.qualification == "illustrative"
+    assert tracer.is_recommended_for_age_inference is False
 
 
 def test_convolution_dates_cannot_mutate_signature_or_provenance() -> None:
