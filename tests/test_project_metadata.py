@@ -277,6 +277,7 @@ def test_script_tests_mirror_entrypoint_families():
             "test_benchmark_model_space.py",
             "test_check_architecture.py",
             "test_check_dev.py",
+            "test_check_licensing.py",
             "test_check_linkcheck_results.py",
             "test_generate_test_inventory.py",
             "test_run_tests.py",
