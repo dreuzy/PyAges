@@ -109,6 +109,10 @@ napoleon_use_ivar = True
 html_title = "PyAges documentation"
 html_baseurl = os.environ.get("READTHEDOCS_CANONICAL_URL", "")
 html_show_sourcelink = True
+# Preserve public URLs removed by documentation and API reorganizations.  The
+# small HTML documents below are copied to the build root, where relative
+# targets keep the reader on the same language and version.
+html_extra_path = ["_redirects"]
 html_static_path = ["_static"]
 html_css_files = ["css/readthedocs.css"]
 html_js_files = ["js/mermaid-click-to-expand.js"]
