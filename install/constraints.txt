@@ -1,5 +1,5 @@
 # Direct dependency set qualified as a candidate PyAges 1.0 user environment.
-# Qualification refreshed: 2026-09-06. The authoritative source revision is
+# Qualification refreshed: 2026-12-02. The authoritative source revision is
 # the Git commit containing this file.
 #
 # This is intentionally a portable constraints file, not a platform-specific
@@ -20,7 +20,7 @@ build==1.6.1
 pip-audit==2.10.1
 pytest==9.2.0
 pytest-cov==7.1.0
-pyright==1.1.411
+pyright==1.1.414
 ruff==0.17.6
 twine==7.0.0
 
