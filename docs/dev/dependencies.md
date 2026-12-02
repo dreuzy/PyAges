@@ -145,8 +145,18 @@ the pins by itself. A maintainer reviews an update as follows:
 2. Change the relevant direct pin in `install/constraints.txt`. Update
    `install/bootstrap-constraints.txt` instead for `pip`, `setuptools`, or
    `wheel`.
-3. Update the qualification date in the changed constraints file. The Git
-   commit containing the file is the permanent source revision.
+3. Confirm that the exact new package artifact retains the licence recorded in
+   `THIRD_PARTY_NOTICES.md`, then synchronize the already audited notice row
+   and the qualification date:
+
+   ```bash
+   python -m scripts.maintenance.check_licensing --refresh-dependency-versions
+   ```
+
+   The command updates versions only for dependencies already present in the
+   notice table. It refuses to invent a licence entry for a new dependency,
+   which still requires manual review. The Git commit containing the changed
+   files is the permanent source revision.
 4. Create a fresh virtual environment and install the qualified bootstrap,
    runtime, and optional groups. A fresh environment prevents an old package
    from hiding a missing declaration.
