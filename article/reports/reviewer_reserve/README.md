@@ -50,6 +50,9 @@ Current RC2-M4 feasibility material:
   before any broader campaign can be proposed. The audit and staged
   deterministic study have been completed in an external versioned workspace;
   interpretation and representativeness still require author validation.
+- `rc2_m4_section_4_3_structure_1.1.md`: keeps the proposed manuscript
+  structure and evidence gates for a possible Sect. 4.3 in reserve until the
+  ongoing campaign and its scientific interpretation are stabilized.
 
 Current RC1-M2 note:
 
@@ -88,3 +91,7 @@ response has been submitted.
 The submission-facing Markdown letter keeps internal decision notes inside
 HTML comments. They remain available to the authors but are not displayed with
 the reviewer comments and responses.
+
+Pending manuscript wording approved after r050 is stored in
+`r050_pending_text_decisions_1.1.md`. This reserve note does not modify the
+current tracked manuscript or authorize a new DOCX revision on its own.

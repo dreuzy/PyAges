@@ -3,10 +3,10 @@
 Date: 1 December 2026
 
 <!-- Internal working note, not for submission:
-RC2-M4 remains open. Manuscript base: tracked revision r040
-(`PyAges_GMD_revision_1.5_tracked_r040.docx`; SHA-256 to be inserted after
-final document QA). PyAges 1.5 is the publication release described in the
-revised manuscript.
+RC2-M4 remains open. Manuscript base: tracked revision r041
+(`PyAges_GMD_revision_1.5_tracked_r041.docx`; SHA-256
+`0BE7E460A3FD4FEA5C0391B0E1C2A08E4B2C792AEB4757461DD9841871F7B110`).
+PyAges 1.5 is the publication release described in the revised manuscript.
 Final page and line references will be added after the manuscript has
 stabilized. Reviewer comments are reproduced verbatim in blue.
 -->
@@ -461,7 +461,7 @@ structure.
 ## Reviewer 1 — Minor comments
 
 The official requests are reproduced verbatim in blue. All 13 minor comments
-are closed in tracked revision r040. For Minor Comment 7, the authors retained
+are closed in tracked revision r041. For Minor Comment 7, the authors retained
 the current Figure 1 together with the more detailed explanation in Sect. 2.2
 rather than expanding the figure into a software-architecture diagram.
 
@@ -925,7 +925,7 @@ national applicability range or general sampler performance.
 
 ## Reviewer 2 — Minor comments
 
-The three corrections below are already present in tracked revision r040. The
+The three corrections below are already present in tracked revision r041. The
 official comments are reproduced verbatim in blue.
 
 ### Minor comment 1 — missing `t0` symbols in Table 4

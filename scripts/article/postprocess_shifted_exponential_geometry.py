@@ -896,7 +896,7 @@ def render_figure2(
         )
         axis.set(xlabel=r"$\mu$ (yr)", ylabel=r"$t_0$ (yr)", xlim=(0, 50), ylim=(0, 50))
         axis.legend(loc="upper right")
-        axis.set_title("A  Joint posterior and objective")
+        axis.set_title("(a) Joint posterior and objective")
 
         axis = axes[1]
         colors = {"mu": "#1f77b4", "t0": "#ff7f0e"}
@@ -929,7 +929,7 @@ def render_figure2(
             y_fraction=0.05,
         )
         axis.legend()
-        axis.set_title("B  Marginal parameters")
+        axis.set_title("(b) Marginal parameters")
 
         axis = axes[2]
         kde_grid, density = curves[(9, "mtt")]
@@ -945,7 +945,7 @@ def render_figure2(
             color="#2ca02c",
             y_fraction=0.07,
         )
-        axis.set_title("C  MTT posterior")
+        axis.set_title("(c) MTT posterior")
 
         png = output / "figure2_revised.png"
         pdf = output / "figure2_revised.pdf"
