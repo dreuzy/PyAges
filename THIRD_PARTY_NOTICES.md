@@ -10,7 +10,7 @@ shipped with the exact package artifact being redistributed.
 This audit records the direct dependency versions qualified in
 `install/constraints.txt`, the packaging tools qualified in
 `install/bootstrap-constraints.txt`, and the NuGet versions declared in project
-files on 27 November 2026. The dependency declarations in `pyproject.toml`,
+files on 2 December 2026. The dependency declarations in `pyproject.toml`,
 .NET project files, and the upstream package artifacts remain authoritative.
 
 | Dependency | Qualified version | Upstream licence metadata |
@@ -35,7 +35,7 @@ files on 27 November 2026. The dependency declarations in `pyproject.toml`,
 | `sphinxcontrib-mermaid` | `2.1.1` | BSD-2-Clause |
 | `sphinx-rtd-theme` | `3.1.0` | MIT |
 | `openpyxl` | `3.1.5` | MIT |
-| `ipython` | `9.17.1` | BSD-3-Clause |
+| `ipython` | `9.19.1` | BSD-3-Clause |
 | `jupyterlab` | `4.6.6` | BSD licence |
 | `pip` | `26.2.1` | MIT |
 | `setuptools` | `84.1.0` | MIT |
