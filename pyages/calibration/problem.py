@@ -429,6 +429,19 @@ class CalibrationProblem:
         it does not validate or copy an unrelated model on the caller's behalf.
         """
         self.ensure_prepared()
+        return self._predict_for_lpm_prepared(lpm, parameters)
+
+    def _predict_for_lpm_prepared(
+        self,
+        lpm: LpmBase,
+        parameters: npt.ArrayLike,
+    ) -> list[float]:
+        """Run the already prepared forward model without repeating guards.
+
+        This protected hot path is bound only after :meth:`ensure_prepared`
+        succeeds. Public callers continue to use :meth:`predict_for_lpm`,
+        which checks observation immutability on every independent call.
+        """
         assert self.tracers is not None
         lpm.set_param_from_array(parameters)
         return self.tracers.convolve(lpm)

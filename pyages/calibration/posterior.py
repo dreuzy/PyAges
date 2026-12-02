@@ -7,9 +7,10 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -17,6 +18,7 @@ import numpy.typing as npt
 import pyages.calibration.likelihood as likelihoods
 
 _DEFAULT_LIKELIHOOD = likelihoods.GaussianIndependent()
+type _PreparedPredictor = Callable[[Any, npt.ArrayLike], list[float]]
 
 
 class _PriorSpec(Protocol):
@@ -57,8 +59,11 @@ class PosteriorTarget:
 
     The target owns a private copy of the prepared problem's LPM.  Candidate
     evaluation may therefore run the forward model without mutating the model
-    state committed by an optimizer or sampler.  This class has no dependency
-    on Metropolis--Hastings, proposals, random generators, or chain storage.
+    state committed by an optimizer or sampler. ``evaluate_prepared()`` also
+    reuses the observation snapshot and likelihood constants bound at
+    construction; ordinary ``evaluate()`` retains the independently checked
+    public path. This class has no dependency on Metropolis--Hastings,
+    proposals, random generators, or chain storage.
     """
 
     def __init__(
@@ -80,6 +85,40 @@ class PosteriorTarget:
         self._likelihood = likelihood
         self._prior = prior
         self._candidate_lpm = deepcopy(problem.lpm)
+        if likelihood is None:
+            self._prepared_observed = np.empty(0, dtype=float)
+            self._prepared_errors = np.empty(0, dtype=float)
+            self._prepared_likelihood = None
+        else:
+            observation_arrays = getattr(problem, "prepared_observation_arrays", None)
+            if callable(observation_arrays):
+                observed, errors = cast(
+                    tuple[npt.ArrayLike, npt.ArrayLike],
+                    observation_arrays(),
+                )
+                self._prepared_observed = np.array(observed, dtype=float, copy=True)
+                self._prepared_errors = np.array(errors, dtype=float, copy=True)
+                self._prepared_likelihood = likelihoods.prepare_likelihood_evaluator(
+                    likelihood,
+                    self._prepared_observed,
+                    self._prepared_errors,
+                )
+            else:
+                # Lightweight contributor/test problems keep using the checked
+                # arrays supplied to evaluate(); production problems expose a
+                # stable preparation snapshot and take the optimized route.
+                self._prepared_observed = np.empty(0, dtype=float)
+                self._prepared_errors = np.empty(0, dtype=float)
+                self._prepared_likelihood = None
+        self._prepared_predict: _PreparedPredictor | None = None
+        if likelihood is not None:
+            prepared_predict = getattr(problem, "_predict_for_lpm_prepared", None)
+            self._prepared_predict = cast(
+                _PreparedPredictor,
+                prepared_predict
+                if callable(prepared_predict)
+                else problem.predict_for_lpm,
+            )
 
     @property
     def candidate_lpm(self) -> Any:
@@ -97,6 +136,11 @@ class PosteriorTarget:
             return None
         return deepcopy(self._likelihood.to_dict())
 
+    @property
+    def has_prepared_likelihood(self) -> bool:
+        """Whether fixed observation arrays were bound for the hot path."""
+        return self._likelihood is None or self._prepared_likelihood is not None
+
     def _observation_arrays(
         self,
         observed: npt.ArrayLike | None,
@@ -109,13 +153,15 @@ class PosteriorTarget:
             raise ValueError("observed and errors must be supplied together")
         return observed, errors
 
-    def evaluate(
+    def _evaluate(
         self,
         params: list[float],
-        observed: npt.ArrayLike | None = None,
-        errors: npt.ArrayLike | None = None,
+        observed_values: npt.ArrayLike,
+        observed_errors: npt.ArrayLike,
+        *,
+        prepared: bool,
     ) -> PosteriorEvaluation:
-        """Evaluate one parameter vector without sampler-specific behavior."""
+        """Evaluate either the bound hot path or the fully checked public path."""
         if self._candidate_lpm.param_within_calibration_range_array(params) is False:
             return PosteriorEvaluation(
                 log_posterior=-math.inf,
@@ -125,23 +171,26 @@ class PosteriorTarget:
                 within_calibration_ranges=False,
             )
 
-        observed_values, observed_errors = self._observation_arrays(observed, errors)
         log_posterior = 0.0
         likelihood_evaluation: likelihoods.LikelihoodEvaluation | None = None
         if self._likelihood is not None:
-            concentrations = self._problem.predict_for_lpm(
-                self._candidate_lpm,
-                params,
-            )
-            likelihood_evaluation = self._likelihood.evaluate_log_likelihood(
-                observed_values,
-                concentrations,
-                observed_errors,
-            )
+            if prepared:
+                assert self._prepared_predict is not None
+                concentrations = self._prepared_predict(self._candidate_lpm, params)
+                assert self._prepared_likelihood is not None
+                likelihood_evaluation = self._prepared_likelihood(concentrations)
+            else:
+                concentrations = self._problem.predict_for_lpm(
+                    self._candidate_lpm,
+                    params,
+                )
+                likelihood_evaluation = self._likelihood.evaluate_log_likelihood(
+                    observed_values,
+                    concentrations,
+                    observed_errors,
+                )
             log_posterior += likelihood_evaluation.log_target
         else:
-            # A prior-only target still synchronizes its private model so the
-            # existing prior sees the same parameter names and state.
             self._candidate_lpm.set_param_from_array(params)
             observation_count = int(np.asarray(observed_values).size)
             concentrations = [math.nan] * observation_count
@@ -156,6 +205,34 @@ class PosteriorTarget:
             likelihood=likelihood_evaluation,
             concentrations=tuple(float(value) for value in concentrations),
             within_calibration_ranges=True,
+        )
+
+    def evaluate_prepared(self, params: list[float]) -> PosteriorEvaluation:
+        """Evaluate against the immutable observations bound at construction."""
+        if self._likelihood is not None and self._prepared_likelihood is None:
+            raise RuntimeError(
+                "No prepared observation arrays are bound to this target"
+            )
+        return self._evaluate(
+            params,
+            self._prepared_observed,
+            self._prepared_errors,
+            prepared=True,
+        )
+
+    def evaluate(
+        self,
+        params: list[float],
+        observed: npt.ArrayLike | None = None,
+        errors: npt.ArrayLike | None = None,
+    ) -> PosteriorEvaluation:
+        """Evaluate one parameter vector without sampler-specific behavior."""
+        observed_values, observed_errors = self._observation_arrays(observed, errors)
+        return self._evaluate(
+            params,
+            observed_values,
+            observed_errors,
+            prepared=False,
         )
 
 

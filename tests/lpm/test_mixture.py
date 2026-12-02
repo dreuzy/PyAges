@@ -281,6 +281,57 @@ def test_mixture_can_combine_discrete_and_continuous_strategies(tmp_path: Path) 
     assert convolution.convolve(model) == pytest.approx(expected, rel=2.0e-13)
 
 
+def test_mixture_generalized_quantiles_are_exact_across_reversed_diracs(
+    tmp_path: Path,
+) -> None:
+    """Quantile inversion must retain exact CDF jumps in either child order."""
+    _write_custom_mixture(
+        tmp_path,
+        ["dirac", "dirac"],
+        [
+            _parameter(
+                "first__mu", unit="year", lower=0.0, upper=100.0, initial=30.0
+            ),
+            _parameter(
+                "second__mu", unit="year", lower=0.0, upper=100.0, initial=10.0
+            ),
+        ],
+    )
+    model = cast(MixtureLpm, build_lpm("mixture", directory_lpm=tmp_path))
+    model.set_param_from_array([0.4, 30.0, 10.0])
+    probabilities = np.array(
+        [0.0, 0.1, 0.6, np.nextafter(0.6, 1.0), 0.9, 1.0]
+    )
+
+    assert model.cdf_inv(probabilities) == pytest.approx(
+        [10.0, 10.0, 10.0, 30.0, 30.0, 30.0]
+    )
+
+    model.set_param_from_array([1.0, 30.0, 10.0])
+    assert model.cdf_inv(np.array([0.0, 0.5, 1.0])) == pytest.approx(
+        [30.0, 30.0, 30.0]
+    )
+
+
+def test_mixture_moments_acquire_one_component_snapshot(monkeypatch) -> None:
+    """All seven summaries must share one synchronization of the children."""
+    model = _default_mixture()
+    original = model.weighted_components
+    call_count = 0
+
+    def counted_components():
+        nonlocal call_count
+        call_count += 1
+        return original()
+
+    monkeypatch.setattr(model, "weighted_components", counted_components)
+
+    moments = model.moments()
+
+    assert len(moments) == 7
+    assert call_count == 1
+
+
 def test_calibration_problem_uses_flat_mixture_parameters_and_isolated_clones() -> None:
     target = _default_mixture()
     target.load_initial_parameters()

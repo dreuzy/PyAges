@@ -12,8 +12,9 @@ priors, or reinterpret a deterministic :class:`ObjectiveSpec`.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Protocol, cast, runtime_checkable
 
 import numpy as np
 import numpy.typing as npt
@@ -38,6 +39,9 @@ class LikelihoodEvaluation:
     log_likelihood_contributions: tuple[float, ...] | None
     log_target_contributions: tuple[float, ...] | None
     deviance: float | None = None
+
+
+type PreparedLikelihoodEvaluator = Callable[[npt.ArrayLike], LikelihoodEvaluation]
 
 
 @runtime_checkable
@@ -109,6 +113,64 @@ def _validated_observation_arrays(
     return observed_array, modeled_array, error_array
 
 
+def _gaussian_evaluation(
+    observed_array: np.ndarray,
+    modeled_array: np.ndarray,
+    error_array: np.ndarray,
+    normalization: np.ndarray,
+) -> LikelihoodEvaluation:
+    """Evaluate Gaussian terms from already validated fixed observations."""
+    squared_standardized = np.square((modeled_array - observed_array) / error_array)
+    chi_square = float(np.sum(squared_standardized))
+    # Preserve the historical order of operations for exact target
+    # compatibility: first sum chi-square, then multiply the scalar by -1/2.
+    log_target = -0.5 * chi_square
+    target_contributions_array = -0.5 * squared_standardized
+    likelihood_contributions_array = target_contributions_array + normalization
+    return LikelihoodEvaluation(
+        log_likelihood=float(np.sum(likelihood_contributions_array)),
+        log_target=log_target,
+        log_likelihood_contributions=tuple(
+            float(value) for value in likelihood_contributions_array
+        ),
+        log_target_contributions=tuple(
+            float(value) for value in target_contributions_array
+        ),
+        deviance=chi_square,
+    )
+
+
+def prepare_likelihood_evaluator(
+    likelihood: LikelihoodSpec,
+    observed: npt.ArrayLike,
+    errors: npt.ArrayLike,
+) -> PreparedLikelihoodEvaluator:
+    """Bind fixed observations once, using an optional optimized preparation.
+
+    Third-party likelihoods remain compatible without implementing
+    ``prepare``; their ordinary evaluator is then called with detached fixed
+    arrays. A likelihood may expose ``prepare(observed, errors)`` returning a
+    one-argument callable to precompute parameter-independent constants.
+    """
+    prepare = getattr(likelihood, "prepare", None)
+    if callable(prepare):
+        evaluator = prepare(observed, errors)
+        if not callable(evaluator):
+            raise TypeError("likelihood.prepare() must return a callable")
+        return cast(PreparedLikelihoodEvaluator, evaluator)
+    observed_array = np.array(observed, dtype=float, copy=True)
+    error_array = np.array(errors, dtype=float, copy=True)
+
+    def evaluate(modeled: npt.ArrayLike) -> LikelihoodEvaluation:
+        return likelihood.evaluate_log_likelihood(
+            observed_array,
+            modeled,
+            error_array,
+        )
+
+    return evaluate
+
+
 @dataclass(frozen=True, slots=True)
 class GaussianIndependent:
     r"""Known, independent Gaussian observation errors.
@@ -142,25 +204,48 @@ class GaussianIndependent:
             modeled,
             errors,
         )
-        squared_standardized = np.square((modeled_array - observed_array) / error_array)
-        chi_square = float(np.sum(squared_standardized))
-        # Preserve the historical order of operations for exact target
-        # compatibility: first sum chi-square, then multiply the scalar by -1/2.
-        log_target = -0.5 * chi_square
-        target_contributions_array = -0.5 * squared_standardized
         normalization = -np.log(error_array) - 0.5 * math.log(2.0 * math.pi)
-        likelihood_contributions_array = target_contributions_array + normalization
-        return LikelihoodEvaluation(
-            log_likelihood=float(np.sum(likelihood_contributions_array)),
-            log_target=log_target,
-            log_likelihood_contributions=tuple(
-                float(value) for value in likelihood_contributions_array
-            ),
-            log_target_contributions=tuple(
-                float(value) for value in target_contributions_array
-            ),
-            deviance=chi_square,
+        return _gaussian_evaluation(
+            observed_array,
+            modeled_array,
+            error_array,
+            normalization,
         )
+
+    def prepare(
+        self,
+        observed: npt.ArrayLike,
+        errors: npt.ArrayLike,
+    ) -> PreparedLikelihoodEvaluator:
+        """Bind observations, errors, and normalization for a target loop."""
+        observed_array, _modeled, error_array = _validated_observation_arrays(
+            observed,
+            observed,
+            errors,
+        )
+        observed_array = np.array(observed_array, dtype=float, copy=True)
+        error_array = np.array(error_array, dtype=float, copy=True)
+        normalization = -np.log(error_array) - 0.5 * math.log(2.0 * math.pi)
+        for values in (observed_array, error_array, normalization):
+            values.setflags(write=False)
+
+        def evaluate(modeled: npt.ArrayLike) -> LikelihoodEvaluation:
+            modeled_array = np.asarray(modeled, dtype=float)
+            if modeled_array.shape != observed_array.shape:
+                raise ValueError(
+                    "modeled values must match the prepared observation shape "
+                    f"{observed_array.shape} (got {modeled_array.shape})"
+                )
+            if not np.all(np.isfinite(modeled_array)):
+                raise ValueError("Likelihood inputs must contain only finite values")
+            return _gaussian_evaluation(
+                observed_array,
+                modeled_array,
+                error_array,
+                normalization,
+            )
+
+        return evaluate
 
     def to_dict(self) -> dict[str, object]:
         """Return the JSON-compatible probability-model provenance."""

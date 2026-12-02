@@ -111,7 +111,9 @@ class MHConfig:
     retained when the zero-based iteration ``i`` satisfies both
     ``i > burn_in * nsteps`` and ``i % thinning == 0``; rejected transitions
     retain the previous state. ``burn_in`` is a fraction, ``thinning`` is the
-    interval, and ``seed`` initializes NumPy's ``default_rng``.
+    interval, and ``seed`` initializes NumPy's ``default_rng``. By default the
+    retained table is enriched with LPM moments after sampling. Set
+    ``derive_moments=False`` for pilot chains whose derived ages are not used.
 
     With ``likelihood=True``, the target contains
     ``exp(-chi_square / 2)`` under independent Gaussian errors. With
@@ -146,6 +148,7 @@ class MHConfig:
     record_trajectory: bool = False
     display_traj: bool = False
     display_text: bool = False
+    derive_moments: bool = True
     prior_file: str = ""
     seed: int = 12345
     initial_params: Mapping[str, float] | None = None
@@ -191,6 +194,7 @@ class MHConfig:
                 "record_trajectory",
                 "display_traj",
                 "display_text",
+                "derive_moments",
             ),
         )
         self._validate_schedule()

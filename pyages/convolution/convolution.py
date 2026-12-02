@@ -36,7 +36,9 @@ from pyages.convolution._piecewise_uniform import (
 from pyages.convolution.continuous_integration import (
     CdfMomentProvider,
     ConvolutionDiagnostics,
+    PreparedIntegrationKernel,
     convolve_prepared_grid,
+    prepare_integration_kernel,
     window_mass_from_provider,
 )
 from pyages.convolution.errors import ConvolutionError
@@ -194,6 +196,7 @@ class Convolution:
         self._date = self._validated_observation_date(date)
         self._grid_settings = grid_settings or DEFAULT_CONVOLUTION_SETTINGS
         self._prepared_grid: PreparedTracerGrid | None = None
+        self._prepared_integration_kernel: PreparedIntegrationKernel | None = None
         self._prepared_piecewise_uniform_basis: PreparedPiecewiseUniformBasis | None = (
             None
         )
@@ -218,6 +221,7 @@ class Convolution:
             # observation date and must never leak into the next evaluation.
             self._date = validated
             self._prepared_grid = None
+            self._prepared_integration_kernel = None
             self._prepared_piecewise_uniform_basis = None
             self._last_diagnostics = None
 
@@ -397,6 +401,10 @@ class Convolution:
             settings=self._grid_settings,
         )
         self._prepared_grid = grid
+        self._prepared_integration_kernel = prepare_integration_kernel(
+            grid,
+            self._grid_settings,
+        )
         self._prepared_piecewise_uniform_basis = None
         return grid
 
@@ -450,6 +458,10 @@ class Convolution:
         grid = self._prepared_grid
         if grid is None or grid.date != self._date:
             grid = self._prepare_tracer_grid()
+        kernel = self._prepared_integration_kernel
+        if kernel is None:
+            kernel = prepare_integration_kernel(grid, self._grid_settings)
+            self._prepared_integration_kernel = kernel
         distribution_name = distribution_name or lpm.name
         cdf_moment_provider = self._require_moment_provider(
             lpm,
@@ -465,6 +477,7 @@ class Convolution:
             cdf_moment_provider,
             distribution_name,
             self._grid_settings,
+            kernel,
         )
         self._last_diagnostics = diagnostics
         return result
@@ -574,6 +587,7 @@ class Convolution:
             grid_settings=self._grid_settings,
         )
         clone._prepared_grid = self._prepared_grid
+        clone._prepared_integration_kernel = self._prepared_integration_kernel
         clone._prepared_piecewise_uniform_basis = self._prepared_piecewise_uniform_basis
         return clone
 
@@ -793,6 +807,7 @@ class Convolution:
             raise ValueError(f"resolution must be an integer >= 1: {exc}") from exc
         original_date = self._date
         original_grid = self._prepared_grid
+        original_integration_kernel = self._prepared_integration_kernel
         original_piecewise_uniform_basis = self._prepared_piecewise_uniform_basis
         original_diagnostics = self._last_diagnostics
         try:
@@ -805,6 +820,7 @@ class Convolution:
             # cache/diagnostic state even if one intermediate date fails.
             self._date = original_date
             self._prepared_grid = original_grid
+            self._prepared_integration_kernel = original_integration_kernel
             self._prepared_piecewise_uniform_basis = original_piecewise_uniform_basis
             self._last_diagnostics = original_diagnostics
         return pd.DataFrame(

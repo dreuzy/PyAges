@@ -301,7 +301,11 @@ class MetropolisHastings:
         """
         if self._target is None:
             raise RuntimeError("MH target must be prepared before evaluation")
-        evaluation = self._target.evaluate(params, data_conc, data_error)
+        evaluation = (
+            self._target.evaluate_prepared(params)
+            if self.config.likelihood and self._target.has_prepared_likelihood
+            else self._target.evaluate(params, data_conc, data_error)
+        )
         if not evaluation.within_calibration_ranges:
             return evaluation.log_posterior, math.inf, []
         if evaluation.likelihood is None:
@@ -595,8 +599,10 @@ class MetropolisHastings:
             pd.DataFrame(array_results, columns=pd.Index(array_col_names))
         )
 
-        # Derive LPM moments row-wise to preserve posterior parameter pairing.
-        lpm_results.add_moments()
+        # Production analyses usually need derived ages for diagnostics. Pilot
+        # chains may explicitly skip this independent post-processing step.
+        if self.config.derive_moments:
+            lpm_results.add_moments()
 
         # Monitoring is finalized only after the complete chain is available.
         if traj is not None:
@@ -639,6 +645,7 @@ class MetropolisHastings:
             sort_keys=True,
         )
         data["record_trajectory"] = self.config.record_trajectory
+        data["derive_moments"] = self.config.derive_moments
         data.update(self._resolved_proposal_metadata)
         data["seed"] = self.config.seed
         data["initialization_source"] = self._initialization_source

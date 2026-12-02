@@ -105,6 +105,7 @@ def test_prior_only_accepted_candidate_is_committed(monkeypatch) -> None:
     [
         ({"likelihood": "false"}, "likelihood must be a boolean"),
         ({"prior_option": 1}, "prior_option must be a boolean"),
+        ({"derive_moments": 1}, "derive_moments must be a boolean"),
         ({"componentwise_fraction": True}, "componentwise_fraction"),
         ({"seed": -1}, "non-negative integer"),
     ],
@@ -112,3 +113,22 @@ def test_prior_only_accepted_candidate_is_committed(monkeypatch) -> None:
 def test_mh_config_rejects_ambiguous_controls(kwargs, message) -> None:
     with pytest.raises((TypeError, ValueError), match=message):
         MHConfig(**kwargs)
+
+
+def test_pilot_can_skip_moments_without_changing_retained_chain() -> None:
+    common = {
+        "nsteps": 12,
+        "burn_in": 0.0,
+        "thinning": 1,
+        "prior_option": False,
+        "likelihood": True,
+        "seed": 20261202,
+    }
+    with_moments = MetropolisHastings(MHConfig(**common)).run(_problem())
+    pilot = MetropolisHastings(MHConfig(**common, derive_moments=False))
+    without_moments = pilot.run(_problem())
+    moment_names = with_moments.lpm_template.moments_name()
+
+    assert not set(moment_names).intersection(without_moments.frame.columns)
+    assert with_moments.frame.drop(columns=moment_names).equals(without_moments.frame)
+    assert pilot.configuration_metadata()["derive_moments"] is False
