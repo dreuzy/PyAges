@@ -6,12 +6,16 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +26,29 @@ LICENSE_SHA256 = {
     "LICENSE": "b450b3b1ad1552ee0c1f6f9564b26aad105509e268e774ba9a0711a6f72f9236",
     "LICENSE.en": "b3ba449a732eb7d2d1d52ffe7a644da65a7164eb59876bb219a0a53f7188aacd",
 }
+NOTICE_ROW = re.compile(
+    r"^(?P<prefix>\|\s*`(?P<name>[^`]+)`\s*\|\s*`)"
+    r"(?P<version>[^`]+)(?P<suffix>`\s*\|.*)$",
+    re.MULTILINE,
+)
+NOTICE_AUDIT_DATE = re.compile(r"files on \d{1,2} [A-Za-z]+ \d{4}\.")
+CONSTRAINT_QUALIFICATION_DATE = re.compile(
+    r"(?m)^(# Qualification refreshed: )\d{4}-\d{2}-\d{2}(\.)$"
+)
+ENGLISH_MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 
 
 def _normalized_digest(path: Path) -> str:
@@ -120,18 +147,26 @@ def _check_source_headers(errors: list[str]) -> None:
             errors.append(f"missing CeCILL SPDX header: {path.relative_to(ROOT)}")
 
 
-def _check_dependency_inventory(errors: list[str]) -> None:
-    constraints = "\n".join(
-        (ROOT / "install" / filename).read_text(encoding="utf-8")
-        for filename in ("constraints.txt", "bootstrap-constraints.txt")
-    )
-    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-    for line in constraints.splitlines():
+def _normalized_dependency_name(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _pinned_versions(path: Path) -> dict[str, tuple[str, str]]:
+    versions: dict[str, tuple[str, str]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
         if "==" not in line or line.lstrip().startswith("#"):
             continue
         name, version = line.split("==", maxsplit=1)
-        if f"| `{name}` | `{version}` |" not in notices:
-            errors.append(f"dependency notice is stale or missing: {name}=={version}")
+        versions[_normalized_dependency_name(name)] = (name, version)
+    return versions
+
+
+def _declared_dependency_versions(
+    errors: list[str],
+) -> dict[str, tuple[str, str]]:
+    versions: dict[str, tuple[str, str]] = {}
+    for filename in ("constraints.txt", "bootstrap-constraints.txt"):
+        versions.update(_pinned_versions(ROOT / "install" / filename))
 
     for project_file in (
         path for path in _repository_files() if path.suffix.lower() == ".csproj"
@@ -159,13 +194,138 @@ def _check_dependency_inventory(errors: list[str]) -> None:
                     None,
                 )
                 version = version_element.text if version_element is not None else None
-            if name and version and f"| `{name}` | `{version}` |" not in notices:
-                errors.append(
-                    f"dependency notice is stale or missing: {name}=={version}"
-                )
+            if name and version:
+                versions[_normalized_dependency_name(name)] = (name, version)
+    return versions
 
 
-def main() -> int:
+def _synchronize_dependency_notice_text(
+    notices: str,
+    expected_versions: dict[str, tuple[str, str]],
+    *,
+    audit_date: date,
+) -> tuple[str, tuple[str, ...]]:
+    """Refresh versions for existing audited rows without inventing licences."""
+    matches = list(NOTICE_ROW.finditer(notices))
+    notice_names = [
+        _normalized_dependency_name(match.group("name")) for match in matches
+    ]
+    duplicates = sorted({name for name in notice_names if notice_names.count(name) > 1})
+    if duplicates:
+        joined = ", ".join(duplicates)
+        raise ValueError(f"duplicate dependency notice rows: {joined}")
+
+    missing = sorted(expected_versions.keys() - set(notice_names))
+    if missing:
+        joined = ", ".join(expected_versions[name][0] for name in missing)
+        raise ValueError(
+            "dependency notice rows require manual licence review before they can "
+            f"be added: {joined}"
+        )
+
+    changed: list[str] = []
+
+    def replace_version(match: re.Match[str]) -> str:
+        normalized = _normalized_dependency_name(match.group("name"))
+        expected = expected_versions.get(normalized)
+        if expected is None or match.group("version") == expected[1]:
+            return match.group(0)
+        changed.append(normalized)
+        return f"{match.group('prefix')}{expected[1]}{match.group('suffix')}"
+
+    updated = NOTICE_ROW.sub(replace_version, notices)
+    if not changed:
+        return notices, ()
+
+    month = ENGLISH_MONTHS[audit_date.month - 1]
+    formatted_date = f"{audit_date.day} {month} {audit_date.year}"
+    updated, replacements = NOTICE_AUDIT_DATE.subn(
+        f"files on {formatted_date}.", updated
+    )
+    if replacements != 1:
+        raise ValueError(
+            "THIRD_PARTY_NOTICES.md must contain exactly one dependency audit date"
+        )
+    return updated, tuple(changed)
+
+
+def _refresh_constraint_date(path: Path, *, audit_date: date) -> None:
+    text = path.read_text(encoding="utf-8")
+    updated, replacements = CONSTRAINT_QUALIFICATION_DATE.subn(
+        rf"\g<1>{audit_date.isoformat()}\g<2>", text
+    )
+    if replacements != 1:
+        raise ValueError(f"{path.relative_to(ROOT)} has no unique qualification date")
+    path.write_text(updated, encoding="utf-8", newline="\n")
+
+
+def _refresh_dependency_inventory(*, audit_date: date) -> tuple[str, ...]:
+    errors: list[str] = []
+    expected_versions = _declared_dependency_versions(errors)
+    if errors:
+        raise ValueError("; ".join(errors))
+
+    notice_path = ROOT / "THIRD_PARTY_NOTICES.md"
+    notices = notice_path.read_text(encoding="utf-8")
+    updated, changed = _synchronize_dependency_notice_text(
+        notices, expected_versions, audit_date=audit_date
+    )
+    if not changed:
+        return ()
+
+    notice_path.write_text(updated, encoding="utf-8", newline="\n")
+    for filename in ("constraints.txt", "bootstrap-constraints.txt"):
+        path = ROOT / "install" / filename
+        constrained_names = set(_pinned_versions(path))
+        if constrained_names.intersection(changed):
+            _refresh_constraint_date(path, audit_date=audit_date)
+    return changed
+
+
+def _check_dependency_inventory(errors: list[str]) -> None:
+    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    for name, version in _declared_dependency_versions(errors).values():
+        if f"| `{name}` | `{version}` |" not in notices:
+            errors.append(f"dependency notice is stale or missing: {name}=={version}")
+
+
+def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--refresh-dependency-versions",
+        action="store_true",
+        help=(
+            "update versions for existing audited notice rows after upstream "
+            "licence metadata has been reviewed"
+        ),
+    )
+    parser.add_argument(
+        "--audit-date",
+        type=date.fromisoformat,
+        metavar="YYYY-MM-DD",
+        help="review date to record (defaults to today)",
+    )
+    args = parser.parse_args(argv)
+    if args.audit_date is not None and not args.refresh_dependency_versions:
+        parser.error("--audit-date requires --refresh-dependency-versions")
+    return args
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parse_args(argv)
+    if args.refresh_dependency_versions:
+        try:
+            changed = _refresh_dependency_inventory(
+                audit_date=args.audit_date or date.today()
+            )
+        except ValueError as exc:
+            print(f"Cannot refresh dependency notices: {exc}", file=sys.stderr)
+            return 1
+        if changed:
+            print("Refreshed audited dependency versions: " + ", ".join(changed))
+        else:
+            print("Dependency notice versions are already current.")
+
     errors: list[str] = []
     _check_license_texts(errors)
     _check_metadata(errors)
@@ -175,6 +335,13 @@ def main() -> int:
         print("Licensing checks failed:", file=sys.stderr)
         for error in errors:
             print(f"- {error}", file=sys.stderr)
+        if any(error.startswith("dependency notice is stale") for error in errors):
+            print(
+                "Review the upstream licence metadata, then run: "
+                "python -m scripts.maintenance.check_licensing "
+                "--refresh-dependency-versions",
+                file=sys.stderr,
+            )
         return 1
     print("Licensing checks passed (CeCILL 2.1 metadata, texts, and source notices).")
     return 0
