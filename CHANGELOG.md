@@ -5,6 +5,31 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
+## 1.1.0rc2 - 2026-12-03
+
+This is the current, not-yet-tagged second release candidate for PyAges 1.1.0.
+It contains only changes made after the immutable annotated `1.1.0rc1` tag at
+commit `af0c839c4441662b1e6ffb36be2d3b93a2faeeab`.
+
+### Added
+
+- Added a portable `publication-1.1` article profile that composes the frozen
+  `core-1.0.2` campaign, reviewer analyses, USGS evidence, and external DREAM
+  validation without rewriting historical manifests.
+- Added a four-stage USGS campaign contract (`prepare`, `run`, `assemble`, and
+  `validate`) with stable semantic manifests separated from machine-specific
+  execution records.
+- Added modular scientific-archive assembly so article, USGS, retained-chain,
+  and external-evidence modules can be transferred and verified independently.
+
+### Changed
+
+- Qualification bundles now distinguish non-publishable pretag candidates from
+  tagged release candidates with explicit `candidate_id`, `target_release`,
+  source commit, and normalized environment evidence.
+- Extended the release branch CI coverage and documented a fresh-clone,
+  second-computer portability gate before an RC tag is created.
+
 ## 1.1.0rc1 - 2026-12-03
 
 This is the first release candidate for PyAges 1.1.0. It freezes the proposed

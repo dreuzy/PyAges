@@ -1,6 +1,6 @@
 # Updating older configurations and API calls
 
-PyAges 1.1.0rc1 deliberately has one configuration vocabulary and one managed
+PyAges 1.1.0rc2 deliberately has one configuration vocabulary and one managed
 Metropolis--Hastings (MH) execution path. It does not silently translate a
 1.x file: an unknown section or an old field now produces an error before a
 scientific calculation starts.
@@ -14,12 +14,12 @@ choice visible enough to review.
 Keep the original configuration, result directory, PyAges version, and Git
 commit together. Migrate a copy and write new results to a new directory. An
 old posterior is evidence from the old configuration; it must not be relabelled
-as a new 1.1.0rc1 result.
+as a new 1.1.0rc2 result.
 
 You can identify the old syntax from the beginning of the YAML file:
 
 - `schema_version: 2` means the intermediate development schema that preceded
-  the current 1.1.0rc1 contract; it was not a separate supported release;
+  the current 1.1.0rc2 contract; it was not a separate supported release;
 - no `schema_version` means the older, workflow-specific 1.x layout;
 - `schema_version: 3` is already the current PyAges layout.
 
@@ -30,7 +30,7 @@ to be reviewed by a person.
 
 ## A safe migration procedure
 
-1. Create a fresh 1.1.0rc1 example beside the study:
+1. Create a fresh 1.1.0rc2 example beside the study:
 
    ```bash
    pyages new config migration-schema2
@@ -97,7 +97,7 @@ name instead of choosing one value arbitrarily.
 
 The intermediate schema-2 implementation treated one chain as the absence of a
 `multichain` block and several chains as a separate optional engine. PyAges
-1.1.0rc1 uses one block for every positive chain count.
+1.1.0rc2 uses one block for every positive chain count.
 
 For example, this schema-2 fragment:
 
@@ -293,7 +293,7 @@ recorded `seed`.
 
 A migrated file is not guaranteed to reproduce the exact schema-2 MH
 trajectory.
-PyAges 1.1.0rc1 derives a production seed for chain 1 through the same seed plan as
+PyAges 1.1.0rc2 derives a production seed for chain 1 through the same seed plan as
 all other chains, and `bounds_stratified` is now also the one-chain default.
 
 If an exact initial state matters, declare it explicitly:

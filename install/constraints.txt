@@ -1,4 +1,4 @@
-# Direct dependency set qualified as a candidate PyAges 1.0 user environment.
+# Direct dependency set qualified for PyAges development and 1.1 candidates.
 # Qualification refreshed: 2026-09-06. The authoritative source revision is
 # the Git commit containing this file.
 #

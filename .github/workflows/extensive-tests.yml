@@ -65,6 +65,8 @@ jobs:
           python -m scripts.qualification.build_ci_multichain_archive
           --basetemp "$RUNNER_TEMP/pyages-extensive-$GITHUB_RUN_ID"
           --dist-dir dist
+          --candidate-id "ci-${GITHUB_RUN_ID}-${GITHUB_SHA:0:12}"
+          --target-release "$(python -c 'from packaging.version import Version; from pyages import __version__; print(Version(__version__).base_version)')"
           --output .artifacts/multichain-qualification-draft.zip
       - name: Preserve multi-chain scientific evidence
         if: always()

@@ -1,0 +1,87 @@
+schema_version: 1
+target_release: "1.1.0"
+
+identities:
+  pretag-candidate:
+    tag_required: false
+    final_release: false
+    publishable: false
+  release-candidate:
+    tag_required: true
+    final_release: false
+    publishable: false
+  final-release:
+    tag_required: true
+    final_release: true
+    publishable: true
+
+profiles:
+  core-1.0.2:
+    description: Historical article campaign retained as an immutable compatibility profile.
+    source_version: "1.0.2"
+    target_release: "1.0.2"
+    stages:
+      - forward
+      - tracerlpm
+      - shifted_exponential
+      - holten_h4
+      - holten_prior
+      - ploemeur_shifted
+      - ploemeur_ig
+      - package
+      - archive
+    components:
+      - article-core
+
+  publication-1.1:
+    description: Complete PyAges 1.1 article and reviewer-evidence campaign.
+    source_version: "1.1.0rc2"
+    target_release: "1.1.0"
+    stages:
+      - forward
+      - tracerlpm
+      - objective_l1
+      - objective_l2
+      - objective_pairing
+      - objective_analysis
+      - shifted_exponential
+      - shifted_geometry
+      - shifted_discretization
+      - holten_h4
+      - holten_prior
+      - ploemeur_shifted
+      - ploemeur_ig
+      - ploemeur_uncertainty
+      - usgs_prepare
+      - usgs_run
+      - usgs_assemble
+      - usgs_validate
+      - dream_validate
+      - package
+      - archive
+    components:
+      - article-core
+      - objective-l1-l2
+      - shifted-geometry
+      - shifted-discretization
+      - ploemeur-uncertainty
+      - usgs-selected
+      - dream-external
+
+  postprocess-1.1:
+    description: Derived publication products from already completed numerical campaigns.
+    source_version: "1.1.0rc2"
+    target_release: "1.1.0"
+    stages:
+      - objective_pairing
+      - objective_analysis
+      - shifted_geometry
+      - usgs_assemble
+      - usgs_validate
+      - dream_validate
+      - package
+    components:
+      - objective-l1-l2
+      - shifted-geometry
+      - usgs-selected
+      - dream-external

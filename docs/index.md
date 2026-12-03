@@ -22,14 +22,14 @@ limits. Dated audit reports and exploratory notes remain available through
 direct links from the relevant pages and repository history, but are not part
 of the normal Read the Docs navigation.
 
-PyAges 1.1.0rc1 provides a
+PyAges 1.1.0rc2 provides a
 {doc}`multi-chain MH qualification workflow <user-guide/multichain-mh>` with
 maintained synthetic, single-date, prior-active, and temporal profiles.
 The {doc}`scientific workflow diagram <figures/figure1_overview>` gives a
 one-page map of how inputs, forward calculations, inference methods, and
 evidence fit together.
 
-## Capabilities included in PyAges 1.1.0rc1
+## Capabilities included in PyAges 1.1.0rc2
 
 - {doc}`Extended continuous LPM families <examples/extended-lpm-families>`
   introduces bounded beta, generalized gamma, explicitly truncated Lomax, and

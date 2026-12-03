@@ -11,7 +11,7 @@ workflow modifies Git references.
 
 | Workflow | Triggers | Purpose |
 |---|---|---|
-| [CI](https://github.com/dreuzy/PyAges/actions/workflows/ci.yml) | Pull requests targeting `main`, pushes to `main`, version tags matching `*.*`, and manual dispatch | Fast required checks for every supported Python version, packaging, documentation, and validation infrastructure |
+| [CI](https://github.com/dreuzy/PyAges/actions/workflows/ci.yml) | Pull requests targeting `main` or `release/**`, pushes to those branches, version tags matching `*.*`, and manual dispatch | Fast required checks for every supported Python version, packaging, documentation, and validation infrastructure |
 | [Scheduled dependency audit](https://github.com/dreuzy/PyAges/actions/workflows/dependency-audit.yml) | Every Tuesday at `04:23 UTC` and manual dispatch | Recreate the exact qualified environment, check known vulnerability advisories, and report newer releases for maintainer review |
 | [Extensive tests](https://github.com/dreuzy/PyAges/actions/workflows/extensive-tests.yml) | Manual dispatch, every Monday at `01:17 UTC`, and pull requests changing selected calibration, LPM, workflow, configuration, data, example, test, or workflow paths | Run the opt-in scientific qualifications when their target or executable evidence can change |
 | [Release candidate](https://github.com/dreuzy/PyAges/actions/workflows/release-candidate.yml) | Manual dispatch for an existing release tag matching the package version | Build one candidate, smoke-test the same wheel on all supported Python versions, run the extensive qualification, and archive its evidence from that exact tag |
@@ -107,7 +107,11 @@ terminal manifest, and rejects missing, duplicate, invalid, or additional
 qualified results. It then supplies the four canonical extensive tests and
 their four `docs/examples/` qualification reports, plus the freshly built wheel
 and sdist, to the generic archive builder. Its default `draft` mode is used by
-the scheduled workflow. The resulting ZIP is byte-inventoried, contains nested
+the scheduled workflow. The workflow supplies a unique `candidate_id` made
+from the Actions run and commit, while `target_release` is derived from the
+running package's final base version. The draft publication record is therefore
+explicitly labelled `pretag-candidate`; it cannot be confused with a tagged
+RC. The resulting ZIP is byte-inventoried, contains nested
 result-manifest validation and
 `CHECKSUMS.sha256`, and has an adjacent ZIP SHA-256 sidecar. Draft mode is
 intentional for the scheduled untagged branch run. The same strict four-case
@@ -129,14 +133,18 @@ not a durable publication archive.
 ## Release candidate validation
 
 The release candidate workflow accepts an existing protected tag. It checks
-release and dependency metadata, builds the distributions once, uploads them
-as a temporary artifact, and installs the same wheel on Python 3.12, 3.13, and
-3.14. In parallel, Python 3.12 runs the complete opt-in extensive suite from
-that exact tagged source. The scientific job then downloads those unchanged
-distributions and builds the publishable multi-chain qualification archive
-from the same checkout, tag, test outputs, wheel, and source archive. The final
-gate requires the build, every wheel smoke test, and this archived scientific
-qualification to succeed. The workflow has `contents: read` permission only:
+release metadata and the exact installed qualified direct/tool versions, builds
+the distributions once, uploads them as a temporary artifact, and installs the
+same wheel on Python 3.12, 3.13, and 3.14. In parallel, Python 3.12 runs the
+complete opt-in extensive suite from that exact tagged source. The scientific
+job then downloads those unchanged distributions and builds the publishable
+multi-chain qualification archive from the same checkout, tag, test outputs,
+wheel, and source archive. Its `candidate_id` equals the annotated tag and its
+`target_release` is the package's final base version. The final gate requires
+the build, every wheel smoke test, and this archived scientific qualification
+to succeed. The tag also triggers the standard CI workflow; release approval
+requires both `CI gate` and `Release candidate gate` to succeed for the same
+commit. The workflow has `contents: read` permission only:
 tag creation, package publication, GitHub Release creation, and deletion
 remain maintainer actions. The complete procedure is in {doc}`releasing`.
 
@@ -169,7 +177,14 @@ The maintained local profiles are:
 ```bash
 python -m scripts.maintenance.check_dev quick
 python -m scripts.maintenance.check_dev full
+python -m scripts.maintenance.check_dev portability
 ```
+
+`portability` is the second-computer software gate: it requires every exact
+qualified optional dependency and adds the TracerLPM benchmark contracts to
+the full profile. Expensive scientific runs and machine-specific Excel/XLL
+qualification remain explicit release steps rather than hidden inside this
+developer command.
 
 The underlying commands used across independent CI jobs are:
 

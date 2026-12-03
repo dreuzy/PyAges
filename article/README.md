@@ -1,10 +1,10 @@
 # Couche de reproductibilité du manuscrit PyAges
 
-> **Identité de version.** La nouvelle campagne utilise la version logicielle et
-> le tag exacts `1.0.2`. Le préflight exige que ce tag pointe sur le commit propre
-> exécuté et les manifestes frais enregistrent aussi son SHA Git. L'archive
-> publiée `1.0` et les manifestes historiques restent immuables : ils décrivent
-> les calculs antérieurs et ne doivent pas être réécrits.
+> **Identité courante.** Le profil complet est désormais `publication-1.1`.
+> Avec le paquet `1.1.0rc2` non encore tagué, il doit être exécuté sous
+> l'identité `pretag-candidate`. Le profil `core-1.0.2` reste enregistré comme
+> contrat historique et ses manifestes ne doivent pas être réécrits.
+> Le tag annoté `1.1.0rc1` identifie le candidat précédent et reste immuable.
 
 Ce répertoire est une couche d'accès aux calculs du manuscrit. Il ne contient
 ni copie du code scientifique de `pyages`, ni copie des données distribuées de
@@ -16,25 +16,32 @@ qui ne décrivent plus l'état courant sont datés sous `article/archive/` ; ils
 restent versionnés pour la provenance mais ne constituent pas des instructions
 actives.
 
-Pour recalculer l'ensemble avec la version stabilisée, utiliser le lanceur
-global et un dossier extérieur au dépôt :
+Pour préparer ou reprendre le candidat 1.1 sur plusieurs ordinateurs, utiliser
+le lanceur global et un dossier extérieur au dépôt :
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0.2
-python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.0.2 --workers 6
-python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0.2
+python -m scripts.article.reproduce_article preflight --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate
+python -m scripts.article.reproduce_article run --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate --workers 6 --dream-archive <dream-archive>
+python -m scripts.article.reproduce_article validate --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate
 ```
 
 Ce parcours est la référence pour une nouvelle archive GMD. Il ne dépend pas
 des anciens dossiers `results/HYP-26-0172`; ceux-ci ne servent, le cas échéant,
 qu'à une comparaison historique distincte.
 
-Le tag `1.0.2` doit être annoté, immuable et présent sur `HEAD` avant la campagne
-canonique. `--allow-dirty` et `--allow-untagged` sont réservés aux contrôles de
+`pretag-candidate` permet les transferts et essais avant tag, mais reste marqué
+non publiable. Après création du tag annoté exact `1.1.0rc2`, reconstruire avec
+`release-candidate`. L'identité `final-release` est réservée à la version
+`1.1.0`, à son tag annoté et au bundle Zenodo doté d'un DOI réservé.
+`--allow-dirty` et `--allow-untagged` restent réservés aux contrôles de
 développement et ne doivent jamais être utilisés pour le dépôt final.
 Le préflight exige également `PYTHONNOUSERSITE=1` afin qu'aucun paquet Python
 installé au niveau utilisateur ne puisse masquer l'environnement qualifié.
+
+Le protocole détaillé 1.1, les quatre contrats USGS, la preuve DREAM externe et
+la structure modulaire des archives sont décrits dans
+[`REPRODUCTION_1_1.md`](REPRODUCTION_1_1.md).
 
 | Manuscript section | Case | Main output | Reproduce |
 | --- | --- | --- | --- |

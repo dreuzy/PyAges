@@ -118,10 +118,16 @@ def test_dependabot_groups_dependency_updates_by_qualification_scope():
 
 
 def test_release_identity_is_aligned():
-    assert release_identity_errors("1.1.0rc1") == []
-    assert release_identity_errors("v1.1.0rc1") == [
-        "tag/version mismatch: tag=v1.1.0rc1, package=1.1.0rc1"
+    assert release_identity_errors("1.1.0rc2") == []
+    assert release_identity_errors("1.1.0rc1") == [
+        "tag/version mismatch: tag=1.1.0rc1, package=1.1.0rc2"
     ]
+    assert release_identity_errors("v1.1.0rc2") == [
+        "tag/version mismatch: tag=v1.1.0rc2, package=1.1.0rc2"
+    ]
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "Development Status :: 4 - Beta" in project["project"]["classifiers"]
 
 
 def test_package_publish_workflow_uses_isolated_trusted_publishing_jobs():
@@ -141,8 +147,22 @@ def test_package_publish_workflow_uses_isolated_trusted_publishing_jobs():
         == 2
     )
     assert "python -m build" not in workflow
+    assert 'default: "1.0.2"' not in workflow
     assert 'gh release download "$RELEASE_TAG"' in workflow
     assert "packaging PyYAML twine" in workflow
+
+
+def test_release_branch_and_tag_run_complementary_gates():
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    candidate = (ROOT / ".github" / "workflows" / "release-candidate.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert '- "release/**"' in ci
+    assert '- "*.*"' in ci
+    assert "--require-qualified-versions" in candidate
+    assert '--candidate-id "$RELEASE_TAG"' in candidate
+    assert "--target-release" in candidate
 
 
 def test_data_core_separates_runtime_resources_from_sources():
@@ -219,6 +239,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "build_reproduction_archive.py",
             "build_zenodo_bundle.py",
             "promote_article_campaign.py",
+            "validate_external_evidence.py",
         },
         "maintenance": {
             "benchmark_model_space.py",
@@ -275,7 +296,11 @@ def test_script_tests_mirror_entrypoint_families():
             "test_qualify_mh_proposals.py",
             "test_run_calibration_benchmark.py",
         },
-        "release": {"test_campaign_promotion.py", "test_zenodo_bundle.py"},
+        "release": {
+            "test_campaign_promotion.py",
+            "test_external_evidence.py",
+            "test_zenodo_bundle.py",
+        },
         "maintenance": {
             "test_benchmark_model_space.py",
             "test_check_architecture.py",

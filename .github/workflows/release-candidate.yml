@@ -37,7 +37,10 @@ jobs:
       - name: Validate release and dependency metadata
         env:
           RELEASE_TAG: ${{ inputs.tag }}
-        run: python -m scripts.maintenance.check_project_metadata --tag "$RELEASE_TAG"
+        run: >-
+          python -m scripts.maintenance.check_project_metadata
+          --tag "$RELEASE_TAG" --check-installed --extra dev
+          --require-qualified-versions
       - run: python -m build
       - run: python -m twine check dist/*
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -115,6 +118,8 @@ jobs:
           --dist-dir dist
           --mode publishable
           --expected-tag "$RELEASE_TAG"
+          --candidate-id "$RELEASE_TAG"
+          --target-release "$(python -c 'from packaging.version import Version; from pyages import __version__; print(Version(__version__).base_version)')"
           --output "$RUNNER_TEMP/pyages-${RELEASE_TAG}-multichain-qualification.zip"
       - name: Preserve the qualification archive built from the release candidate
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

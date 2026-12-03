@@ -47,6 +47,27 @@ The file therefore provides a shared qualified baseline, not a bit-for-bit
 reconstruction of every package in every environment. Use `python -m pip list`
 when you need to record what one concrete environment actually contains.
 
+### Snapshot a pretag candidate environment
+
+An intermachine candidate uses the qualified direct pins to recreate an
+environment and a snapshot to describe what the resolver actually installed.
+Do not copy `.venv` between computers. On each machine, record at least:
+
+```bash
+python -VV
+python -m pip check
+python -m pip freeze --all
+python -m pip list --format=json
+```
+
+Canonical multi-chain qualification archives capture these records, platform
+metadata, and copies of `bootstrap-constraints.txt`, `constraints.txt`, and
+`environment.yml`. Their manifest also records `candidate_id`, the exact Git
+SHA, and `target_release`. Differences in a transitive package or platform are
+therefore visible even when both machines satisfy the same direct pins. Such a
+difference is evidence to review; it is not silently described as a bit-exact
+environment reproduction.
+
 ## Create the normal developer environment
 
 After creating and activating `.venv`, run both commands from the repository

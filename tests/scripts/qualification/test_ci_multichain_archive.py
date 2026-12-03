@@ -13,6 +13,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from packaging.version import Version
 
 from pyages import __version__
 from scripts.qualification import build_ci_multichain_archive as ci_archive
@@ -195,12 +196,18 @@ def test_ci_wrapper_passes_only_canonical_inputs_to_draft_builder(
 
     assert (
         ci_archive.build_ci_archive(
-            basetemp=tmp_path / "pytest", dist_dir=dist, output=output
+            basetemp=tmp_path / "pytest",
+            dist_dir=dist,
+            output=output,
+            candidate_id="rc2-pretag-c001",
+            target_release=Version(__version__).base_version,
         )
         == output
     )
     assert captured["mode"] == "draft"
     assert captured["expected_tag"] is None
+    assert captured["candidate_id"] == "rc2-pretag-c001"
+    assert captured["target_release"] == Version(__version__).base_version
     assert captured["output"] == output
     assert captured["results"] == [
         populated[case.key][1].resolve() for case in ci_archive.CASES
@@ -215,6 +222,14 @@ def test_ci_wrapper_passes_only_canonical_inputs_to_draft_builder(
         case.report.resolve() for case in ci_archive.CASES
     )
     assert captured["distributions"] == (wheel.resolve(), sdist.resolve())
+    assert captured["environment_files"] == tuple(
+        (ci_archive.ROOT / relative).resolve()
+        for relative in (
+            "install/bootstrap-constraints.txt",
+            "install/constraints.txt",
+            "install/environment.yml",
+        )
+    )
 
 
 def test_canonical_wrapper_forwards_publishable_mode_and_expected_tag(
@@ -241,10 +256,14 @@ def test_canonical_wrapper_forwards_publishable_mode_and_expected_tag(
         output=output,
         mode="publishable",
         expected_tag="1.2.3",
+        candidate_id="1.2.3",
+        target_release="1.2.3",
     )
 
     assert captured["mode"] == "publishable"
     assert captured["expected_tag"] == "1.2.3"
+    assert captured["candidate_id"] == "1.2.3"
+    assert captured["target_release"] == "1.2.3"
     assert len(captured["results"]) == len(ci_archive.CASES) == 4
 
 
@@ -290,8 +309,18 @@ def test_canonical_wrapper_builds_and_verifies_one_archive_with_four_cases(
         destination.mkdir(parents=True)
         (destination / "pip-freeze.txt").write_text("PyAges==test\n", encoding="utf-8")
         (destination / "runtime.json").write_text("{}\n", encoding="utf-8")
-        assert not tuple(extra_files)
-        return ["environment/pip-freeze.txt", "environment/runtime.json"]
+        supplied = tuple(extra_files)
+        assert [path.name for path in supplied] == [
+            "bootstrap-constraints.txt",
+            "constraints.txt",
+            "environment.yml",
+        ]
+        names = ["environment/pip-freeze.txt", "environment/runtime.json"]
+        for index, source in enumerate(supplied, start=1):
+            target = destination / f"extra-{index:03d}-{source.name}"
+            target.write_bytes(source.read_bytes())
+            names.append(f"environment/{target.name}")
+        return names
 
     monkeypatch.setattr(generic, "_write_environment", environment)
     output = ci_archive.build_ci_archive(
@@ -306,6 +335,10 @@ def test_canonical_wrapper_builds_and_verifies_one_archive_with_four_cases(
         value[2] for value in populated.values()
     }
     assert manifest["publication"]["mode"] == "draft"
+    assert manifest["publication"]["artifact_status"] == "pretag-candidate"
+    assert (
+        manifest["publication"]["target_release"] == Version(__version__).base_version
+    )
 
 
 def test_extensive_workflow_builds_archive_before_always_upload() -> None:
@@ -325,6 +358,8 @@ def test_extensive_workflow_builds_archive_before_always_upload() -> None:
     assert '--basetemp "$RUNNER_TEMP/pyages-extensive-$GITHUB_RUN_ID"' in workflow
     assert ".artifacts/extensive-pytest" not in workflow
     assert "--dist-dir dist" in workflow
+    assert '--candidate-id "ci-${GITHUB_RUN_ID}-${GITHUB_SHA:0:12}"' in workflow
+    assert "--target-release" in workflow
     assert ".artifacts/multichain-qualification-draft.zip" in workflow
     assert ".artifacts/multichain-qualification-draft.zip.sha256" in workflow
     for case in ci_archive.CASES:
@@ -379,5 +414,7 @@ def test_release_candidate_archives_the_tested_tag_and_distributions() -> None:
     assert pytest_position < download_position < archive_position < upload_position
     assert "--mode publishable" in workflow
     assert '--expected-tag "$RELEASE_TAG"' in workflow
+    assert '--candidate-id "$RELEASE_TAG"' in workflow
+    assert "--target-release" in workflow
     assert "release-distributions-${{ inputs.tag }}" in workflow
     assert "multichain-qualification-${{ inputs.tag }}" in workflow

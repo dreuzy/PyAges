@@ -12,8 +12,10 @@ import json
 import tarfile
 import zipfile
 from pathlib import Path
+from subprocess import CompletedProcess
 
 import pytest
+from packaging.version import Version
 
 from pyages import __version__
 from scripts.qualification import _archive_verification as archive_verification
@@ -169,6 +171,58 @@ def _inputs(tmp_path: Path) -> dict[str, object]:
     }
 
 
+def test_environment_snapshot_is_portable_and_dependency_checked(
+    tmp_path: Path, monkeypatch
+) -> None:
+    checkout = r"D:\different-root\pyages"
+
+    def run(command, **unused):
+        if command[-2:] == ["freeze", "--all"]:
+            return CompletedProcess(
+                command,
+                0,
+                stdout=f"numpy==2.5.5\n-e file:///{checkout}\n",
+                stderr="",
+            )
+        if command[-2:] == ["list", "--format=json"]:
+            return CompletedProcess(
+                command,
+                0,
+                stdout=json.dumps(
+                    [
+                        {"name": "numpy", "version": "2.5.5"},
+                        {
+                            "name": "pyages",
+                            "version": __version__,
+                            "editable_project_location": checkout,
+                        },
+                    ]
+                ),
+                stderr="",
+            )
+        if command[-1:] == ["check"]:
+            return CompletedProcess(
+                command, 0, stdout="No broken requirements found.\n", stderr=""
+            )
+        raise AssertionError(command)
+
+    monkeypatch.setattr(archive.subprocess, "run", run)
+    destination = tmp_path / "environment"
+    names = archive._write_environment(destination, ())
+
+    assert names == [
+        "environment/pip-check.txt",
+        "environment/pip-freeze.txt",
+        "environment/pip-list.json",
+        "environment/runtime.json",
+    ]
+    assert checkout not in (destination / "pip-freeze.txt").read_text()
+    assert f"pyages=={__version__}" in (destination / "pip-freeze.txt").read_text()
+    installed = json.loads((destination / "pip-list.json").read_text())
+    pyages = next(item for item in installed if item["name"] == "pyages")
+    assert pyages == {"editable": True, "name": "pyages", "version": __version__}
+
+
 def test_draft_archive_is_reproducible_and_self_verifying(
     tmp_path: Path, deterministic_runtime
 ) -> None:
@@ -183,6 +237,11 @@ def test_draft_archive_is_reproducible_and_self_verifying(
     assert first.read_bytes() == second.read_bytes()
     payload = archive.verify_archive(first)
     assert payload["publication"]["mode"] == "draft"
+    assert payload["publication"]["artifact_status"] == "pretag-candidate"
+    assert payload["publication"]["candidate_id"] == (
+        f"pretag-{__version__}-{'a' * 12}"
+    )
+    assert payload["publication"]["target_release"] == Version(__version__).base_version
     assert not payload["publication"]["publishable"]
     assert payload["publication"]["blockers"] == [
         "Git worktree is dirty",
@@ -218,10 +277,38 @@ def test_publishable_mode_requires_clean_annotated_matching_tag(
     )
     payload = archive.verify_archive(output)
     assert payload["publication"]["publishable"]
+    assert payload["publication"]["artifact_status"] == "release-candidate"
+    assert payload["publication"]["candidate_id"] == __version__
+    assert payload["publication"]["target_release"] == Version(__version__).base_version
     assert payload["publication"]["blockers"] == []
 
     with pytest.raises(RuntimeError, match="does not identify version"):
         archive._publication_state("publishable", "v0.0.0")
+
+
+@pytest.mark.parametrize("candidate_id", ["", "bad/name", "bad candidate", "a" * 129])
+def test_candidate_identity_rejects_nonportable_values(
+    deterministic_runtime, candidate_id: str
+) -> None:
+    with pytest.raises(ValueError, match="Candidate ID"):
+        archive._publication_state(
+            "draft",
+            None,
+            candidate_id=candidate_id,
+            target_release=Version(__version__).base_version,
+        )
+
+
+def test_candidate_identity_rejects_a_different_target_release(
+    deterministic_runtime,
+) -> None:
+    with pytest.raises(ValueError, match="canonical final version"):
+        archive._publication_state(
+            "draft",
+            None,
+            candidate_id="rc2-pretag-c001",
+            target_release="9.9.9",
+        )
 
 
 @pytest.mark.parametrize(

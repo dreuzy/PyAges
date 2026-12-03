@@ -328,6 +328,7 @@ def release_identity_errors(tag: str | None = None) -> list[str]:
     version = str(namespace["__version__"])
     citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    installation = (ROOT / "install/README.md").read_text(encoding="utf-8")
     errors = []
     if str(citation.get("version")) != version:
         errors.append(
@@ -335,6 +336,8 @@ def release_identity_errors(tag: str | None = None) -> list[str]:
         )
     if not re.search(rf"^## {re.escape(version)}(?:\s+-|$)", changelog, re.MULTILINE):
         errors.append(f"CHANGELOG.md has no release heading for {version}")
+    if f"current source version is `{version}`" not in installation:
+        errors.append(f"install/README.md does not identify source version {version}")
     if tag is not None and tag != version:
         errors.append(f"tag/version mismatch: tag={tag}, package={version}")
     return errors

@@ -1,0 +1,18 @@
+schema_version: 1
+sources:
+  - id: usgs-national-groundwater-age-v1.1
+    path: national_groundwater_age_v1_1/DataForNationalGroundwaterAge_1_1.zip
+    title: Data for National Groundwater Age, version 1.1
+    doi: https://doi.org/10.5066/P9W7T0DN
+    license: CC0 1.0 / USGS public domain
+    size_bytes: 2544288
+    sha256: F9198B0FD85EE44145EA3A2C1605F9A8115718FA273B53D66B8229E196D9506A
+    note: Immutable ScienceBase attachment containing Tables 1 through 10.
+  - id: usgs-tracerlpm-v1.1-workbook
+    path: tracerlpm_v1_1/TracerLPM_V_1_1.xlsm
+    title: TracerLPM version 1.1 workbook
+    url: https://www.usgs.gov/software/tracerlpm
+    license: USGS public domain
+    size_bytes: 4363317
+    sha256: 3853611F7D20709F536EC27A58E50FC7F459EEC2E5A40AE6CCEBD07E3D0DB1E1
+    note: Administratively extracted from the official MSI; macros are never executed.

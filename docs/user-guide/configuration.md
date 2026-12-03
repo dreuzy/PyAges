@@ -7,7 +7,7 @@ All user-facing configuration models are strict: an unknown section or field
 is rejected rather than ignored. Type errors and violated numeric bounds are
 reported before the scientific workflow starts.
 
-PyAges 1.1.0rc1 uses configuration schema 3. It uses common section names in
+PyAges 1.1.0rc2 uses configuration schema 3. It uses common section names in
 both workflows and always resolves relative paths from the YAML file's
 directory. Generate a complete example with:
 
@@ -31,7 +31,7 @@ output: {}
 ```
 
 The configuration schema number is independent of both the PyAges package
-version (`1.1.0rc1`) and the result-manifest schema; it versions only YAML syntax.
+version (`1.1.0rc2`) and the result-manifest schema; it versions only YAML syntax.
 All maintained workflow files under `examples/` use schema 3 and are current
 starting points. Older layouts and former field names are no longer part of
 PyAges: there is no implicit conversion and no compatibility alias. To update

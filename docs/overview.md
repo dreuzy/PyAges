@@ -28,10 +28,12 @@ environment, Git state, and hashes of generated artifacts.
 
 ## Project status
 
-The current source identity is the PyAges `1.1.0rc1` release candidate. It
-includes all functionality described in this documentation but is not the final
-`1.1.0` release. Earlier development labels for subsets of that functionality
-are obsolete and must not be used for installation, citation, or result
+The current source identity is the untagged PyAges `1.1.0rc2` pre-release
+candidate. It includes all functionality described in this documentation but
+is not the final `1.1.0` release. The annotated `1.1.0rc1` tag identifies the
+preceding candidate and is not moved to include later corrections. Earlier
+development labels for subsets of that functionality are obsolete and must not
+be used for installation, citation, or result
 metadata. Package-index availability does not change the source version.
 Supported interfaces are documented in
 {doc}`reference/public-api` and compatibility is managed through

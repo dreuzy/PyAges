@@ -66,6 +66,67 @@ def test_archive_stage_requires_the_exact_release_tag(tmp_path):
     assert "--allow-untagged" not in command
 
 
+def test_current_profiles_use_rc2_without_relabelling_the_historical_profile():
+    assert reproduce_article.__version__ == "1.1.0rc2"
+    assert reproduce_article._profile("publication-1.1")["source_version"] == (
+        reproduce_article.__version__
+    )
+    assert reproduce_article._profile("postprocess-1.1")["source_version"] == (
+        reproduce_article.__version__
+    )
+    assert reproduce_article._profile("core-1.0.2")["source_version"] == "1.0.2"
+
+
+def test_publication_profile_consumes_the_four_stable_usgs_contracts(tmp_path):
+    stages = reproduce_article._stage_map(
+        tmp_path,
+        workers=3,
+        tracer_config=tmp_path / "tracerlpm.yaml",
+        allow_dirty=False,
+        profile="publication-1.1",
+        identity="pretag-candidate",
+    )
+
+    expected = {
+        "usgs_prepare": tmp_path / "usgs/prepared_inputs_manifest.json",
+        "usgs_run": tmp_path / "usgs/run_contract.json",
+        "usgs_assemble": tmp_path / "usgs/assembled/assembly_contract.json",
+        "usgs_validate": tmp_path / "usgs/validation/validation_contract.json",
+    }
+    for stage_name, contract in expected.items():
+        stage = stages[stage_name]
+        assert stage.expected == (contract,)
+        assert stage.command[:4] == (
+            reproduce_article.sys.executable,
+            "-m",
+            "scripts.article.usgs",
+            stage_name.removeprefix("usgs_"),
+        )
+        assert stage.command[stage.command.index("--campaign") + 1] == str(
+            tmp_path / "usgs"
+        )
+    assert stages["usgs_validate"].command[-2:] == ("--level", "publication")
+
+
+def test_pretag_candidate_does_not_require_a_git_tag(monkeypatch):
+    monkeypatch.setattr(
+        reproduce_article.importlib.metadata,
+        "version",
+        lambda unused: reproduce_article.__version__,
+    )
+    monkeypatch.setattr(reproduce_article, "_git", lambda *unused: "")
+
+    assert (
+        reproduce_article._check_release_identity(
+            reproduce_article.RELEASE_TAG,
+            False,
+            profile_name="publication-1.1",
+            identity="pretag-candidate",
+        )
+        == []
+    )
+
+
 def test_release_identity_requires_matching_installed_version_and_annotated_tag(
     monkeypatch,
 ):
@@ -88,7 +149,12 @@ def test_release_identity_requires_matching_installed_version_and_annotated_tag(
     monkeypatch.setattr(reproduce_article, "_git", tagged_git)
 
     assert (
-        reproduce_article._check_release_identity(reproduce_article.RELEASE_TAG, False)
+        reproduce_article._check_release_identity(
+            reproduce_article.RELEASE_TAG,
+            False,
+            profile_name="publication-1.1",
+            identity="release-candidate",
+        )
         == []
     )
 
@@ -113,8 +179,14 @@ def test_release_identity_rejects_lightweight_tag(monkeypatch):
     )
 
     assert reproduce_article._check_release_identity(
-        reproduce_article.RELEASE_TAG, False
-    ) == ["release tag '1.0.2' must be annotated, not lightweight"]
+        reproduce_article.RELEASE_TAG,
+        False,
+        profile_name="publication-1.1",
+        identity="release-candidate",
+    ) == [
+        f"release tag {reproduce_article.RELEASE_TAG!r} must be annotated, "
+        "not lightweight"
+    ]
 
 
 def test_reproduction_environment_rejects_enabled_user_site(monkeypatch):
@@ -336,12 +408,23 @@ def test_reproduce_entrypoint_routes_dry_run_without_scientific_execution(
         lambda *unused, **unused_kwargs: {"passed": True},
     )
 
-    def fake_run(output, stages, selected, *, resume, dry_run):
+    def fake_run(
+        output,
+        stages,
+        selected,
+        *,
+        resume,
+        dry_run,
+        profile_name,
+        identity,
+    ):
         observed.update(
             output=output,
             selected=selected,
             resume=resume,
             dry_run=dry_run,
+            profile_name=profile_name,
+            identity=identity,
         )
         return 0
 
@@ -365,6 +448,8 @@ def test_reproduce_entrypoint_routes_dry_run_without_scientific_execution(
         "selected": ("shifted_exponential",),
         "resume": False,
         "dry_run": True,
+        "profile_name": "publication-1.1",
+        "identity": "pretag-candidate",
     }
 
 

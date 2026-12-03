@@ -46,6 +46,19 @@ and retained in the source repository for provenance and auditability. They are
 not runtime resources and are excluded from built Python distributions; the
 normalized CSV and YAML resources are the packaged inputs used by PyAges.
 
+## USGS national groundwater-age campaign
+
+| Repository material | Source and transformations | Redistribution and attribution |
+| --- | --- | --- |
+| `data_core/sources/usgs/national_groundwater_age_v1_1/DataForNationalGroundwaterAge_1_1.zip` | Immutable USGS ScienceBase attachment *Data for National Groundwater Age*, version 1.1, DOI <https://doi.org/10.5066/P9W7T0DN>. It contains Tables 1 through 10 used by the portable article campaign. | USGS-authored data are public domain in the United States and the ScienceBase item identifies CC0 1.0. Cite the USGS data release and do not imply USGS endorsement. |
+| `data_core/sources/usgs/tracerlpm_v1_1/TracerLPM_V_1_1.xlsm` | Official TracerLPM 1.1 workbook extracted from the USGS installer for the campaign's archived tracer histories and definitions. Macros are never executed by the preparation procedure. | USGS public-domain software material. Retain the TracerLPM attribution and cite Jurgens, Böhlke, and Eberts (2012), <https://doi.org/10.3133/tm4F3>. |
+
+The exact SHA-256 values and byte sizes are recorded in
+`data_core/sources/usgs/SOURCES.yaml`. The generated 1,138-case campaign,
+MCMC chains, reports, and machine-specific execution metadata remain external
+artifacts; only the authoritative inputs, portable procedures, compact
+protocols, and tests are versioned in Git.
+
 ## Ploemeur observations
 
 The source spreadsheets under `sites/ploemeur/data/brut/`, including the CFC

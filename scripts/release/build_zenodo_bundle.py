@@ -7,13 +7,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
 import tempfile
 import zipfile
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -135,6 +136,28 @@ def _scientific_summary(archive: Path) -> dict[str, object]:
 
 
 def _require_complete_campaign_scope(manifest: dict[str, object]) -> None:
+    profile = manifest.get("profile")
+    if profile is not None:
+        if profile != "publication-1.1":
+            raise RuntimeError(
+                "Zenodo publication bundle requires the publication-1.1 profile"
+            )
+        components = {str(item) for item in list_field(manifest, "components")}
+        required = {
+            "article-core",
+            "objective-l1-l2",
+            "shifted-geometry",
+            "shifted-discretization",
+            "ploemeur-uncertainty",
+            "usgs-selected",
+            "dream-external",
+        }
+        missing = sorted(required - components)
+        if missing:
+            raise RuntimeError(
+                f"Core archive is missing publication components: {missing}"
+            )
+        return
     scope = str(manifest.get("scope", "")).lower()
     if "holten" not in scope or "prior-sensitivity" not in scope or "excluded" in scope:
         raise RuntimeError(
@@ -152,6 +175,7 @@ def _readme(
     scientific: dict[str, object],
     workbook: dict[str, object],
     xll: dict[str, object],
+    layout: str = "monolithic",
 ) -> str:
     doi_text = (
         doi or "not reserved yet (reserve it in the Zenodo draft before publication)"
@@ -163,11 +187,21 @@ def _readme(
     ig = mapping_field(scientific, "ploemeur_physical_ig")
     tracer = mapping_field(scientific, "pyages_tracerlpm")
     forward = mapping_field(scientific, "forward_verification")
+    layout_text = (
+        "The hashed payload is split into role-specific ZIP files under `modules/`; "
+        "each contains its own member manifest. Before following the paths below, "
+        "extract every module ZIP into the same empty directory; the members already "
+        "carry their `campaign/`, `source/`, and `external/` prefixes."
+        if layout == "modular"
+        else "The complete campaign tree is stored directly under `campaign/`."
+    )
     return f"""# {title}
 
 Version: `{version}`  
 Zenodo DOI: `{doi_text}`  
 Archived Git revision: `{core_manifest["git_head"]}`
+
+Layout: `{layout}`. {layout_text}
 
 This bundle contains the complete article campaign, retained MCMC states,
 derived products, publication-ready figures and tables, execution provenance,
@@ -175,7 +209,10 @@ the PyAges source snapshot at the archived Git revision, and the exact USGS
 TracerLPM workbook and add-in
 used for the cross-software comparison. It includes the Holten--Dirichlet
 prior-sensitivity campaign as a distinct robustness analysis; it does not replace
-the canonical Holten results.
+the canonical Holten results. The `publication-1.1` payload also contains the
+reviewer analyses, the four semantic contracts and retained evidence of the
+portable selected USGS campaign, plus the non-executable validation record for
+the separately archived DREAM comparison.
 
 ## Start here
 
@@ -356,8 +393,9 @@ def _metadata(
         "Complete reproduction evidence for the associated Geoscientific Model "
         "Development article: inputs, scripts, environment, retained MCMC states, "
         "convergence diagnostics, publication figures and tables, the distinct "
-        "Holten Dirichlet(1,1,1,1) prior-sensitivity analysis, and the exact USGS "
-        "TracerLPM dependencies used for cross-software validation."
+        "Holten Dirichlet(1,1,1,1) prior-sensitivity analysis, the portable selected "
+        "USGS campaign and its semantic contracts, and the exact USGS TracerLPM "
+        "dependencies used for cross-software validation."
     )
     related_identifiers = [
         {
@@ -424,6 +462,8 @@ def _write_zenodo_inventory(
     core_manifest: dict[str, object],
     doi: str | None,
     dependencies: tuple[dict[str, object], dict[str, object]],
+    layout: str = "monolithic",
+    modules: tuple[dict[str, object], ...] = (),
 ) -> dict[str, object]:
     payload = []
     for path, relative in _files(root, exclude={ZENODO_MANIFEST, ZENODO_CHECKSUMS}):
@@ -441,6 +481,12 @@ def _write_zenodo_inventory(
         "core_archive_git_head": core_manifest["git_head"],
         "core_archive_manifest": "ARCHIVE_MANIFEST.json",
         "core_archive_files": len(list_field(core_manifest, "files")),
+        "profile": core_manifest.get("profile"),
+        "identity": core_manifest.get("identity"),
+        "target_release": core_manifest.get("target_release"),
+        "publishable": core_manifest.get("publishable", False),
+        "layout": layout,
+        "modules": list(modules),
         "scope": (
             "reader-facing Zenodo bundle and complete GMD reproduction evidence, "
             "including the distinct Holten Dirichlet prior-sensitivity campaign"
@@ -448,7 +494,20 @@ def _write_zenodo_inventory(
         "external_dependencies": [
             {
                 "label": entry["label"],
-                "path": f"external/tracerlpm/{Path(str(entry['source'])).name}",
+                "path": (
+                    "modules/external-evidence.zip"
+                    if layout == "modular"
+                    else f"external/tracerlpm/{Path(str(entry['source'])).name}"
+                ),
+                **(
+                    {
+                        "member_path": (
+                            f"external/tracerlpm/{Path(str(entry['source'])).name}"
+                        )
+                    }
+                    if layout == "modular"
+                    else {}
+                ),
                 "bytes": entry["bytes"],
                 "sha256": entry["sha256"],
             }
@@ -470,14 +529,187 @@ def _write_zenodo_inventory(
     return manifest
 
 
-def validate_bundle(root: Path) -> dict[str, object]:
+def _module_for(relative: Path) -> str | None:  # noqa: C901
+    parts = relative.parts
+    if not parts:
+        return None
+    if parts[0] == "source":
+        return "source-and-protocol"
+    if parts[0] == "external":
+        return "external-evidence"
+    if parts[0] != "campaign":
+        return None
+    if len(parts) == 2 and parts[1] in {
+        "campaign_manifest.json",
+        "release_promotion.json",
+    }:
+        return "source-and-protocol"
+    if len(parts) > 1 and parts[1] == "logs":
+        return "source-and-protocol"
+    if len(parts) > 1 and parts[1] == "reviewer":
+        return "reviewer-analyses"
+    if len(parts) > 1 and parts[1] == "external_evidence":
+        return "external-evidence"
+    if len(parts) > 1 and parts[1] == "usgs":
+        prepared_names = {
+            "campaign_plan.json",
+            "case_registry.csv",
+            "execution_metadata.json",
+            "history_manifest.csv",
+            "inputs",
+            "prepared_inputs_manifest.json",
+            "runtime",
+            "sources",
+        }
+        if len(parts) > 2 and parts[2] in prepared_names:
+            return "usgs-prepared-inputs"
+        lowered = {part.lower() for part in parts}
+        if "chains" in lowered or relative.suffix.lower() == ".npz":
+            return "usgs-retained-chains"
+        return "usgs-results"
+    return "article-core-results"
+
+
+def _zip_info(name: str) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o100644 << 16
+    return info
+
+
+def _write_module(
+    root: Path, module_name: str, members: tuple[Path, ...]
+) -> dict[str, object]:
+    module_dir = root / "modules"
+    module_dir.mkdir(parents=True, exist_ok=True)
+    module_path = module_dir / f"{module_name}.zip"
+    inventory = [
+        {
+            "path": path.relative_to(root).as_posix(),
+            "bytes": path.stat().st_size,
+            "sha256": sha256(path),
+        }
+        for path in members
+    ]
+    inner_manifest = {
+        "schema_version": 1,
+        "module": module_name,
+        "members": inventory,
+    }
+    with zipfile.ZipFile(module_path, "w", allowZip64=True) as archive:
+        for path, item in zip(members, inventory, strict=True):
+            with (
+                path.open("rb") as source,
+                archive.open(_zip_info(str(item["path"])), "w") as destination,
+            ):
+                shutil.copyfileobj(source, destination, length=1024 * 1024)
+        archive.writestr(
+            _zip_info("MODULE_MANIFEST.json"),
+            json.dumps(inner_manifest, ensure_ascii=False, indent=2) + "\n",
+        )
+    return {
+        "id": module_name,
+        "path": module_path.relative_to(root).as_posix(),
+        "bytes": module_path.stat().st_size,
+        "sha256": sha256(module_path),
+        "member_count": len(inventory),
+    }
+
+
+def _modularize(root: Path) -> tuple[dict[str, object], ...]:
+    grouped: dict[str, list[Path]] = {}
+    for path, relative in _files(root):
+        module = _module_for(relative)
+        if module is not None:
+            grouped.setdefault(module, []).append(path)
+    modules = tuple(
+        _write_module(root, name, tuple(sorted(paths)))
+        for name, paths in sorted(grouped.items())
+    )
+    for directory in (root / "campaign", root / "source", root / "external"):
+        if directory.exists():
+            shutil.rmtree(directory)
+    return modules
+
+
+def _safe_archive_path(value: str, *, context: str) -> PurePosixPath:
+    path = PurePosixPath(value)
+    if (
+        not value
+        or path.is_absolute()
+        or ".." in path.parts
+        or "\\" in value
+        or (path.parts and ":" in path.parts[0])
+    ):
+        raise RuntimeError(f"unsafe {context}: {value!r}")
+    return path
+
+
+def _validate_module(root: Path, raw: dict[str, object]) -> None:  # noqa: C901
+    module_relative = _safe_archive_path(
+        string_field(raw, "path"), context="Zenodo module path"
+    )
+    module_path = root.joinpath(*module_relative.parts)
+    if not module_path.is_file():
+        raise RuntimeError(f"missing Zenodo module: {module_path}")
+    if module_path.stat().st_size != raw.get("bytes"):
+        raise RuntimeError(f"Zenodo module size mismatch: {module_path.name}")
+    if sha256(module_path) != raw.get("sha256"):
+        raise RuntimeError(f"Zenodo module hash mismatch: {module_path.name}")
+    with zipfile.ZipFile(module_path) as archive:
+        if archive.testzip() is not None:
+            raise RuntimeError(f"Zenodo module CRC failure: {module_path.name}")
+        names = archive.namelist()
+        if len(names) != len(set(names)):
+            raise RuntimeError(f"duplicate Zenodo module member: {module_path.name}")
+        payload = require_mapping(
+            json.loads(archive.read("MODULE_MANIFEST.json")),
+            f"{module_path.name} module manifest",
+        )
+        if payload.get("module") != raw.get("id"):
+            raise RuntimeError(f"Zenodo module identity mismatch: {module_path.name}")
+        members = list_field(payload, "members")
+        if len(members) != raw.get("member_count"):
+            raise RuntimeError(f"Zenodo module member count: {module_path.name}")
+        expected_names = {"MODULE_MANIFEST.json"}
+        for raw_member in members:
+            member = require_mapping(raw_member, "Zenodo module member")
+            name = string_field(member, "path")
+            _safe_archive_path(name, context="Zenodo module member")
+            if name == "MODULE_MANIFEST.json":
+                raise RuntimeError("module payload shadows MODULE_MANIFEST.json")
+            expected_names.add(name)
+            info = archive.getinfo(name)
+            if info.file_size != member.get("bytes"):
+                raise RuntimeError(f"Zenodo module member size: {name}")
+            digest = hashlib.sha256()
+            with archive.open(name) as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(block)
+            if digest.hexdigest() != member.get("sha256"):
+                raise RuntimeError(f"Zenodo module member hash: {name}")
+        if set(names) != expected_names:
+            raise RuntimeError(f"Zenodo module inventory mismatch: {module_path.name}")
+
+
+def validate_bundle(root: Path) -> dict[str, object]:  # noqa: C901
     """Validate the core archive and all files added for Zenodo."""
     root = root.resolve()
-    build_reproduction_archive.validate_archive(root)
     manifest = require_mapping(
         json.loads((root / ZENODO_MANIFEST).read_text(encoding="utf-8")),
         "Zenodo manifest",
     )
+    layout = manifest.get("layout", "monolithic")
+    if layout == "monolithic":
+        build_reproduction_archive.validate_archive(root)
+    elif layout == "modular":
+        for raw_module in list_field(manifest, "modules"):
+            _validate_module(
+                root,
+                require_mapping(raw_module, "Zenodo module entry"),
+            )
+    else:
+        raise RuntimeError(f"unsupported Zenodo bundle layout: {layout!r}")
     failures = []
     for raw_item in list_field(manifest, "files"):
         item = require_mapping(raw_item, "Zenodo file entry")
@@ -565,7 +797,7 @@ def validate_zip(root: Path, zip_path: Path) -> int:
     return len(expected)
 
 
-def build_bundle(
+def build_bundle(  # noqa: C901
     archive: Path,
     output: Path,
     zip_output: Path,
@@ -575,6 +807,7 @@ def build_bundle(
     title: str | None = None,
     doi: str | None = None,
     article_doi: str | None = None,
+    layout: str = "monolithic",
 ) -> tuple[Path, Path]:
     """Create and validate a Zenodo directory plus its uploadable ZIP."""
     archive = archive.resolve()
@@ -588,6 +821,8 @@ def build_bundle(
         raise ValueError("Bundle output and core archive must be separate directories")
     core_manifest = build_reproduction_archive.validate_archive(archive)
     _require_complete_campaign_scope(core_manifest)
+    if layout not in {"monolithic", "modular"}:
+        raise ValueError(f"unsupported Zenodo layout: {layout}")
     config, workbook_entry, xll_entry = _tracerlpm_dependencies(archive, workbook, xll)
     source_zip = archive / "source/pyages-source.zip"
     with zipfile.ZipFile(source_zip) as source:
@@ -599,16 +834,25 @@ def build_bundle(
             "Core archive and CITATION.cff versions differ: "
             f"{core_manifest.get('pyages_version')!r} != {version!r}"
         )
-    if core_manifest.get("release_tag") != version:
+    identity = str(core_manifest.get("identity", "final-release"))
+    expected_release_tag = None if identity == "pretag-candidate" else version
+    if core_manifest.get("release_tag") != expected_release_tag:
         raise RuntimeError(
-            "Core archive release tag and software version differ: "
-            f"{core_manifest.get('release_tag')!r} != {version!r}"
+            "Core archive release identity and software version differ: "
+            f"{core_manifest.get('release_tag')!r} != {expected_release_tag!r}"
         )
     release_tags = [str(tag) for tag in list_field(core_manifest, "git_tags_at_head")]
-    if version not in release_tags:
+    if identity != "pretag-candidate" and version not in release_tags:
         raise RuntimeError(
             f"Core archive source commit is not identified by release tag {version!r}"
         )
+    if identity == "final-release":
+        if not core_manifest.get("publishable", True):
+            raise RuntimeError("final-release archive is not marked publishable")
+        if doi is None:
+            raise RuntimeError("final-release Zenodo bundle requires a reserved DOI")
+    elif core_manifest.get("publishable", False):
+        raise RuntimeError(f"{identity} archive must not be marked publishable")
     scientific = _scientific_summary(archive)
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(
@@ -645,6 +889,7 @@ def build_bundle(
                 scientific=scientific,
                 workbook=workbook_entry,
                 xll=xll_entry,
+                layout=layout,
             ),
             encoding="utf-8",
             newline="\n",
@@ -668,11 +913,30 @@ def build_bundle(
             encoding="utf-8",
             newline="\n",
         )
+        modules = _modularize(staging) if layout == "modular" else ()
+        if layout == "modular" and core_manifest.get("profile") == "publication-1.1":
+            required_modules = {
+                "article-core-results",
+                "external-evidence",
+                "reviewer-analyses",
+                "source-and-protocol",
+                "usgs-prepared-inputs",
+                "usgs-results",
+                "usgs-retained-chains",
+            }
+            observed_modules = {str(item.get("id")) for item in modules}
+            missing_modules = sorted(required_modules - observed_modules)
+            if missing_modules:
+                raise RuntimeError(
+                    f"publication-1.1 modular bundle is missing modules: {missing_modules}"
+                )
         _write_zenodo_inventory(
             staging,
             core_manifest=core_manifest,
             doi=doi,
             dependencies=(workbook_entry, xll_entry),
+            layout=layout,
+            modules=modules,
         )
         staging.rename(output)
         validate_bundle(output)
@@ -694,6 +958,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--title")
     parser.add_argument("--doi", help="reserved Zenodo DOI, e.g. 10.5281/zenodo.123")
     parser.add_argument("--article-doi", help="GMD article or preprint DOI")
+    parser.add_argument(
+        "--layout",
+        choices=("monolithic", "modular"),
+        default="modular",
+        help="modular is recommended for candidate transfer and Zenodo deposit",
+    )
     parser.add_argument(
         "--draft",
         action="store_true",
@@ -731,6 +1001,7 @@ def main(argv: list[str] | None = None) -> int:
         title=args.title,
         doi=args.doi,
         article_doi=args.article_doi,
+        layout=args.layout,
     )
     manifest = validate_bundle(output)
     print(

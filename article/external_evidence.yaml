@@ -1,0 +1,15 @@
+schema_version: 1
+evidence:
+  dreamzs-mh-rc1-m2:
+    description: Matched external DREAMzs versus Metropolis-Hastings comparison.
+    storage: external
+    execution: forbidden
+    inclusion_policy: referenced
+    required_for_claims:
+      - reviewer-1-major-comment-2
+    archive:
+      filename: null
+      bytes: null
+      sha256: null
+      persistent_url: null
+    status: pending-final-archive

@@ -4,16 +4,16 @@ This tutorial checks an installation, runs the small single-date template, and
 shows how to decide whether a result directory is complete. It is a software
 smoke run, not a calibrated scientific interpretation.
 
-## 1. Install PyAges 1.1.0rc1
+## 1. Install PyAges 1.1.0rc2
 
-From the repository root, install the current 1.1.0rc1 candidate checkout:
+From the repository root, install the current 1.1.0rc2 candidate checkout:
 
 ```bash
 python -m pip install .
 ```
 
 After prerelease publication, the equivalent pinned installation is
-`python -m pip install --pre pyages==1.1.0rc1`.
+`python -m pip install --pre pyages==1.1.0rc2`.
 
 See {doc}`../reference/install` for the separate editable development and
 historical article-reproduction environments.

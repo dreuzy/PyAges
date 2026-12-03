@@ -1,0 +1,14 @@
+schema_version: 1
+active_treatments:
+  - "-99"
+  - by uz parm
+inactive_treatments:
+  - "0"
+validation_offsets_years:
+  - -0.25
+  - 0.0
+  - 0.25
+final_offset_years: 0.25
+final_variant: uz_policy_plus_half_step
+expected_positive_uz_cases: 116
+expected_modified_observations: 332
