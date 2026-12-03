@@ -542,6 +542,30 @@ def _check_tracer_config(path: Path) -> list[str]:
     return errors
 
 
+def _check_external_evidence(
+    archive: Path | None, *, identity: str
+) -> tuple[dict[str, object], list[str]]:
+    """Validate required external evidence before a long campaign starts."""
+
+    from scripts.release.validate_external_evidence import validate
+
+    report = validate(
+        EXTERNAL_EVIDENCE,
+        "dreamzs-mh-rc1-m2",
+        archive,
+        identity=identity,
+    )
+    raw_errors = report.get("errors")
+    if not isinstance(raw_errors, list):
+        raise ValueError("external-evidence validator returned invalid errors")
+    errors = [
+        f"DREAM external evidence: {message}"
+        for message in raw_errors
+        if isinstance(message, str)
+    ]
+    return report, errors
+
+
 def _check_release_identity(  # noqa: C901
     expected_tag: str,
     allow_untagged: bool,
@@ -738,6 +762,7 @@ def preflight(
     allow_untagged: bool = False,
     profile_name: str = "core-1.0.2",
     identity: str = "release-candidate",
+    dream_archive: Path | None = None,
 ) -> dict[str, object]:
     errors = []
     if not _outside_repository(output):
@@ -755,6 +780,12 @@ def preflight(
         )
     if "tracerlpm" in selected:
         errors.extend(_check_tracer_config(tracer_config))
+    external_evidence = None
+    if "dream_validate" in selected:
+        external_evidence, evidence_errors = _check_external_evidence(
+            dream_archive, identity=identity
+        )
+        errors.extend(evidence_errors)
     environment, environment_errors = _check_reproduction_environment()
     errors.extend(environment_errors)
     entrypoints, entrypoint_errors = _check_stage_entrypoints(stages, selected)
@@ -783,6 +814,7 @@ def preflight(
         "diagnostic_contract": DIAGNOSTIC_CONTRACT,
         "environment": environment,
         "stage_entrypoints": entrypoints,
+        "external_evidence": external_evidence,
         "output": str(output),
         "selected_stages": list(selected),
         "errors": errors,
@@ -1189,7 +1221,10 @@ def main(argv: list[str] | None = None) -> int:
         / "validation/tracerlpm/config/runner-config.robustness.local.yaml",
     )
     parser.add_argument("--allow-dirty", action="store_true")
-    parser.add_argument("--expected-tag", default=RELEASE_TAG)
+    parser.add_argument(
+        "--expected-tag",
+        help="release tag expected at HEAD (defaults to the profile source version)",
+    )
     parser.add_argument(
         "--dream-archive",
         type=Path,
@@ -1220,12 +1255,13 @@ def main(argv: list[str] | None = None) -> int:
         selected = _selected_stages(args.stages, args.profile)
     except ValueError as error:
         parser.error(str(error))
+    expected_tag = args.expected_tag or str(_profile(args.profile)["source_version"])
     stages = _stage_map(
         output,
         args.workers,
         args.tracerlpm_config.resolve(),
         args.allow_dirty,
-        args.expected_tag,
+        expected_tag,
         args.allow_untagged,
         args.profile,
         args.identity,
@@ -1254,10 +1290,11 @@ def main(argv: list[str] | None = None) -> int:
         selected,
         args.tracerlpm_config.resolve(),
         args.allow_dirty,
-        args.expected_tag,
+        expected_tag,
         args.allow_untagged,
         args.profile,
         args.identity,
+        args.dream_archive.resolve() if args.dream_archive else None,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if args.action == "preflight":

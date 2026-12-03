@@ -40,12 +40,15 @@ $env:PYTHONNOUSERSITE = "1"
 python -m scripts.article.reproduce_article preflight `
   --output <campaign-dir> `
   --profile publication-1.1 `
-  --identity pretag-candidate
+  --identity pretag-candidate `
+  --tracerlpm-config <tracerlpm-config> `
+  --dream-archive <dream-archive>
 
 python -m scripts.article.reproduce_article run `
   --output <campaign-dir> `
   --profile publication-1.1 `
   --identity pretag-candidate `
+  --tracerlpm-config <tracerlpm-config> `
   --dream-archive <dream-archive> `
   --workers 6
 
@@ -58,6 +61,14 @@ python -m scripts.article.reproduce_article validate `
 `run` est reprenable avec l'action `resume`. Le manifeste de campagne enregistre
 pour chaque étape la commande, le commit, le composant, la durée et les sorties
 attendues.
+
+Le profil complet exige Windows, Excel desktop 64 bits avec Solver, le SDK
+.NET 8, le classeur quatre-traceurs qualifié et le XLL TracerLPM. Ces deux
+binaires restent externes à Git. Copier
+`validation/tracerlpm/config/runner-config.article.example.yaml` vers un fichier
+local ignoré par Git, adapter les chemins du classeur, du XLL et des dossiers
+de travail, puis passer ce fichier à `--tracerlpm-config`. Le préflight valide
+leurs SHA-256 avant de lancer une campagne.
 
 ## Contrats USGS
 
@@ -100,6 +111,9 @@ python -m scripts.release.validate_external_evidence `
 Le validateur ne décompresse pas et n'exécute jamais l'archive. Le registre est
 actuellement `pending-final-archive` : une campagne complète doit donc attendre
 que le nom, la taille et le SHA-256 définitifs soient renseignés.
+Le préflight du profil complet applique ce contrôle immédiatement : il faut lui
+passer aussi `--dream-archive`, et non attendre l'étape `dream_validate` après
+les calculs numériques.
 
 ## Paquet, archive et bundle modulaire
 

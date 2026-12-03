@@ -152,9 +152,9 @@ Use an output directory outside the repository:
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0.2
-python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.0.2 --workers 6
-python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0.2
+python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate --tracerlpm-config C:\pyages-external\runner-config.article.local.yaml --dream-archive C:\pyages-external\dream-evidence.zip
+python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate --tracerlpm-config C:\pyages-external\runner-config.article.local.yaml --dream-archive C:\pyages-external\dream-evidence.zip --workers 6
+python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate
 ```
 
 The workflow covers the independent forward cases, paired TracerLPM/Excel
@@ -168,9 +168,14 @@ package hashes, and archive hashes. Canonical runs require a clean Git worktree;
 
 The canonical preflight also requires the direct versions recorded in
 `install/environment.yml`, an installed PyAges version matching the source,
-the exact annotated tag `1.0.2` at `HEAD`, and a disabled Python user-site. Keep
-`PYTHONNOUSERSITE=1` set for direct commands; both Windows wrappers set it
-automatically. `--allow-untagged` is development only.
+the identity-appropriate source tag when one is required, and a disabled
+Python user-site. Keep `PYTHONNOUSERSITE=1` set for direct commands; both
+Windows wrappers set it automatically. `--allow-untagged` is development only.
+The complete `publication-1.1` profile additionally requires Windows, Excel
+desktop 64-bit with Solver, .NET 8, the separately supplied qualified TracerLPM
+workbook and XLL, and the frozen DREAM archive. Start from
+`validation/tracerlpm/config/runner-config.article.example.yaml`; the preflight
+checks all three external files before long-running stages start.
 
 The published `1.0` archive uses version DOI `10.5281/zenodo.22150863`. Its
 final uploadable bundle can be reproduced from the validated campaign with:

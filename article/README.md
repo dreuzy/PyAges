@@ -21,10 +21,22 @@ le lanceur global et un dossier extérieur au dépôt :
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate
-python -m scripts.article.reproduce_article run --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate --workers 6 --dream-archive <dream-archive>
+python -m scripts.article.reproduce_article preflight --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate --tracerlpm-config <tracerlpm-config> --dream-archive <dream-archive>
+python -m scripts.article.reproduce_article run --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate --tracerlpm-config <tracerlpm-config> --dream-archive <dream-archive> --workers 6
 python -m scripts.article.reproduce_article validate --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate
 ```
+
+Le profil complet est conditionnellement portable, pas autonome : l'ordinateur
+de reprise doit être sous Windows avec Excel desktop 64 bits, Solver et .NET 8,
+et recevoir séparément le classeur quatre-traceurs qualifié, le XLL TracerLPM
+et l'archive DREAM. Copier
+`validation/tracerlpm/config/runner-config.article.example.yaml` vers un fichier
+`*.local.yaml`, renseigner les quatre chemins externes, puis fournir ce fichier
+avec `--tracerlpm-config`. Le préflight contrôle les empreintes du classeur, du
+XLL et de l'archive DREAM avant tout calcul long. Tant que
+`article/external_evidence.yaml` reste à `pending-final-archive`, le profil
+`publication-1.1` complet doit échouer au préflight ; les sous-ensembles qui ne
+sélectionnent pas `dream_validate` restent exécutables.
 
 Ce parcours est la référence pour une nouvelle archive GMD. Il ne dépend pas
 des anciens dossiers `results/HYP-26-0172`; ceux-ci ne servent, le cas échéant,

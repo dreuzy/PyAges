@@ -201,6 +201,41 @@ def test_reproduction_environment_rejects_enabled_user_site(monkeypatch):
     ) in errors
 
 
+def test_dream_evidence_is_rejected_by_preflight_before_long_stages():
+    report, errors = reproduce_article._check_external_evidence(
+        None, identity="pretag-candidate"
+    )
+
+    assert report["status"] == "invalid"
+    assert "DREAM external evidence: external archive path was not supplied" in errors
+
+
+def test_cli_expected_tag_defaults_to_selected_profile(monkeypatch, tmp_path):
+    observed = {}
+
+    def fake_preflight(*args, **unused_kwargs):
+        observed["expected_tag"] = args[5]
+        return {"passed": True}
+
+    monkeypatch.setattr(reproduce_article, "preflight", fake_preflight)
+
+    assert (
+        reproduce_article.main(
+            [
+                "preflight",
+                "--output",
+                str(tmp_path),
+                "--profile",
+                "core-1.0.2",
+                "--stages",
+                "forward",
+            ]
+        )
+        == 0
+    )
+    assert observed["expected_tag"] == "1.0.2"
+
+
 def test_stage_entrypoint_probe_reports_transitive_import_failures():
     stages = {
         "valid": reproduce_article.Stage(

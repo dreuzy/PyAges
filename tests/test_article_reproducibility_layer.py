@@ -122,3 +122,35 @@ def test_nonportable_tracerlpm_full_run_is_refused():
 
     assert result.returncode != 0
     assert "not yet portable" in result.stderr
+
+
+def test_article_tracerlpm_config_template_matches_versioned_mapping():
+    config = yaml.safe_load(
+        (
+            ROOT
+            / "validation/tracerlpm/config/runner-config.article.example.yaml"
+        ).read_text(encoding="utf-8")
+    )
+    mapping = yaml.safe_load(
+        (
+            ROOT / "validation/tracerlpm/config/workbook-map.four-tracer.yaml"
+        ).read_text(encoding="utf-8")
+    )
+
+    assert config["workbook_sha256"] == mapping["workbook_sha256"]
+    assert config["xll_sha256"] == (
+        "17C37328D606864754A2F115FEC1CA56A70A06FC05BC5123DEB1A462FC91F9A7"
+    )
+    assert "dreuzy" not in str(config).lower()
+
+
+def test_windows_article_wrapper_defaults_to_current_candidate():
+    wrapper = (ROOT / "scripts/windows/reproduce_article.ps1").read_text(
+        encoding="utf-8"
+    )
+
+    assert "$Profile = 'publication-1.1'" in wrapper
+    assert "$Identity = 'pretag-candidate'" in wrapper
+    assert "'--tracerlpm-config'" in wrapper
+    assert "'--dream-archive'" in wrapper
+    assert "[string] $ExpectedTag = '1.0.2'" not in wrapper

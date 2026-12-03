@@ -1,0 +1,20 @@
+# Portable starting point for the article's qualified four-tracer campaign.
+# Copy this file to a *.local.yaml file and replace the four external paths.
+# The workbook and XLL are distributed separately and remain hash-locked.
+
+workbook_path: C:\pyages-external\TracerLPM_V_1_0_FourTracers_v17.xlsm
+workbook_sha256: FB9022E683D6854B329AAD07EA76749C17BEF242EC2C703C7B7B5A293EC8E30F
+
+xll_path: C:\pyages-external\TracerLPMfunctions_64_v_1.xll
+xll_sha256: 17C37328D606864754A2F115FEC1CA56A70A06FC05BC5123DEB1A462FC91F9A7
+
+# These versioned paths are resolved from the repository root.
+workbook_map_path: validation/tracerlpm/config/workbook-map.four-tracer.yaml
+comparison_config_path: validation/tracerlpm/benchmark/configs/tolerances.yaml
+
+# Keep generated work and reports outside the Git checkout.
+work_root: C:\pyages-runs\tracerlpm-work
+output_root: C:\pyages-runs\tracerlpm-output
+
+excel_visible: false
+timeout_seconds: 180
