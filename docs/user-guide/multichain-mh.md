@@ -85,6 +85,7 @@ calibration:
     thinning: 1
     chains: 4
     seed: 12345
+    max_convolution_error_rejections: 0
     initialization:
       strategy: bounds_stratified
     pilot:
@@ -104,6 +105,13 @@ The integer `chains` alone selects the chain count. Its default is 1, and the
 pilot is disabled by default. A one-chain run has qualification status
 `not_applicable`, because between-chain convergence cannot be measured; its
 sole chain is still written as the root posterior.
+
+`max_convolution_error_rejections` defaults to zero, so forward-model errors
+remain fail-fast. A positive value is a per-chain incident budget: a candidate
+proposal that raises `ConvolutionError` is rejected without changing the
+current state, and the event is counted in the chain and run metadata. Initial
+states are never protected by this mechanism, and exceeding the budget aborts
+the chain. Review every nonzero count rather than treating it as convergence.
 
 `chains` is the number of pilot and production chains and accepts any integer
 from one upward. `seed` is the root of separate initialization, pilot,

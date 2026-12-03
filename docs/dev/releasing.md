@@ -13,6 +13,28 @@ for the exact candidate. A solo maintainer may perform this review from a fresh
 clone and clean environment. If another contributor is available, an external
 review is preferred but is not a release prerequisite.
 
+## Release-candidate sequence
+
+A candidate for the next minor release uses the PEP 440 version and exact Git
+tag `1.1.0rc1`; it is not the final `1.1.0` release. Keep the package at its
+current released version while changes are still being combined and reviewed.
+Only after the candidate scope is frozen:
+
+1. integrate the current `main` branch on a dedicated candidate branch and
+   resolve every tracked and untracked file intentionally;
+2. change the package, citation, README, changelog heading, and development
+   classifier together to `1.1.0rc1` (the classifier remains beta for an RC);
+3. run the complete release gate below from a clean commit;
+4. create the annotated tag `1.1.0rc1` on that exact commit and dispatch the
+   read-only **Release candidate** workflow with the same tag;
+5. retain the candidate distributions and qualification archive without moving
+   or reusing the tag.
+
+Corrections found during candidate validation produce a new clean commit and
+tag such as `1.1.0rc2`. The final release is a separate `1.1.0` commit and tag,
+with its stable classifier and final release metadata. A candidate tag is never
+renamed or force-moved to become the final release.
+
 ## Release gate
 
 1. Stop or finish processes that write inside the checkout.

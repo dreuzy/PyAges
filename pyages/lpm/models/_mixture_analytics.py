@@ -92,9 +92,7 @@ class BinaryMixtureAnalytics:
     ) -> None:
         """Validate and retain one normalized binary-component snapshot."""
         if len(weighted_components) != 2:
-            raise ValueError(
-                "Binary mixture analytics require exactly two components"
-            )
+            raise ValueError("Binary mixture analytics require exactly two components")
         entries: list[tuple[float, LpmBase]] = []
         for raw_weight, component in weighted_components:
             weight = float(raw_weight)
@@ -107,9 +105,7 @@ class BinaryMixtureAnalytics:
         self._weighted = tuple(
             (weight / total, component) for weight, component in entries
         )
-        self._positive = tuple(
-            entry for entry in self._weighted if entry[0] > 0.0
-        )
+        self._positive = tuple(entry for entry in self._weighted if entry[0] > 0.0)
 
     def cdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
         """Return the weighted CDF without reacquiring child components."""
@@ -126,8 +122,7 @@ class BinaryMixtureAnalytics:
         """Evaluate the ordinary density of a continuous mixture."""
         return float(
             math.fsum(
-                weight
-                * _scalar(component.pdf(age), operation="component PDF")
+                weight * _scalar(component.pdf(age), operation="component PDF")
                 for weight, component in self._positive
             )
         )
@@ -147,8 +142,7 @@ class BinaryMixtureAnalytics:
         """Return the probability-weighted component means."""
         return float(
             math.fsum(
-                weight * float(component.mean())
-                for weight, component in self._positive
+                weight * float(component.mean()) for weight, component in self._positive
             )
         )
 
@@ -262,9 +256,7 @@ class BinaryMixtureAnalytics:
             raw_ages = () if provider is None else tuple(provider())
         else:
             raw_ages = ()
-        return tuple(
-            float(age) for age in raw_ages if np.isfinite(float(age))
-        )
+        return tuple(float(age) for age in raw_ages if np.isfinite(float(age)))
 
     def _atom_ages(self, lower: float, upper: float) -> tuple[float, ...]:
         """Return sorted child atoms that can affect the current bracket."""
@@ -309,9 +301,7 @@ class BinaryMixtureAnalytics:
         while self._cdf_scalar(upper) < probability and upper < 1.0e12:
             upper *= 2.0
         if self._cdf_scalar(upper) < probability:
-            raise RuntimeError(
-                f"Could not bracket mixture cdf_inv(p={probability})"
-            )
+            raise RuntimeError(f"Could not bracket mixture cdf_inv(p={probability})")
         return lower, upper
 
     def _inverted_quantile(self, probability: float) -> float:

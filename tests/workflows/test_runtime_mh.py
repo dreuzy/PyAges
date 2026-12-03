@@ -52,6 +52,7 @@ def test_build_mh_run_config_translates_all_nested_scientific_controls() -> None
     config = MetropolisHastingsCfg(
         chains=3,
         seed=987,
+        max_convolution_error_rejections=4,
         initialization={
             "strategy": "explicit",
             "explicit_starts": [{"mu": 1.0}, {"mu": 2.0}, {"mu": 3.0}],
@@ -93,6 +94,8 @@ def test_build_mh_run_config_translates_all_nested_scientific_controls() -> None
     assert translated.diagnostics.min_bulk_ess == 222.0
     assert translated.diagnostics.min_tail_ess == 111.0
     assert translated.diagnostics.require_convergence is False
+    chain_config = runtime_mh.build_mh_config(config)
+    assert chain_config.max_convolution_error_rejections == 4
 
 
 def test_run_mh_builds_fresh_stage_problems_and_pools_exploratory_run(

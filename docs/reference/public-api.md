@@ -98,11 +98,14 @@ does not provide compatibility aliases.
 
 The contributor facade `pyages.calibration.methods.mh` exposes the primitive
 one-chain kernel, the common 1..N-chain runner and its configurations,
-`MHConvergenceError`, and the immutable `MHRunRecord` produced by the managed
-run. Leaf chain, pilot, diagnostic, and seed records stay in their defining
+`MHConvergenceError`, `MHProposalEvaluationError`, and the immutable
+`MHRunRecord` produced by the managed run. The proposal-evaluation error is
+raised only after an explicitly configured per-chain convolution-error budget
+is exhausted; the default budget is zero and preserves fail-fast behavior.
+Leaf chain, pilot, diagnostic, and seed records stay in their defining
 contributor modules instead of enlarging the facade. `MHRunRecord` owns the
-exact chain and run configurations consumed by serialization; writers do
-not accept a second configuration source. The experimental `MHEnsembleResult`,
+exact chain and run configurations consumed by serialization; writers do not
+accept a second configuration source. The experimental `MHEnsembleResult`,
 `ProblemFactory`, and workflow builder aliases were removed before release of
 the multi-chain feature. Internal callable protocols and path/configuration
 builders now use private names.

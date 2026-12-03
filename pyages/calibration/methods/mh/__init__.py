@@ -6,13 +6,16 @@
 """Provide the public entry points for Metropolis--Hastings calibration.
 
 Importing from this package gives callers the supported high-level chain and
-run configurations, samplers, run record, and convergence error without
+run configurations, samplers, run record, and public errors without
 requiring knowledge of the files in which they are implemented. Leaf result
 and seed records remain available from their defining contributor modules.
 """
 
 from pyages.calibration.methods.mh.config import MHConfig
-from pyages.calibration.methods.mh.errors import MHConvergenceError
+from pyages.calibration.methods.mh.errors import (
+    MHConvergenceError,
+    MHProposalEvaluationError,
+)
 from pyages.calibration.methods.mh.results import MHRunRecord
 from pyages.calibration.methods.mh.run_config import (
     MHDiagnosticsConfig,
@@ -26,6 +29,7 @@ from pyages.calibration.methods.mh.sampler import MetropolisHastings
 __all__ = [
     "MHConfig",
     "MHConvergenceError",
+    "MHProposalEvaluationError",
     "MHDiagnosticsConfig",
     "MHRunConfig",
     "MHInitializationConfig",

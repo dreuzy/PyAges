@@ -33,6 +33,7 @@ import pandas as pd
 import pyages.calibration.likelihood as likelihoods
 from pyages.calibration.methods._binding import CalibrationBinding
 from pyages.calibration.methods.mh.config import MHConfig
+from pyages.calibration.methods.mh.errors import MHProposalEvaluationError
 from pyages.calibration.methods.mh.prior import Prior
 from pyages.calibration.methods.mh.proposals import (
     ComponentwiseRandomWalk,
@@ -43,6 +44,7 @@ from pyages.calibration.methods.mh.trajectory import MHTrajectory
 from pyages.calibration.objective import normalized_residual_norm
 from pyages.calibration.posterior import PosteriorTarget
 from pyages.calibration.problem import CalibrationProblem
+from pyages.convolution.errors import ConvolutionError
 from pyages.lpm.samples.table import LpmSampleTable
 
 logger = logging.getLogger(__name__)
@@ -140,6 +142,7 @@ class MetropolisHastings:
         self._expected_proposal_metadata: dict[str, Any] | None = None
         self._expected_prior_metadata: dict[str, Any] | None = None
         self._fixed_parameters_used: dict[str, float] = {}
+        self._convolution_error_rejections = 0
 
     @property
     def problem(self) -> CalibrationProblem:
@@ -365,16 +368,38 @@ class MetropolisHastings:
 
         Returns
         -------
-        tuple
-            Updated params, log-posterior, objective function, concentrations,
-            and a success flag.
+        tuple of _MHState and bool
+            Selected state and whether the proposed state was accepted. A
+            rejected proposal returns ``current`` unchanged.
 
         """
         # Draw in the selected coordinates, then evaluate the physical target.
         params_n = self._draw_proposal(current.params, rng)
-        log_pn, chi_square_n, conc_n = self._log_posterior_eval(
-            params_n, data_conc, data_error
-        )
+        try:
+            log_pn, chi_square_n, conc_n = self._log_posterior_eval(
+                params_n, data_conc, data_error
+            )
+        except ConvolutionError as error:
+            budget = self.config.max_convolution_error_rejections
+            if budget == 0:
+                raise
+            next_count = self._convolution_error_rejections + 1
+            if next_count > budget:
+                raise MHProposalEvaluationError(
+                    "MCMC proposal convolution-error rejection budget exceeded "
+                    f"after {self._convolution_error_rejections} rejections; "
+                    f"candidate parameters={params_n!r}"
+                ) from error
+            self._convolution_error_rejections = next_count
+            logger.warning(
+                "Rejecting MCMC proposal after convolution error (%d/%d): "
+                "parameters=%r; error=%s",
+                next_count,
+                budget,
+                params_n,
+                error,
+            )
+            return current, False
         # Symmetric proposals contribute zero; nonlinear coordinate proposals
         # supply log q(current|proposed) - log q(proposed|current).
         if self._proposal is None:
@@ -420,6 +445,7 @@ class MetropolisHastings:
         self._resolved_proposal_metadata = {}
         self._resolved_prior_metadata = {}
         self._target = None
+        self._convolution_error_rejections = 0
         # Prior-only validation requires retained trajectory values.
         record_trajectory = (
             self.config.record_trajectory
@@ -653,6 +679,9 @@ class MetropolisHastings:
         data["proposal_multiplier"] = self.config.proposal_multiplier
         data["proposal_scales"] = self.config.proposal_scales
         data["proposal_covariance"] = self.config.proposal_covariance
+        data["max_convolution_error_rejections"] = (
+            self.config.max_convolution_error_rejections
+        )
         data.update(self._resolved_prior_metadata)
         for param, value in self._initial_params_used.items():
             data[f"initial_{param}"] = value
@@ -662,9 +691,17 @@ class MetropolisHastings:
 
     def result_metadata(self) -> dict[str, Any]:
         """Return transition-level scalar diagnostics."""
-        return {"acceptance_rate": self._acceptance_rate}
+        return {
+            "acceptance_rate": self._acceptance_rate,
+            "convolution_error_rejections": self._convolution_error_rejections,
+        }
 
     @property
     def acceptance_rate(self) -> float:
         """Fraction of accepted proposals in the completed chain."""
         return float(self._acceptance_rate)
+
+    @property
+    def convolution_error_rejections(self) -> int:
+        """Number of proposal convolution errors converted into rejections."""
+        return int(self._convolution_error_rejections)

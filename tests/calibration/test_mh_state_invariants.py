@@ -11,10 +11,14 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from pyages.calibration.methods.mh import MetropolisHastings, MHConfig
+from pyages.calibration.methods.mh import (
+    MetropolisHastings,
+    MHConfig,
+    MHProposalEvaluationError,
+)
 from pyages.calibration.methods.mh.sampler import _MHState
 from pyages.calibration.problem import CalibrationProblem
-from pyages.convolution import ConvolutionTracers
+from pyages.convolution import ConvolutionError, ConvolutionTracers
 from pyages.lpm import build_lpm
 from tests.calibration._mh_test_support import bind_posterior_target
 
@@ -100,6 +104,116 @@ def test_prior_only_accepted_candidate_is_committed(monkeypatch) -> None:
     assert problem.lpm.get_parameters_to_array() == [20.0]
 
 
+def test_candidate_convolution_error_can_be_audited_and_rejected(monkeypatch) -> None:
+    problem = _problem()
+    sampler = _prepared_sampler(
+        problem,
+        MHConfig(
+            prior_option=False,
+            likelihood=True,
+            max_convolution_error_rejections=2,
+        ),
+    )
+    observed, errors = problem.prepared_observation_arrays()
+    current = _MHState(
+        problem.lpm.get_parameters_to_array(),
+        -1.0,
+        2.0,
+        observed.tolist(),
+    )
+    monkeypatch.setattr(sampler, "_draw_proposal", lambda *_args: [90.0])
+    monkeypatch.setattr(
+        sampler,
+        "_log_posterior_eval",
+        lambda *_args: (_ for _ in ()).throw(ConvolutionError("round-off")),
+    )
+
+    state, accepted = sampler._mcmc_step(  # noqa: SLF001
+        current,
+        observed,
+        errors,
+        np.random.default_rng(123),
+    )
+
+    assert accepted is False
+    assert state is current
+    assert sampler.convolution_error_rejections == 1
+    assert sampler.result_metadata()["convolution_error_rejections"] == 1
+    assert problem.lpm.get_parameters_to_array() == current.params
+
+
+def test_candidate_convolution_error_budget_still_fails_systemic_errors(
+    monkeypatch,
+) -> None:
+    problem = _problem()
+    sampler = _prepared_sampler(
+        problem,
+        MHConfig(
+            prior_option=False,
+            likelihood=True,
+            max_convolution_error_rejections=1,
+        ),
+    )
+    observed, errors = problem.prepared_observation_arrays()
+    current = _MHState(
+        problem.lpm.get_parameters_to_array(),
+        -1.0,
+        2.0,
+        observed.tolist(),
+    )
+    monkeypatch.setattr(sampler, "_draw_proposal", lambda *_args: [90.0])
+    monkeypatch.setattr(
+        sampler,
+        "_log_posterior_eval",
+        lambda *_args: (_ for _ in ()).throw(ConvolutionError("systemic")),
+    )
+
+    sampler._mcmc_step(  # noqa: SLF001
+        current,
+        observed,
+        errors,
+        np.random.default_rng(123),
+    )
+    with pytest.raises(MHProposalEvaluationError, match="budget exceeded"):
+        sampler._mcmc_step(  # noqa: SLF001
+            current,
+            observed,
+            errors,
+            np.random.default_rng(124),
+        )
+
+    assert sampler.convolution_error_rejections == 1
+
+
+def test_candidate_convolution_errors_remain_strict_by_default(monkeypatch) -> None:
+    problem = _problem()
+    sampler = _prepared_sampler(
+        problem,
+        MHConfig(prior_option=False, likelihood=True),
+    )
+    observed, errors = problem.prepared_observation_arrays()
+    current = _MHState(
+        problem.lpm.get_parameters_to_array(),
+        -1.0,
+        2.0,
+        observed.tolist(),
+    )
+    monkeypatch.setattr(sampler, "_draw_proposal", lambda *_args: [90.0])
+    monkeypatch.setattr(
+        sampler,
+        "_log_posterior_eval",
+        lambda *_args: (_ for _ in ()).throw(ConvolutionError("strict")),
+    )
+
+    with pytest.raises(ConvolutionError, match="strict"):
+        sampler._mcmc_step(  # noqa: SLF001
+            current,
+            observed,
+            errors,
+            np.random.default_rng(123),
+        )
+
+
 @pytest.mark.parametrize(
     "kwargs, message",
     [
@@ -108,6 +222,14 @@ def test_prior_only_accepted_candidate_is_committed(monkeypatch) -> None:
         ({"derive_moments": 1}, "derive_moments must be a boolean"),
         ({"componentwise_fraction": True}, "componentwise_fraction"),
         ({"seed": -1}, "non-negative integer"),
+        (
+            {"max_convolution_error_rejections": True},
+            "max_convolution_error_rejections",
+        ),
+        (
+            {"max_convolution_error_rejections": -1},
+            "max_convolution_error_rejections",
+        ),
     ],
 )
 def test_mh_config_rejects_ambiguous_controls(kwargs, message) -> None:

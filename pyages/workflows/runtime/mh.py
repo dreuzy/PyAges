@@ -60,6 +60,7 @@ def build_mh_config(
         prior_file=prior_file,
         display_traj=config.display_traj,
         componentwise_source="model",
+        max_convolution_error_rejections=(config.max_convolution_error_rejections),
         seed=effective_seed,
     )
 

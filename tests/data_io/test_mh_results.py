@@ -56,6 +56,7 @@ def _configs(
         thinning=2,
         prior_option=True,
         record_trajectory=False,
+        max_convolution_error_rejections=2,
     )
     run_config = MHRunConfig(
         chains=2,
@@ -113,6 +114,7 @@ def _result(
             samples=first,
             acceptance_rate=0.4,
             runtime_seconds=1.25,
+            convolution_error_rejections=1,
         ),
         MHChainResult(
             chain_id=2,
@@ -168,6 +170,7 @@ def _result(
         samples=pilot_samples,
         initial_states=({parameter: 1.0}, {parameter: 11.0}),
         runtime_seconds=(0.5, 0.75),
+        convolution_error_rejections=(2, 0),
     )
     return MHRunRecord(
         chain_config=chain_config,
@@ -336,15 +339,20 @@ def test_writer_preserves_chains_and_emits_full_qualified_artifact_set(
     assert "time_perform" not in run_results
     assert run_results["production_runtime_sum_seconds"] == "3.0"
     assert run_results["pilot_runtime_sum_seconds"] == "1.25"
+    assert run_results["production_convolution_error_rejections"] == "1"
+    assert run_results["pilot_convolution_error_rejections"] == "2"
+    assert run_results["total_convolution_error_rejections"] == "3"
     assert run_results["pooling_written"] == "True"
     assert run_results["pooled_sample_count"] == "16"
     pilot_metadata = _read_key_values(tmp_path / "pilot" / "pilot_metadata.txt")
     assert pilot_metadata[f"chain_001_initial_{parameter}"] == "1.0"
     assert pilot_metadata["chain_001_acceptance_rate"] == "0.45"
+    assert pilot_metadata["chain_001_convolution_error_rejections"] == "2"
     chain_metadata = _read_key_values(
         tmp_path / "chains" / "chain_001" / "chain_metadata.txt"
     )
     assert chain_metadata["acceptance_rate"] == "0.4"
+    assert chain_metadata["convolution_error_rejections"] == "1"
     assert "success_rate" not in chain_metadata
 
 

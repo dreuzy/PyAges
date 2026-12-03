@@ -282,6 +282,7 @@ calibration:
     prior_option: false             # Include the configured prior
     likelihood: true
     display_traj: false
+    max_convolution_error_rejections: 0
 ```
 
 | Field | Type | Default | Description |
@@ -297,6 +298,7 @@ calibration:
 | `prior_option` | boolean | false | Include prior probability in acceptance |
 | `likelihood` | boolean | true | Use likelihood function |
 | `display_traj` | boolean | false | Generate trajectory plots inside each production-chain directory (slow) |
+| `max_convolution_error_rejections` | non-negative integer | 0 | Maximum candidate-proposal `ConvolutionError` values converted into audited rejections per chain; 0 preserves fail-fast behavior |
 
 These launcher fields do not by themselves demonstrate MCMC convergence.
 Acceptance, retention, prior, and proposal equations are given in
@@ -318,6 +320,7 @@ metropolis_hastings:
   thinning: 1
   chains: 4
   seed: 12345
+  max_convolution_error_rejections: 0
   initialization:
     strategy: bounds_stratified
     explicit_starts: null
@@ -340,9 +343,18 @@ metropolis_hastings:
 |-------|------|---------|-------------|
 | `chains` | integer | 1 | Number of production chains; at least 1. Inter-chain diagnostics apply from 2 upward |
 | `seed` | non-negative integer or null | 12345 | Root of independent initialization, pilot, and production streams; `null` generates a fresh seed that is recorded for replay |
+| `max_convolution_error_rejections` | non-negative integer | 0 | Maximum candidate-proposal `ConvolutionError` values converted into audited rejections per chain; 0 preserves fail-fast behavior |
 | `initialization` | object | see below | Policy used to construct one bounded start per chain |
 | `pilot` | object | see below | Pilot phase used to estimate a common, fixed production proposal covariance |
 | `diagnostics` | object | see below | Production-chain qualification thresholds |
+
+The convolution-error budget applies only after a valid initial state has
+been established. Each handled error keeps the current Markov state, counts as
+a rejected proposal, and is recorded in pilot or production metadata. The next
+error after the configured budget raises `MHProposalEvaluationError`; this
+prevents a persistent forward-model defect from being silently sampled as a
+large zero-density region. Nonzero rejection counts require scientific review
+and should be reported with the run.
 
 `initialization` has these controls:
 
@@ -546,6 +558,7 @@ calibration:
     thinning: 10                   # Retention interval
     seed: 12345                    # null creates and records a fresh seed
     chains: 1
+    max_convolution_error_rejections: 0
     prior_option: true              # Explicitly include configured LPM priors
     initialization: {}
     pilot: {}

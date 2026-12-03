@@ -134,6 +134,7 @@ def test_mh_facade_exports_only_canonical_objects() -> None:
     expected = {
         "MHConfig": mh_config.MHConfig,
         "MHConvergenceError": mh_errors.MHConvergenceError,
+        "MHProposalEvaluationError": mh_errors.MHProposalEvaluationError,
         "MHDiagnosticsConfig": mh_run_config.MHDiagnosticsConfig,
         "MHRunConfig": mh_run_config.MHRunConfig,
         "MHInitializationConfig": mh_run_config.MHInitializationConfig,

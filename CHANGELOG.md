@@ -5,6 +5,28 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
+## Unreleased - 1.1.0 release candidate
+
+These changes are being stabilized for a 1.1.0 release candidate. This section
+does not identify a released version or tag.
+
+### Added
+
+- Added the production-backed shifted-exponential discretization benchmark and
+  a separate equation-level implementation that is independent from PyAges.
+  The two roles and their output locations are now explicit under
+  `scripts.qualification`.
+
+### Fixed
+
+- Stabilized the partial-exponential model's analytical partial first moment
+  when a convolution-grid edge lies immediately above the youngest supported
+  age, preventing round-off cancellation from aborting valid MCMC proposals.
+- Added an opt-in, per-chain budget for converting isolated MCMC proposal
+  `ConvolutionError` failures into audited rejections. Initial states remain
+  strict, rejection counts are serialized for pilot and production chains,
+  and exceeding the budget aborts the chain.
+
 ## 1.0.2 - 2026-11-30
 
 PyAges 1.0.2 is the single current release identity. It includes all changes

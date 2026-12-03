@@ -289,28 +289,20 @@ def test_mixture_generalized_quantiles_are_exact_across_reversed_diracs(
         tmp_path,
         ["dirac", "dirac"],
         [
-            _parameter(
-                "first__mu", unit="year", lower=0.0, upper=100.0, initial=30.0
-            ),
-            _parameter(
-                "second__mu", unit="year", lower=0.0, upper=100.0, initial=10.0
-            ),
+            _parameter("first__mu", unit="year", lower=0.0, upper=100.0, initial=30.0),
+            _parameter("second__mu", unit="year", lower=0.0, upper=100.0, initial=10.0),
         ],
     )
     model = cast(MixtureLpm, build_lpm("mixture", directory_lpm=tmp_path))
     model.set_param_from_array([0.4, 30.0, 10.0])
-    probabilities = np.array(
-        [0.0, 0.1, 0.6, np.nextafter(0.6, 1.0), 0.9, 1.0]
-    )
+    probabilities = np.array([0.0, 0.1, 0.6, np.nextafter(0.6, 1.0), 0.9, 1.0])
 
     assert model.cdf_inv(probabilities) == pytest.approx(
         [10.0, 10.0, 10.0, 30.0, 30.0, 30.0]
     )
 
     model.set_param_from_array([1.0, 30.0, 10.0])
-    assert model.cdf_inv(np.array([0.0, 0.5, 1.0])) == pytest.approx(
-        [30.0, 30.0, 30.0]
-    )
+    assert model.cdf_inv(np.array([0.0, 0.5, 1.0])) == pytest.approx([30.0, 30.0, 30.0])
 
 
 def test_mixture_moments_acquire_one_component_snapshot(monkeypatch) -> None:

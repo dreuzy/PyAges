@@ -130,6 +130,12 @@ class MHConfig:
     standard deviations in the selected coordinates, while
     ``proposal_covariance`` contains squared coordinate units.
 
+    ``max_convolution_error_rejections`` is a per-chain safety budget for
+    candidate proposals whose forward evaluation raises ``ConvolutionError``.
+    Zero keeps fail-fast behavior. A positive budget converts only proposal
+    failures into ordinary MH rejections and records their count; the initial
+    state is always evaluated strictly.
+
     Notes
     -----
     Burn-in and thinning do not establish convergence or effective sample
@@ -158,6 +164,7 @@ class MHConfig:
     proposal_scales: tuple[float, ...] | None = None
     proposal_covariance: tuple[tuple[float, ...], ...] | None = None
     proposal_multiplier: float = 1.0
+    max_convolution_error_rejections: int = 0
 
     def __post_init__(self) -> None:
         """Reject invalid controls before allocating scientific objects."""
@@ -227,6 +234,14 @@ class MHConfig:
             or self.seed < 0
         ):
             raise ValueError("seed must be a non-negative integer")
+        if (
+            isinstance(self.max_convolution_error_rejections, bool)
+            or not isinstance(self.max_convolution_error_rejections, int)
+            or self.max_convolution_error_rejections < 0
+        ):
+            raise ValueError(
+                "max_convolution_error_rejections must be a non-negative integer"
+            )
         if self.retained_sample_count() == 0:
             raise ValueError(
                 "nsteps, burn_in, and thinning retain no samples under the strict "

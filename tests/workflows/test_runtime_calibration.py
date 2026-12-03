@@ -12,7 +12,10 @@ from unittest.mock import Mock
 
 import pytest
 
-from pyages.calibration.methods.mh import MHConvergenceError
+from pyages.calibration.methods.mh import (
+    MHConvergenceError,
+    MHProposalEvaluationError,
+)
 from pyages.config.models import (
     DeterministicInversionCfg,
     MetropolisHastingsCfg,
@@ -140,8 +143,12 @@ def test_execution_prepares_once_and_isolates_every_method_and_mh_stage(
     )
 
 
+@pytest.mark.parametrize(
+    "error_type",
+    [MHConvergenceError, MHProposalEvaluationError],
+)
 def test_mh_failure_exposes_methods_completed_before_the_gate(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, error_type
 ) -> None:
     signature = SimpleNamespace(sha256="target-digest")
     template = SimpleNamespace(
@@ -165,14 +172,14 @@ def test_mh_failure_exposes_methods_completed_before_the_gate(
         Mock(return_value=SimpleNamespace(run=Mock(return_value=simplex_samples))),
     )
     monkeypatch.setattr(runtime_calibration, "write_calibrated_result", Mock())
-    failure = MHConvergenceError("qualification failed")
+    failure = error_type("MH run failed")
     monkeypatch.setattr(
         runtime_calibration,
         "run_mh_calibration",
         Mock(side_effect=failure),
     )
 
-    with pytest.raises(MHConvergenceError) as caught:
+    with pytest.raises(error_type) as caught:
         runtime_calibration.run_calibration_methods(
             _request(
                 tmp_path,

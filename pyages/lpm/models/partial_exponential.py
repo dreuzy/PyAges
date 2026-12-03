@@ -26,6 +26,29 @@ from pyages.lpm.core.lpm_scipy import LpmScipy
 from pyages.lpm.core.registry import register_lpm
 
 
+def _truncated_exponential_first_moment_remainder(
+    reduced_age: npt.NDArray[np.float64],
+) -> npt.NDArray[np.float64]:
+    r"""Return ``1 - (1 + x) exp(-x)`` without boundary cancellation.
+
+    Direct evaluation loses nearly all significant digits when ``x`` is close
+    to zero.  That regime occurs when a tracer-grid edge lies just above the
+    youngest PEM age.  A short Taylor expansion keeps the analytical partial
+    first moment consistent with the CDF in those boundary bins.
+    """
+    direct = -np.expm1(-reduced_age) - reduced_age * np.exp(-reduced_age)
+    series = reduced_age**2 * (
+        0.5
+        + reduced_age
+        * (
+            -1.0 / 3.0
+            + reduced_age
+            * (1.0 / 8.0 + reduced_age * (-1.0 / 30.0 + reduced_age / 144.0))
+        )
+    )
+    return np.where(reduced_age < 1.0e-3, series, direct)
+
+
 @register_lpm("pem")
 class PartialExponentialLpm(LpmScipy):
     """Describe ages from a finite screened interval of an exponential aquifer."""
@@ -101,18 +124,15 @@ class PartialExponentialLpm(LpmScipy):
         """Return exact cumulative mass and age-weighted cumulative mass."""
         tau_aq, n1, n2 = self._physical_parameters()
         lower, upper = self.support_bounds()
-        normalization = 1.0 / n1 - 1.0 / n2
+        reduced_width = np.log(n2 / n1)
+        normalization = -np.expm1(-reduced_width)
 
         values = np.asarray(t, dtype=float)
         cdf = np.asarray(self.cdf(values), dtype=float)
         clipped = np.clip(values, lower, upper)
-        lower_term = (lower + tau_aq) / n1
-        clipped_term = (clipped + tau_aq) * np.exp(-clipped / tau_aq)
-        first_moment = np.where(
-            values > lower,
-            (lower_term - clipped_term) / normalization,
-            0.0,
-        )
+        reduced_age = (clipped - lower) / tau_aq
+        remainder = _truncated_exponential_first_moment_remainder(reduced_age)
+        first_moment = lower * cdf + tau_aq * remainder / normalization
         first_moment = np.maximum(first_moment, 0.0)
         if values.ndim == 0:
             return float(cdf), float(first_moment)

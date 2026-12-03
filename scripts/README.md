@@ -21,6 +21,8 @@ pyages run examples/templates/quickstart_temporal.yaml
 python -m scripts.qualification.run_system_check
 python -m scripts.qualification.run_system_check --params configs/system_check.yaml
 python -m scripts.qualification.run_calibration_benchmark
+python -m scripts.qualification.benchmark_shifted_exponential_discretization
+python -m scripts.qualification.independent_shifted_exponential_grid
 python -m scripts.maintenance.benchmark_model_space
 ```
 
@@ -204,6 +206,16 @@ must remain unchanged.
   Lightweight end-to-end sanity check (LPM generation, tracers, and plotting).
 - `scripts.qualification.run_calibration_benchmark`
   Compare Metropolis-Hastings and forward-uncertainty quantification runs.
+- `scripts.qualification.benchmark_shifted_exponential_discretization`
+  Production-backed benchmark comparing CDF–partial-first-moment convolution,
+  adaptive quadrature, and fixed Simpson grids while varying
+  shifted-exponential scale and position. It is the main benchmark, writes to
+  `results/shifted_exponential_discretization/` by default, and produces a
+  reproducible report, CSV evidence, and publication-size figures.
+- `scripts.qualification.independent_shifted_exponential_grid`
+  Small equation-level cross-check that deliberately imports no PyAges code.
+  Its default output remains the retained reviewer-reserve evidence directory;
+  use `--output` for an isolated development run.
 
 Windows-only wrappers are grouped under `scripts/windows/`. The core entry
 point is `reproduce_article.bat OUTPUT_DIRECTORY`; per-campaign wrappers remain
@@ -318,6 +330,9 @@ validate the installation with `pyages check`.
   - Results under:
     `<results_root>/test_calib_comp/<timestamp>/prec_<error>/<tracers>/<lpm>/<case>/`
   - Benchmark results comparing MH and FUQ runs (plots + tables).
+- `scripts.qualification.benchmark_shifted_exponential_discretization`
+  - Results under: `results/shifted_exponential_discretization/` by default.
+  - `REPORT.md`, CSV/JSON evidence, a provenance manifest, and PDF/PNG figures.
 
 ## Troubleshooting
 

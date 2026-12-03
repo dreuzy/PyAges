@@ -206,8 +206,10 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "_archive_contract.py",
             "_archive_evidence.py",
             "_archive_verification.py",
+            "benchmark_shifted_exponential_discretization.py",
             "build_ci_multichain_archive.py",
             "build_multichain_archive.py",
+            "independent_shifted_exponential_grid.py",
             "qualify_mh_proposals.py",
             "run_calibration_benchmark.py",
             "run_system_check.py",
@@ -267,6 +269,7 @@ def test_script_tests_mirror_entrypoint_families():
             "test_shifted_exponential_geometry.py",
         },
         "qualification": {
+            "test_benchmark_shifted_exponential_discretization.py",
             "test_ci_multichain_archive.py",
             "test_multichain_archive.py",
             "test_qualify_mh_proposals.py",

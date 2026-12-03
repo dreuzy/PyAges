@@ -191,6 +191,7 @@ class MetropolisHastingsCfg(BaseConfigModel):
     prior_option: bool = False
     likelihood: bool = True
     display_traj: bool = False
+    max_convolution_error_rejections: int = Field(default=0, ge=0)
     initialization: MHInitializationCfg = Field(default_factory=MHInitializationCfg)
     pilot: MHPilotCfg = Field(default_factory=MHPilotCfg)
     diagnostics: MHDiagnosticsCfg = Field(default_factory=MHDiagnosticsCfg)
@@ -201,6 +202,7 @@ class MetropolisHastingsCfg(BaseConfigModel):
         "thinning",
         "seed",
         "chains",
+        "max_convolution_error_rejections",
         mode="before",
     )(_reject_boolean_number)
 

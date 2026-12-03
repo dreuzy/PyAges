@@ -471,6 +471,15 @@ def test_mh_seed_is_single_and_nullable() -> None:
 
     assert MetropolisHastingsCfg(seed=0).seed == 0
     assert MetropolisHastingsCfg(seed=None).seed is None
+    assert MetropolisHastingsCfg().max_convolution_error_rejections == 0
+    assert (
+        MetropolisHastingsCfg(
+            max_convolution_error_rejections=3
+        ).max_convolution_error_rejections
+        == 3
+    )
+    with pytest.raises(ValidationError, match="greater than or equal to 0"):
+        MetropolisHastingsCfg(max_convolution_error_rejections=-1)
 
 
 def test_mh_configuration_uses_one_common_strict_surface() -> None:
@@ -521,6 +530,7 @@ def test_mh_configuration_rejects_boolean_seed() -> None:
         lambda: MetropolisHastingsCfg(seed=True),
         lambda: MetropolisHastingsCfg(thinning=True),
         lambda: MetropolisHastingsCfg(chains=True),
+        lambda: MetropolisHastingsCfg(max_convolution_error_rejections=True),
         lambda: MetropolisHastingsCfg(initialization={"max_attempts": True}),
         lambda: MetropolisHastingsCfg(pilot={"nsteps": True}),
         lambda: MetropolisHastingsCfg(pilot={"burn_in": True}),

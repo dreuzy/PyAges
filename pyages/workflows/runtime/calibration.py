@@ -22,7 +22,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from pyages.calibration.inversion import InversionResult, invert_lpm
-from pyages.calibration.methods.mh import MHConvergenceError
+from pyages.calibration.methods.mh import (
+    MHConvergenceError,
+    MHProposalEvaluationError,
+)
 from pyages.calibration.methods.simplex import FORWARD_UNCERTAINTY, Simplex
 from pyages.calibration.objective import ObjectiveSpec
 from pyages.calibration.outputs import write_calibrated_result
@@ -348,7 +351,7 @@ def run_calibration_methods(request: CalibrationRequest) -> CalibrationRunResult
                 destination.directory,
                 problem_builder,
             )
-        except MHConvergenceError as error:
+        except (MHConvergenceError, MHProposalEvaluationError) as error:
             # Preserve already completed deterministic/Simplex evidence without
             # wrapping or changing the public MH exception type.
             record_calibration_failure_state(

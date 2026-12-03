@@ -101,6 +101,9 @@ def _chain_parameters_payload(
         "componentwise_fraction": chain_config.componentwise_fraction,
         "proposal_scales": _json(chain_config.proposal_scales),
         "configured_proposal_covariance": _json(chain_config.proposal_covariance),
+        "max_convolution_error_rejections": (
+            chain_config.max_convolution_error_rejections
+        ),
         "proposal_covariance_file": (
             "proposal_covariance.tsv" if record.pilot is not None else ""
         ),
@@ -182,6 +185,15 @@ def _results_payload(
         else 0.0
     )
     total_runtime = production_runtime + pilot_runtime
+    production_convolution_error_rejections = sum(
+        chain.convolution_error_rejections for chain in record.chains
+    )
+    pilot_convolution_error_rejections = (
+        sum(record.pilot.convolution_error_rejections)
+        if record.pilot is not None
+        and record.pilot.convolution_error_rejections is not None
+        else 0
+    )
     return {
         "qualification_status": record.qualification_status,
         "diagnostics_message": record.diagnostics_message or "",
@@ -197,6 +209,13 @@ def _results_payload(
         "production_runtime_sum_seconds": production_runtime,
         "pilot_runtime_sum_seconds": pilot_runtime,
         "total_runtime_seconds": total_runtime,
+        "production_convolution_error_rejections": (
+            production_convolution_error_rejections
+        ),
+        "pilot_convolution_error_rejections": pilot_convolution_error_rejections,
+        "total_convolution_error_rejections": (
+            production_convolution_error_rejections + pilot_convolution_error_rejections
+        ),
         "diagnostic_count": len(record.diagnostics),
         "failed_diagnostic_count": failed,
         "informational_failed_diagnostic_count": informational_failed,
@@ -217,6 +236,7 @@ def _write_chains(record: MHRunRecord, output_directory: Path) -> None:
             "retained_sample_count": len(chain.samples.frame),
             "acceptance_rate": chain.acceptance_rate,
             "runtime_seconds": chain.runtime_seconds,
+            "convolution_error_rejections": (chain.convolution_error_rejections),
         }
         metadata.update(
             {f"initial_{name}": value for name, value in chain.initial_params.items()}
@@ -291,6 +311,10 @@ def _write_pilot(record: MHRunRecord, output_directory: Path) -> None:
     ):
         metadata[f"chain_{index:03d}_acceptance_rate"] = rate
         metadata[f"chain_{index:03d}_retained_sample_count"] = retained_count
+        if pilot.convolution_error_rejections is not None:
+            metadata[f"chain_{index:03d}_convolution_error_rejections"] = (
+                pilot.convolution_error_rejections[index - 1]
+            )
         if pilot.runtime_seconds is not None:
             metadata[f"chain_{index:03d}_runtime_seconds"] = pilot.runtime_seconds[
                 index - 1

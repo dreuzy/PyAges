@@ -234,6 +234,7 @@ class MetropolisHastingsRunner:
         final_states: list[dict[str, float]] = []
         acceptance_rates: list[float] = []
         runtimes: list[float] = []
+        convolution_error_rejections: list[int] = []
         proposal_snapshots: list[dict[str, Any]] = []
         prior_snapshots: list[dict[str, Any]] = []
         for problem, config in zip(problems, pilot_configs, strict=True):
@@ -251,6 +252,7 @@ class MetropolisHastingsRunner:
             )
             acceptance_rates.append(sampler.acceptance_rate)
             runtimes.append(sampler.runtime_seconds)
+            convolution_error_rejections.append(sampler.convolution_error_rejections)
             proposal_snapshots.append(sampler.resolved_proposal_metadata)
             prior_snapshots.append(sampler.resolved_prior_metadata)
 
@@ -259,6 +261,7 @@ class MetropolisHastingsRunner:
             final_states=final_states,
             acceptance_rates=acceptance_rates,
             runtimes=runtimes,
+            convolution_error_rejections=convolution_error_rejections,
             starts=starts,
         )
         return (
@@ -312,6 +315,7 @@ class MetropolisHastingsRunner:
         final_states: list[dict[str, float]],
         acceptance_rates: list[float],
         runtimes: list[float],
+        convolution_error_rejections: list[int],
         starts: tuple[dict[str, float], ...],
     ) -> MHPilotResult:
         """Freeze learned pilot adaptation and its complete provenance."""
@@ -334,6 +338,7 @@ class MetropolisHastingsRunner:
             samples=tuple(matrices) if pilot_control.save_samples else None,
             initial_states=starts,
             runtime_seconds=tuple(runtimes),
+            convolution_error_rejections=tuple(convolution_error_rejections),
         )
 
     def _production_config(
@@ -399,6 +404,7 @@ class MetropolisHastingsRunner:
                     samples=samples,
                     acceptance_rate=sampler.acceptance_rate,
                     runtime_seconds=sampler.runtime_seconds,
+                    convolution_error_rejections=(sampler.convolution_error_rejections),
                 )
             )
         return (
