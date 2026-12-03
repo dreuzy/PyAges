@@ -127,14 +127,13 @@ def test_nonportable_tracerlpm_full_run_is_refused():
 def test_article_tracerlpm_config_template_matches_versioned_mapping():
     config = yaml.safe_load(
         (
-            ROOT
-            / "validation/tracerlpm/config/runner-config.article.example.yaml"
+            ROOT / "validation/tracerlpm/config/runner-config.article.example.yaml"
         ).read_text(encoding="utf-8")
     )
     mapping = yaml.safe_load(
-        (
-            ROOT / "validation/tracerlpm/config/workbook-map.four-tracer.yaml"
-        ).read_text(encoding="utf-8")
+        (ROOT / "validation/tracerlpm/config/workbook-map.four-tracer.yaml").read_text(
+            encoding="utf-8"
+        )
     )
 
     assert config["workbook_sha256"] == mapping["workbook_sha256"]
