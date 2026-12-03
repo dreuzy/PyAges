@@ -92,6 +92,17 @@ The submission-facing Markdown letter keeps internal decision notes inside
 HTML comments. They remain available to the authors but are not displayed with
 the reviewer comments and responses.
 
-Pending manuscript wording approved after r050 is stored in
-`r050_pending_text_decisions_1.1.md`. This reserve note does not modify the
-current tracked manuscript or authorize a new DOCX revision on its own.
+Manuscript wording approved after r050 is preserved in
+`r050_pending_text_decisions_1.1.md` and was applied in tracked revision r051.
+The note records the approved wording and the selective tracking decisions;
+r050 remains unchanged.
+
+The later abstract wording recovered from the separate Codex discussion is
+recorded in `r054_abstract_revision_1.1.md` and was applied in tracked revision
+r054. Revision r054 is the current manuscript base; the earlier decision notes
+remain as the history of the wording and tracking choices.
+
+The editorial items intentionally deferred after r053 are recorded in
+`r053_pending_section3_discussion_conclusion_1.1.md`: the final paragraph of
+Chapter 3 and the later coherent revision of the Discussion and Conclusion.
+The r052 note is retained as the preceding decision record.

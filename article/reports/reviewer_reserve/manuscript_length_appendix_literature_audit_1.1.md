@@ -1,4 +1,4 @@
-# Manuscript length, appendix, and literature audit — PyAges 1.1 r049 baseline and r050 update
+# Manuscript length, appendix, and literature audit — PyAges 1.1 through r054
 
 Date: 2 December 2026
 
@@ -11,28 +11,37 @@ what additional temporal information and an uncertainty sensitivity reveal.
 The text no longer attempts to turn either application into a complete site
 study.
 
-The current 574-line main text is a reasonable stopping point. Forcing it to
+The current 555-line main text is a reasonable stopping point. Forcing it to
 approximately 550 lines would mostly require removing reproducibility details
 from the numerical methods or code-and-data section, which would be poorly
 aligned with GMD's expectations for model and software papers. GMD does not
 state a fixed manuscript line or word limit in its submission guidance.
 
-Revision r050 supersedes r049 as the current manuscript base. Selective
-acceptance of editorial changes and removal of repeated wording reduce the
-last main-text line from 574 to 563 and the accepted view from 63 to 62 pages,
-without removing a numerical result or scientific conclusion. This update does
-not change the appendix or literature recommendations below.
+Revision r054 supersedes r053 as the current manuscript base. It integrates
+the recovered abstract wording that positions PyAges around systematic
+comparison of tracer, model, forward, and inverse choices, and presents the
+numerical assessment in three stages. The accepted view remains 62 pages; the
+last main-text line is 555 and Appendix A starts at line 556. No result or
+scientific conclusion changed. Revision r053 retained the approved abstract,
+Introduction closing, and MCMC diagnostic wording and combined the architecture
+and configuration descriptions. The last main-text line was then 552. Revision
+r052 joined the
+identifiability conclusion to the preceding paragraph and clarified the
+Ploemeur sensitivity wording. Revision r053 removed the premature field-case
+summary from the opening of Sect. 3 and clarifies the paired L1/L2 comparison,
+including an earlier reference to Appendix B. These updates do not change the
+appendix or literature recommendations below.
 
 ## Length and structure
 
-| Measure | r046 | r049 | Change |
+| Measure | r046 | r049 | r054 |
 |---|---:|---:|---:|
-| Main-text words before Appendix A, using the same XML word-count rule | 9,010 | 7,945 | −1,065 (−11.8%) |
-| Last main-text line | about 628 | 574 | about −54 lines |
-| Accepted-view pages | 66 | 63 | −3 pages |
-| Main text, including code/data availability | — | 30 pages | — |
-| Appendices A–G | — | 21 pages | — |
-| References | — | 12 pages | — |
+| Main-text words before Appendix A, using the same XML word-count rule | 9,010 | 7,945 | not recalculated |
+| Last main-text line | about 628 | 574 | 555 |
+| Accepted-view pages | 66 | 63 | 62 |
+| Main text, including code/data availability | — | 30 pages | 29 pages |
+| Appendices A–G | — | 21 pages | 21 pages |
+| References | — | 12 pages | 12 pages |
 
 The line target of fewer than 600 is met. The remaining distance to 550 lines
 is not, by itself, a scientific or journal requirement.
@@ -153,7 +162,7 @@ preprint DOI.
 
 ## Recommended next actions
 
-1. Keep r050 as the stable manuscript base while RC2-M4 is assessed.
+1. Keep r054 as the stable manuscript base while RC2-M4 is assessed.
 2. Do not shorten the main text further solely to reach 550 lines.
 3. Supply the companion Ploemeur manuscript to the editor/reviewers and prepare
    its final citable record.
