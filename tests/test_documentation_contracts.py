@@ -219,7 +219,7 @@ def test_extension_and_testing_guides_are_published_and_actionable() -> None:
     assert "## Extension test recipes" in testing
     assert "tests/examples/test_extended_lpm_families.py" in testing
     assert "fail_on_warning: true" in read_the_docs
-    assert "## Capabilities included in PyAges 1.0.2" in docs_home
+    assert "## Capabilities included in PyAges 1.1.0rc1" in docs_home
     assert "examples/extended-lpm-families" in docs_home
     assert "examples/mixture-recovery" in docs_home
     assert "user-guide/radioactive-tracer-pairs" in docs_home
@@ -575,7 +575,7 @@ def test_developer_architecture_is_visual_and_preserves_detailed_routes() -> Non
     assert "Package dependency diagram" in architecture
     assert "Runtime diagram" in architecture
     assert "Exhaustive UML class diagrams are intentionally omitted" in architecture
-    assert "one current release identity: ``1.0.2``" in versioning
+    assert "current release-candidate identity: ``1.1.0rc1``" in versioning
     assert "former ``2.0.0`` development label was an error" in versioning
     assert "fresh ``1.0.2`` campaign" in versioning
 

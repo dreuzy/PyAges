@@ -28,12 +28,12 @@ environment, Git state, and hashes of generated artifacts.
 
 ## Project status
 
-The current and only supported source identity is PyAges `1.0.2`. It includes
-all functionality described in this documentation. Earlier development labels
-for subsets of that functionality are obsolete and must not be used for
-installation, citation, or result metadata. PyPI still serves `1.0.1` until
-the separate package-index publication of 1.0.2 is complete; this availability
-lag does not change the source version. Supported interfaces are documented in
+The current source identity is the PyAges `1.1.0rc1` release candidate. It
+includes all functionality described in this documentation but is not the final
+`1.1.0` release. Earlier development labels for subsets of that functionality
+are obsolete and must not be used for installation, citation, or result
+metadata. Package-index availability does not change the source version.
+Supported interfaces are documented in
 {doc}`reference/public-api` and compatibility is managed through
 {doc}`reference/changelog`. The article campaign and its
 immutable scientific archive retain the `1.0` identity and exact reviewed

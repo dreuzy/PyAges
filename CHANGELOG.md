@@ -5,10 +5,10 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
-## Unreleased - 1.1.0 release candidate
+## 1.1.0rc1 - 2026-12-03
 
-These changes are being stabilized for a 1.1.0 release candidate. This section
-does not identify a released version or tag.
+This is the first release candidate for PyAges 1.1.0. It freezes the proposed
+minor-release scope for qualification; it is not the final 1.1.0 release.
 
 ### Added
 
@@ -29,9 +29,9 @@ does not identify a released version or tag.
 
 ## 1.0.2 - 2026-11-30
 
-PyAges 1.0.2 is the single current release identity. It includes all changes
-listed in this section, including work that previously carried intermediate
-development version labels.
+PyAges 1.0.2 is the stable maintenance release that precedes the 1.1.0 release
+candidates. It includes all changes listed in this section, including work that
+previously carried intermediate development version labels.
 
 ### Added
 

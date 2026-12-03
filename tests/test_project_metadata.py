@@ -118,9 +118,9 @@ def test_dependabot_groups_dependency_updates_by_qualification_scope():
 
 
 def test_release_identity_is_aligned():
-    assert release_identity_errors("1.0.2") == []
-    assert release_identity_errors("v1.0.2") == [
-        "tag/version mismatch: tag=v1.0.2, package=1.0.2"
+    assert release_identity_errors("1.1.0rc1") == []
+    assert release_identity_errors("v1.1.0rc1") == [
+        "tag/version mismatch: tag=v1.1.0rc1, package=1.1.0rc1"
     ]
 
 

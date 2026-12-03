@@ -1,20 +1,22 @@
 # Version, manuscript, citation, and DOI identity
 
-## Current release identity
+## Current release-candidate identity
 
-PyAges has one current release identity: ``1.0.2``. The following values must
-agree:
+PyAges has one current release-candidate identity: ``1.1.0rc1``. The following
+values must agree:
 
 - `pyages/_version.py`, the installed package, and `pyages --version`;
 - `CITATION.cff` and the current changelog heading;
-- the version accepted by the article campaign launcher;
+- the README and Sphinx release metadata;
 - the exact annotated Git tag used to publish or reproduce the current
-  release.
+  candidate.
 
-For the maintained source line these all use ``1.0.2``. Every calculation also
-records the exact Git commit and environment used. A checkout containing later
-unreleased work may still report ``1.0.2``; in that case the commit is required
-to distinguish it from the annotated release.
+For this frozen candidate these all use ``1.1.0rc1``. Every calculation also
+records the exact Git commit and environment used. Before the annotated tag is
+created or for any later candidate correction, the commit is required to
+identify the source exactly. The historical article campaign launcher remains
+pinned to ``1.0.2`` and is deliberately not synchronized with a new software
+candidate.
 
 A former ``2.0.0`` development label was an error, not a separate supported
 release line. It must not be used for citation, compatibility policy, article
@@ -35,12 +37,13 @@ lines:
 - ``1.0`` identifies the published historical article archive and its reviewed
   source tag;
 - ``1.0.1`` identifies its subsequent maintenance release;
-- neither tag is moved or rewritten when ``1.0.2`` changes.
+- ``1.0.2`` identifies the later stable maintenance release;
+- no release or candidate tag is moved or rewritten.
 
 The historical ``1.0`` campaign became citable only after its clean, reviewed
 commit was tagged and its release/archive gates passed. Its manifests keep the
 version and commit that actually generated or accepted each retained result;
-they are not relabelled as ``1.0.2``.
+they are not relabelled as ``1.1.0rc1``.
 
 ### Historical reuse of the `1.0` tag name
 
@@ -68,14 +71,14 @@ The published article archive has version-specific DOI
 concept DOI
 [`10.5281/zenodo.22150862`](https://doi.org/10.5281/zenodo.22150862). Cite the
 version DOI for the immutable `1.0` campaign. These identifiers do not describe
-the later `1.0.1` or current `1.0.2` releases.
+the later `1.0.1` or `1.0.2` releases or the current `1.1.0rc1` candidate.
 
-The current ``CITATION.cff`` therefore identifies ``1.0.2`` without reusing the
-``1.0`` version DOI. No placeholder or anticipated DOI belongs in that file.
-Add a DOI only when it identifies the same immutable source release and its
-landing metadata has been checked. If the manuscript has a separate DOI, pass
-it as ``--article-doi`` and record it as an article relationship rather than as
-the software identifier.
+The current ``CITATION.cff`` therefore identifies ``1.1.0rc1`` without reusing
+the ``1.0`` version DOI. No placeholder or anticipated DOI belongs in that
+file. Add a DOI only when it identifies the same immutable source release and
+its landing metadata has been checked. If the manuscript has a separate DOI,
+pass it as ``--article-doi`` and record it as an article relationship rather
+than as the software identifier.
 
 For a new ``1.0.2`` archive:
 
@@ -113,7 +116,7 @@ Such a promotion is acceptable only when all of the following hold:
 6. the editorial package includes the promotion document, and the final archive
    records ``numerical_provenance_mode: maintainer-functional-equivalence``;
 7. the release commit itself still carries the annotated tag for the release
-   being promoted (``1.0.2`` for current work), and all
+   being promoted (``1.1.0rc1`` for the current candidate), and all
    package, archive, and Zenodo validation gates pass without development flags.
 
 This route preserves the distinction between the version that generated each
