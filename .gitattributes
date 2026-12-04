@@ -12,4 +12,6 @@
 *.pdf binary
 *.pptx binary
 *.xlsx binary
+*.xlsm binary
+*.xll binary
 *.zip binary

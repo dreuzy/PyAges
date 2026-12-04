@@ -149,6 +149,12 @@ def test_build_zenodo_bundle_adds_readable_metadata_and_exact_dependencies(tmp_p
         "test dependency notices\n"
     )
     assert (output / "external/tracerlpm/TracerLPM.xlsm").read_bytes() == b"workbook"
+    dependency_notice = (output / "external/tracerlpm/README.md").read_text(
+        encoding="utf-8"
+    )
+    assert "project-prepared working derivative" in dependency_notice
+    assert "XLL is the unmodified add-in" in dependency_notice
+    assert "Microsoft DLLs are deliberately not copied" in dependency_notice
     assert manifest["doi"] == "10.5281/zenodo.test"
     assert len(manifest["external_dependencies"]) == 2
     metadata = json.loads(

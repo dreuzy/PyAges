@@ -338,8 +338,17 @@ local installation.
 TracerLPM is U.S. Geological Survey software identified as public domain:
 https://www.usgs.gov/software/tracerlpm
 
-Credit: U.S. Geological Survey and the TracerLPM authors. Microsoft Excel and
-Windows are runtime prerequisites and are not redistributed in this archive.
+The XLL is the unmodified add-in from the official USGS x64 release. The
+campaign workbook is a project-prepared working derivative and is not the
+unmodified official USGS workbook; its retained campaign configuration and
+preparation records define the qualified modifications. Credit the U.S.
+Geological Survey and the TracerLPM authors, identify any further workbook
+changes, and do not imply USGS endorsement.
+
+Microsoft Excel and Windows are runtime prerequisites and are not redistributed
+in this archive. The XLL imports the Microsoft Visual C++ 2010 x64 runtime;
+obtain that redistributable from Microsoft when it is absent. The USGS MSI and
+its enclosed Microsoft DLLs are deliberately not copied into this archive.
 The adjacent example configuration uses bundle-relative paths; adapt its work
 and output directories to the local extraction location.
 """

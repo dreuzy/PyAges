@@ -36,7 +36,8 @@ source repository. Source-specific attribution and restrictions still apply.
 Official source information:
 
 - USGS TracerLPM: <https://www.usgs.gov/software/tracerlpm>
-- USGS software user-rights notice: <https://water.usgs.gov/software/CAP/code/1.0/UserRightsNotice.html>
+- USGS copyright and credits policy: <https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits>
+- USGS attribution guidance: <https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs>
 - NOAA digital-media conditions: <https://sos.noaa.gov/copyright/>
 - NOAA GML combined SF6 record: <https://gml.noaa.gov/hats/combined/SF6.html>
 - Kersting et al. (2020) atmospheric 85Kr compilation: <https://doi.org/10.17632/p32bmw6rgs.1>
@@ -51,13 +52,23 @@ normalized CSV and YAML resources are the packaged inputs used by PyAges.
 | Repository material | Source and transformations | Redistribution and attribution |
 | --- | --- | --- |
 | `data_core/sources/usgs/national_groundwater_age_v1_1/DataForNationalGroundwaterAge_1_1.zip` | Immutable USGS ScienceBase attachment *Data for National Groundwater Age*, version 1.1, DOI <https://doi.org/10.5066/P9W7T0DN>. It contains Tables 1 through 10 used by the portable article campaign. | USGS-authored data are public domain in the United States and the ScienceBase item identifies CC0 1.0. Cite the USGS data release and do not imply USGS endorsement. |
-| `data_core/sources/usgs/tracerlpm_v1_1/TracerLPM_V_1_1.xlsm` | Official TracerLPM 1.1 workbook extracted from the USGS installer for the campaign's archived tracer histories and definitions. Macros are never executed by the preparation procedure. | USGS public-domain software material. Retain the TracerLPM attribution and cite Jurgens, Böhlke, and Eberts (2012), <https://doi.org/10.3133/tm4F3>. |
+| `data_core/sources/usgs/tracerlpm_v1_1/TracerLPM_V_1_1.xlsm` | Byte-exact official TracerLPM 1.1 workbook extracted from the USGS x64 installer for the campaign's archived tracer histories and definitions. Macros are never executed by the preparation procedure. | The official release page labels TracerLPM public domain. This file is not relicensed under CeCILL 2.1. Retain the TracerLPM and USGS attribution, cite Jurgens, Böhlke, and Eberts (2012), <https://doi.org/10.3133/tm4F3>, and do not imply USGS endorsement. |
 
 The exact SHA-256 values and byte sizes are recorded in
 `data_core/sources/usgs/SOURCES.yaml`. The generated 1,138-case campaign,
 MCMC chains, reports, and machine-specific execution metadata remain external
 artifacts; only the authoritative inputs, portable procedures, compact
 protocols, and tests are versioned in Git.
+
+The article evidence archive may also contain the exact unmodified USGS add-in
+`TracerLPMfunctions_64_v_1.xll` (132,608 bytes; SHA-256
+`17C37328D606864754A2F115FEC1CA56A70A06FC05BC5123DEB1A462FC91F9A7`).
+The USGS manual identifies this add-in as distributed with TracerLPM, and the
+official release page labels the product public domain. The x64 MSI also
+contains Microsoft Visual C++ runtime DLLs; those Microsoft binaries are not
+part of the PyAges repository or publication archive and retain their own
+terms. The XLL rights and static-security review is recorded in
+`docs/reports/tracerlpm_xll_rights_security_audit_2026-12-04.md`.
 
 ## Ploemeur observations
 

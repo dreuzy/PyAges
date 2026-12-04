@@ -69,9 +69,34 @@ output/                    rapports par cas et consolidés
 - SDK .NET 8 pour compiler, ou l'exécutable déjà compilé ;
 - Solver disponible dans Excel ;
 - XLL TracerLPM 64 bits installé au chemin configuré ;
+- bibliothèques Microsoft Visual C++ 2010 SP1 x64 (`MSVCP100.dll` et
+  `MSVCR100.dll`) obtenues auprès de Microsoft si elles ne sont pas déjà
+  installées ;
 - macros et ActiveX autorisés pour le classeur selon la politique Office locale.
 
 La copie qualifiée du classeur contient le contournement local pour Excel français : dix références VBA à `Solver Add-In` ont été remplacées par `Complément Solveur`.
+
+## Provenance et limites du XLL
+
+Le XLL qualifié est l'exemplaire exact distribué dans l'archive x64 officielle
+USGS : `TracerLPMfunctions_64_v_1.xll`, 132 608 octets, SHA-256
+`17C37328D606864754A2F115FEC1CA56A70A06FC05BC5123DEB1A462FC91F9A7`.
+L'exemplaire installé localement et celui extrait de la distribution officielle
+ont la même empreinte.
+
+Le binaire est un XLL x64 non signé, compilé en 2012 avec Visual Studio 2010.
+Il importe les bibliothèques Excel, Windows et Visual C++ attendues, mais aucun
+module réseau, shell ou registre. Il conserve les protections ASLR et DEP de
+l'époque, sans les protections plus récentes telles que Control Flow Guard.
+Ces observations ne constituent pas une preuve formelle d'innocuité : le hash
+doit être vérifié avant chaque qualification, et l'exécution doit rester sur
+un poste Windows/Excel dédié.
+
+La publication peut redistribuer ce XLL exact avec l'attribution USGS et sa
+notice de domaine public. Elle ne redistribue ni le MSI complet ni les DLL
+Microsoft qu'il contient. Le rapport détaillé, y compris la chaîne d'acquisition,
+les exports, les imports, la signature et l'analyse antivirus, est
+`docs/reports/tracerlpm_xll_rights_security_audit_2026-12-04.md`.
 
 ## Compiler
 
