@@ -68,7 +68,9 @@ output/                    rapports par cas et consolidés
 - Windows avec Excel desktop 64 bits ;
 - SDK .NET 8 pour compiler, ou l'exécutable déjà compilé ;
 - Solver disponible dans Excel ;
-- XLL TracerLPM 64 bits installé au chemin configuré ;
+- fichier XLL TracerLPM 64 bits présent au chemin configuré ; aucune copie dans
+  le dossier des compléments Excel ni installation manuelle dans Excel n'est
+  requise, car le runner le charge dans son instance Excel avec `RegisterXLL` ;
 - bibliothèques Microsoft Visual C++ 2010 SP1 x64 (`MSVCP100.dll` et
   `MSVCR100.dll`) obtenues auprès de Microsoft si elles ne sont pas déjà
   installées ;
@@ -162,7 +164,21 @@ majuscules/minuscules.
 
 ## Configuration principale
 
-Copier `config/runner-config.example.yaml` vers `config/runner-config.local.yaml`, puis renseigner les chemins locaux. Le fichier local contient :
+Pour la campagne qualifiée de l'article, placer par exemple les deux fichiers
+fournis séparément sous `C:\pyages-external\`, puis copier
+`config/runner-config.article.example.yaml` vers un fichier `*.local.yaml`
+ignoré par Git. Dans l'archive scientifique extraite, les mêmes fichiers sont
+déjà rangés sous `external/tracerlpm/` et la configuration adjacente emploie des
+chemins relatifs au répertoire racine de l'archive.
+
+Il ne faut pas installer manuellement le XLL dans Excel : après validation de
+son SHA-256, le runner charge exactement le fichier indiqué par `xll_path` avec
+`RegisterXLL`. Les dossiers `work_root` et `output_root` doivent rester hors de
+la copie de travail Git, par exemple sous `C:\pyages-runs\`.
+
+Pour les autres campagnes, copier `config/runner-config.example.yaml` vers
+`config/runner-config.local.yaml`, puis renseigner les chemins locaux. Le
+fichier local contient :
 
 - `workbook_path` et `xll_path` : fichiers réellement utilisés ;
 - `workbook_sha256` et `xll_sha256` : empreintes impératives avant exécution ;

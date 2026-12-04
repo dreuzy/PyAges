@@ -1,6 +1,8 @@
 # Portable starting point for the article's qualified four-tracer campaign.
 # Copy this file to a *.local.yaml file and replace the four external paths.
 # The workbook and XLL are distributed separately and remain hash-locked.
+# Keeping them under C:\pyages-external is a convention, not a requirement.
+# Do not install the XLL manually in Excel: the runner loads xll_path itself.
 
 workbook_path: C:\pyages-external\TracerLPM_V_1_0_FourTracers_v17.xlsm
 workbook_sha256: FB9022E683D6854B329AAD07EA76749C17BEF242EC2C703C7B7B5A293EC8E30F

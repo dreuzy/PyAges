@@ -293,7 +293,10 @@ the USGS as public-domain software: https://www.usgs.gov/software/tracerlpm
   (`SHA-256 {xll["sha256"]}`).
 
 Use `external/tracerlpm/runner-config.example.yaml` as a portable starting
-point. The original run configuration is retained under
+point. Run from the extracted bundle root so that its relative paths resolve.
+The runner validates the XLL hash and loads it directly in its automated Excel
+instance; do not install or copy the XLL into Excel's add-in directories. The
+original run configuration is retained under
 `campaign/tracerlpm/runner-config.yaml` strictly as provenance.
 
 ## Integrity verification
@@ -349,8 +352,10 @@ Microsoft Excel and Windows are runtime prerequisites and are not redistributed
 in this archive. The XLL imports the Microsoft Visual C++ 2010 x64 runtime;
 obtain that redistributable from Microsoft when it is absent. The USGS MSI and
 its enclosed Microsoft DLLs are deliberately not copied into this archive.
-The adjacent example configuration uses bundle-relative paths; adapt its work
-and output directories to the local extraction location.
+The adjacent example configuration uses bundle-relative paths and must be run
+from the extracted bundle root. The runner validates and loads the exact XLL
+identified by `xll_path`; no manual Excel add-in installation is required.
+Adapt its work and output directories to the local extraction location.
 """
 
 

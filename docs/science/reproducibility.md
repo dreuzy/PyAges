@@ -173,7 +173,7 @@ python -m scripts.release.build_zenodo_bundle `
   --output C:\pyages-runs\pyages-1.0-zenodo `
   --zip-output C:\pyages-runs\pyages-1.0-zenodo.zip `
   --tracerlpm-workbook C:\TracerLPM-Test\working\TracerLPM_V_1_0_FourTracers_v17.xlsm `
-  --tracerlpm-xll C:\Users\dreuzy\AppData\Roaming\Microsoft\AddIns\TracerLPMfunctions_64_v_1.xll `
+  --tracerlpm-xll C:\pyages-external\TracerLPMfunctions_64_v_1.xll `
   --doi 10.5281/zenodo.22150863
 ```
 
