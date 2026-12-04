@@ -164,16 +164,16 @@ traceability layer.
 ## Final Zenodo bundle
 
 The complete campaign ends with the core archive
-`C:\pyages-runs\article-v1-gmd-archive`. The published reader bundle was built
+`../pyages-runs/article-v1-gmd-archive`. The published reader bundle was built
 with its reserved version DOI, without rerunning simulations:
 
 ```powershell
 python -m scripts.release.build_zenodo_bundle `
-  --archive C:\pyages-runs\article-v1-gmd-archive `
-  --output C:\pyages-runs\pyages-1.0-zenodo `
-  --zip-output C:\pyages-runs\pyages-1.0-zenodo.zip `
-  --tracerlpm-workbook C:\TracerLPM-Test\working\TracerLPM_V_1_0_FourTracers_v17.xlsm `
-  --tracerlpm-xll C:\pyages-external\TracerLPMfunctions_64_v_1.xll `
+  --archive ..\pyages-runs\article-v1-gmd-archive `
+  --output ..\pyages-runs\pyages-1.0-zenodo `
+  --zip-output ..\pyages-runs\pyages-1.0-zenodo.zip `
+  --tracerlpm-workbook external\tracerlpm\TracerLPM_V_1_0_FourTracers_v17.xlsm `
+  --tracerlpm-xll external\tracerlpm\TracerLPMfunctions_64_v_1.xll `
   --doi 10.5281/zenodo.22150863
 ```
 
@@ -184,8 +184,8 @@ together with:
 
 ```powershell
 python -m scripts.release.build_zenodo_bundle `
-  --validate-only C:\pyages-runs\pyages-1.0-zenodo `
-  --zip-output C:\pyages-runs\pyages-1.0-zenodo.zip
+  --validate-only ..\pyages-runs\pyages-1.0-zenodo `
+  --zip-output ..\pyages-runs\pyages-1.0-zenodo.zip
 ```
 
 The source tree, tag `1.0`, its commit, the validated archive, and the Zenodo

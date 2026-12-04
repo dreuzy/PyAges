@@ -164,8 +164,9 @@ majuscules/minuscules.
 
 ## Configuration principale
 
-Pour la campagne qualifiée de l'article, placer par exemple les deux fichiers
-fournis séparément sous `C:\pyages-external\`, puis copier
+Pour la campagne qualifiée de l'article, lancer le parcours depuis la racine du
+dépôt, placer les deux fichiers fournis séparément sous
+`external/tracerlpm/` — répertoire ignoré par Git —, puis copier
 `config/runner-config.article.example.yaml` vers un fichier `*.local.yaml`
 ignoré par Git. Dans l'archive scientifique extraite, les mêmes fichiers sont
 déjà rangés sous `external/tracerlpm/` et la configuration adjacente emploie des
@@ -174,7 +175,7 @@ chemins relatifs au répertoire racine de l'archive.
 Il ne faut pas installer manuellement le XLL dans Excel : après validation de
 son SHA-256, le runner charge exactement le fichier indiqué par `xll_path` avec
 `RegisterXLL`. Les dossiers `work_root` et `output_root` doivent rester hors de
-la copie de travail Git, par exemple sous `C:\pyages-runs\`.
+la copie de travail Git ; le modèle les place sous `../pyages-runs/`.
 
 Pour les autres campagnes, copier `config/runner-config.example.yaml` vers
 `config/runner-config.local.yaml`, puis renseigner les chemins locaux. Le

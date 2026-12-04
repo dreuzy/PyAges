@@ -29,11 +29,12 @@ python -m scripts.article.reproduce_article validate --output <campaign-dir> --p
 Le profil complet est conditionnellement portable, pas autonome : l'ordinateur
 de reprise doit être sous Windows avec Excel desktop 64 bits, Solver et .NET 8,
 et recevoir séparément le classeur quatre-traceurs qualifié, le XLL TracerLPM
-et l'archive DREAM. Le classeur et le XLL peuvent être placés sous
-`C:\pyages-external\`; aucune installation manuelle du XLL dans Excel n'est
-nécessaire, car le runner le charge depuis `xll_path`. Copier
+et l'archive DREAM. Depuis la racine du dépôt, le classeur et le XLL sont placés
+sous `external/tracerlpm/`, répertoire ignoré par Git ; aucune installation
+manuelle du XLL dans Excel n'est nécessaire, car le runner le charge depuis
+`xll_path`. Copier
 `validation/tracerlpm/config/runner-config.article.example.yaml` vers un fichier
-`*.local.yaml`, renseigner les quatre chemins externes, puis fournir ce fichier
+`*.local.yaml`, conserver les chemins relatifs proposés, puis fournir ce fichier
 avec `--tracerlpm-config`. Le préflight contrôle les empreintes du classeur, du
 XLL et de l'archive DREAM avant tout calcul long. Tant que
 `article/external_evidence.yaml` reste à `pending-final-archive`, le profil

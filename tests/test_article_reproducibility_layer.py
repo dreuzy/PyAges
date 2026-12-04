@@ -141,6 +141,8 @@ def test_article_tracerlpm_config_template_matches_versioned_mapping():
         "17C37328D606864754A2F115FEC1CA56A70A06FC05BC5123DEB1A462FC91F9A7"
     )
     assert "dreuzy" not in str(config).lower()
+    for key in ("workbook_path", "xll_path", "work_root", "output_root"):
+        assert not Path(config[key]).is_absolute()
 
 
 def test_windows_article_wrapper_defaults_to_current_candidate():

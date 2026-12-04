@@ -64,11 +64,12 @@ attendues.
 
 Le profil complet exige Windows, Excel desktop 64 bits avec Solver, le SDK
 .NET 8, le classeur quatre-traceurs qualifié et le XLL TracerLPM. Ces deux
-fichiers restent externes à Git. Sur une machine de reprise, les placer par
-exemple sous `C:\pyages-external\`. Copier
+fichiers restent externes à Git. Depuis la racine du dépôt, les placer sous
+`external/tracerlpm/`, répertoire explicitement ignoré par Git. Copier
 `validation/tracerlpm/config/runner-config.article.example.yaml` vers un fichier
-local ignoré par Git, adapter les chemins du classeur, du XLL et des dossiers
-de travail, puis passer ce fichier à `--tracerlpm-config`. Le préflight valide
+local ignoré par Git, puis passer ce fichier à `--tracerlpm-config`. Ses chemins
+relatifs fonctionnent sans adaptation si la commande est lancée depuis la
+racine du dépôt ; le préflight valide
 leurs SHA-256 avant de lancer une campagne. Le XLL ne doit pas être installé
 manuellement comme complément Excel : le runner charge le fichier exact indiqué
 par `xll_path` dans l'instance Excel automatisée avec `RegisterXLL`. Dans

@@ -152,9 +152,9 @@ Use an output directory outside the repository:
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate --tracerlpm-config C:\pyages-external\runner-config.article.local.yaml --dream-archive C:\pyages-external\dream-evidence.zip
-python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate --tracerlpm-config C:\pyages-external\runner-config.article.local.yaml --dream-archive C:\pyages-external\dream-evidence.zip --workers 6
-python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate
+python -m scripts.article.reproduce_article preflight --output ..\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate --tracerlpm-config validation\tracerlpm\config\runner-config.article.local.yaml --dream-archive external\dream\dream-evidence.zip
+python -m scripts.article.reproduce_article run --output ..\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate --tracerlpm-config validation\tracerlpm\config\runner-config.article.local.yaml --dream-archive external\dream\dream-evidence.zip --workers 6
+python -m scripts.article.reproduce_article validate --output ..\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate
 ```
 
 The workflow covers the independent forward cases, paired TracerLPM/Excel
@@ -182,11 +182,11 @@ final uploadable bundle can be reproduced from the validated campaign with:
 
 ```powershell
 python -m scripts.release.build_zenodo_bundle `
-  --archive C:\pyages-runs\article-1.0-gmd-archive `
-  --output C:\pyages-runs\pyages-1.0-zenodo `
-  --zip-output C:\pyages-runs\pyages-1.0-zenodo.zip `
-  --tracerlpm-workbook C:\TracerLPM-Test\working\TracerLPM_V_1_0_FourTracers_v17.xlsm `
-  --tracerlpm-xll C:\pyages-external\TracerLPMfunctions_64_v_1.xll `
+  --archive ..\pyages-runs\article-1.0-gmd-archive `
+  --output ..\pyages-runs\pyages-1.0-zenodo `
+  --zip-output ..\pyages-runs\pyages-1.0-zenodo.zip `
+  --tracerlpm-workbook external\tracerlpm\TracerLPM_V_1_0_FourTracers_v17.xlsm `
+  --tracerlpm-xll external\tracerlpm\TracerLPMfunctions_64_v_1.xll `
   --doi 10.5281/zenodo.22150863
 ```
 

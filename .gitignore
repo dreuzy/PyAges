@@ -77,6 +77,7 @@ figures_out/
 results/
 /tmp/
 tmp_path/
+/external/
 /.env
 /package-lock.json
 /holten_helium_requalification.md
