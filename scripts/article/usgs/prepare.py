@@ -144,16 +144,6 @@ def group_rows(rows: list[list[str]], index: Mapping[str, int]):
     return list(groups.values())
 
 
-def component_parameter_names(family: str, prefix: str = "") -> list[str]:
-    """Return normalized parameter names for one TracerLPM component."""
-    names = [f"{prefix}mean_age"]
-    if family in {"DM", "EPM", "PEM"}:
-        names.append(f"{prefix}model_parameter_1")
-    if family == "PEM":
-        names.append(f"{prefix}model_parameter_2_delta")
-    return names
-
-
 def component_values(
     family: str,
     *,

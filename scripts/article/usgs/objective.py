@@ -36,7 +36,6 @@ from .common import sha256_file, write_json
 
 SOURCE = Path()
 CAMPAIGN = Path()
-CASE_CATEGORIES: dict[str, str] = {}
 CASES: tuple[str, ...] = ()
 CHAINS = 6
 PILOT_STEPS = 1_500

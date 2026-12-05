@@ -147,12 +147,10 @@ def _configure_case(row: Mapping[str, object], output: Path) -> dict[str, Any]:
     campaign_runner.OVERLAY = source / "inputs" / "uz_overlay" / "cases"
     campaign_runner.WORKERS = 1
     campaign_runner.CASES = (key,)
-    campaign_runner.CATEGORIES = {key: f"{row['causal_class']} / {row['lpm_name']}"}
 
     reference.CAMPAIGN = output.resolve()
     reference.SOURCE = source
     reference.CASES = (key,)
-    reference.CASE_CATEGORIES = dict(campaign_runner.CATEGORIES)
     reference.CHAINS = campaign_runner.CHAINS
     reference.PILOT_STEPS = campaign_runner.PILOT_STEPS
     reference.PRODUCTION_STEPS = campaign_runner.PRODUCTION_STEPS

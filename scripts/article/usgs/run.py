@@ -66,7 +66,6 @@ OBJECTIVE_ABS_TOL = 1.0e-6
 OBJECTIVE_REL_TOL = 1.0e-4
 
 CASES: tuple[str, ...] = ()
-CATEGORIES: dict[str, str] = {}
 
 
 def archive_objective_reconciled(reported: float, recomputed: float) -> bool:
@@ -111,7 +110,7 @@ def configure(  # noqa: C901
     max_cases: int | None = None,
 ) -> tuple[str, ...]:
     """Configure parent and spawned workers from one portable campaign root."""
-    global CAMPAIGN, SOURCE, OVERLAY, WORKERS, CASES, CATEGORIES
+    global CAMPAIGN, SOURCE, OVERLAY, WORKERS, CASES
     CAMPAIGN = campaign.resolve()
     SOURCE = CAMPAIGN
     OVERLAY = SOURCE / "inputs" / "uz_overlay" / "cases"
@@ -159,16 +158,10 @@ def configure(  # noqa: C901
     if not keys:
         raise RuntimeError("case selection is empty")
     CASES = tuple(keys)
-    by_key = registry.set_index("candidate_key")
-    CATEGORIES = {
-        key: f"{by_key.loc[key, 'study_area']} / {by_key.loc[key, 'lpm_name']}"
-        for key in CASES
-    }
     os.environ["PYAGES_USGS_CAMPAIGN"] = str(CAMPAIGN)
     reference.CAMPAIGN = CAMPAIGN
     reference.SOURCE = SOURCE
     reference.CASES = CASES
-    reference.CASE_CATEGORIES = CATEGORIES
     reference.CHAINS = CHAINS
     reference.PILOT_STEPS = PILOT_STEPS
     reference.PRODUCTION_STEPS = PRODUCTION_STEPS
@@ -200,7 +193,6 @@ def input_case_path(key: str) -> tuple[Path, str]:
 reference.CAMPAIGN = CAMPAIGN
 reference.SOURCE = SOURCE
 reference.CASES = CASES
-reference.CASE_CATEGORIES = CATEGORIES
 reference.CHAINS = CHAINS
 reference.PILOT_STEPS = PILOT_STEPS
 reference.PRODUCTION_STEPS = PRODUCTION_STEPS

@@ -50,19 +50,6 @@ PROFILE_REGISTRY = ROOT / "article/reproduction_profiles.yaml"
 PUBLICATION_ARTIFACTS = ROOT / "article/publication_artifacts.yaml"
 EXTERNAL_EVIDENCE = ROOT / "article/external_evidence.yaml"
 IDENTITIES = ("pretag-candidate", "release-candidate", "final-release")
-LEGACY_STAGES = (
-    "forward",
-    "tracerlpm",
-    "shifted_exponential",
-    "holten_h4",
-    "holten_prior",
-    "ploemeur_shifted",
-    "ploemeur_ig",
-    "package",
-    "archive",
-)
-# Backwards-compatible name for the immutable 1.0.2 campaign contract.
-ALL_STAGES = LEGACY_STAGES
 
 
 @dataclass(frozen=True)

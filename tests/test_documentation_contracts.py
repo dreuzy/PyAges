@@ -26,6 +26,26 @@ def _sha256(path: Path) -> str:
     return value.hexdigest()
 
 
+def test_legacy_compatibility_policy_matches_the_installed_package() -> None:
+    """Keep the published warning policy synchronized with package code."""
+    policy = (ROOT / "docs/dev/legacy-compatibility.md").read_text(encoding="utf-8")
+    dev_index = (ROOT / "docs/dev/index.md").read_text(encoding="utf-8")
+    warning_names = {"DeprecationWarning", "FutureWarning"}
+    active_warning_references: list[str] = []
+
+    for path in sorted((ROOT / "pyages").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        if any(
+            isinstance(node, ast.Name) and node.id in warning_names
+            for node in ast.walk(tree)
+        ):
+            active_warning_references.append(path.relative_to(ROOT).as_posix())
+
+    assert "legacy-compatibility" in dev_index
+    assert "no active `DeprecationWarning` or" in policy
+    assert not active_warning_references
+
+
 def test_scientific_documentation_figures_are_current_and_traceable() -> None:
     """Keep explanatory figures tied to reviewed numerical evidence."""
     figure_source = (ROOT / "docs/figures/figure1_overview.md").read_text(
