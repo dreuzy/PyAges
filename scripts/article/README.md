@@ -23,7 +23,7 @@ python -m scripts.article.run_full --help
 ```
 
 The same map is published in the
-[Read the Docs article-simulation reference](https://pyage-gw.readthedocs.io/en/latest/reference/article-simulations.html),
+[article-simulation reference](../../docs/reference/article-simulations.md),
 with the campaign stages and their hydrological roles.
 
 ## Directory rule

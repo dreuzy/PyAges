@@ -11,7 +11,7 @@ import json
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -137,8 +137,11 @@ def main() -> None:
         raise ValueError("workers must be >= 1")
 
     source = pd.read_csv(args.classification)
-    selected = source[source["causal_class"].isin(REPLAYABLE_CLASSES)].copy()
-    records = selected.to_dict(orient="records")
+    selected = cast(
+        pd.DataFrame,
+        source.loc[source["causal_class"].isin(tuple(REPLAYABLE_CLASSES))],
+    ).copy()
+    records = cast(list[dict[str, Any]], selected.to_dict(orient="records"))
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
         results = list(executor.map(_verify_one, records, chunksize=1))
     frame = pd.DataFrame(results).sort_values("candidate_key")
@@ -146,15 +149,13 @@ def main() -> None:
     output_csv = args.output / "legacy_compatibility_verification_cases.csv"
     frame.to_csv(output_csv, index=False, float_format="%.17g")
 
-    successful = frame[frame["status"] == "success"]
+    successful = cast(pd.DataFrame, frame.loc[frame["status"] == "success"])
     summary = {
         "n_selected": int(len(frame)),
         "n_successful": int(len(successful)),
         "n_errors": int((frame["status"] == "error").sum()),
         "n_equivalent_0p25_sigma": int(successful["equivalent_0p25_sigma"].sum()),
-        "n_objective_reconciled": int(
-            successful["archive_objective_reconciled"].sum()
-        ),
+        "n_objective_reconciled": int(successful["archive_objective_reconciled"].sum()),
         "n_objective_unreconciled": int(
             (~successful["archive_objective_reconciled"]).sum()
         ),
@@ -162,7 +163,9 @@ def main() -> None:
             str(name): {
                 "n": int(len(group)),
                 "n_equivalent_0p25_sigma": int(group["equivalent_0p25_sigma"].sum()),
-                "median_rms_sigma": float(group["compatibility_rms_sigma"].median()),
+                "median_rms_sigma": float(
+                    np.median(group["compatibility_rms_sigma"].to_numpy(dtype=float))
+                ),
                 "max_rms_sigma": float(group["compatibility_rms_sigma"].max()),
             }
             for name, group in successful.groupby("causal_class", sort=True)

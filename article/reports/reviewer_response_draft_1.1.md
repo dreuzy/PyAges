@@ -36,7 +36,7 @@ the proposed toolkit from those of previous implementations.
 
 ### Response
 
-We revised the Introduction, Sect. 2.2, the Discussion, and Appendix F to state
+We revised the Introduction, Sect. 2.2, the Discussion, and Appendix E to state
 more clearly what PyAges contributes. Its CDF–partial-first-moment formulation
 provides a common treatment for continuous LPMs with contrasting shapes, while
 discrete masses are handled directly. Independent calculations qualify the
@@ -59,7 +59,7 @@ PyAges code focuses on tracer and LPM interfaces, convolution, validation, and
 run records. This reduces bespoke numerical code and keeps the package within
 the standard scientific Python stack. Automated tests, independent forward
 calculations, and end-to-end benchmarks provide the corresponding evidence.
-Figure 1 and Sect. 2.2 present this design, while Appendix F places it in
+Figure 1 and Sect. 2.2 present this design, while Appendix E places it in
 relation to PyTracerLab and TracerLPM.
 
 ### Manuscript changes and evidence
@@ -71,7 +71,7 @@ relation to PyTracerLab and TracerLPM.
   tracer and LPM definitions to convolution, calibration, and posterior output.
 - Sect. 5.1: explains how the numerical formulation and software design support
   controlled changes to tracer, LPM, calibration, and optimization choices.
-- Appendix F and Table F1: added a version-specific comparison with PyTracerLab
+- Appendix E and Table E1: added a version-specific comparison with PyTracerLab
   and TracerLPM without assigning an overall ranking.
 - The 270-case forward qualification, 480 paired cross-software inversions,
   L1/L2 sensitivity analysis, and case-level provenance provide the supporting
@@ -201,7 +201,7 @@ material.
   optimizer, paired tests, and Holm adjustment.
 - Results: added the mean-age and second-parameter recovery results and the
   qualified historical join with TracerLPM.
-- Appendix B: added Table B3, Figure B1, boundary counts, and the six retained
+- Appendix B: added Table B1, Figure B1, boundary counts, and the six retained
   local-minimization exceptions.
 - The public reproducibility documentation maps the L1/L2 comparison to the
   `s3_1_tracerlpm` case and its archived outputs.
@@ -277,7 +277,7 @@ archive.
 - Figure 2: replaced by a three-panel joint/marginal/MTT representation for
   case 9.
 - Appendix C: added a concise smoothing- and chain-sensitivity statement,
-  Table C3, and the cross-case conclusion; detailed diagnostic settings remain
+  Table C1, and the cross-case conclusion; detailed diagnostic settings remain
   in the reproducibility archive.
 - The public reproducibility documentation maps the joint-posterior
   post-processing to the `s3_2_shifted_exponential` case and its archived
@@ -414,7 +414,7 @@ identifiability.
 - Sect. 5.2: uses the sensitivity experiment to distinguish convergence, fit,
   parameter identifiability, stability of t50, structural error, and temporal
   interpretation.
-- Appendix E: gives sigma_i = r |Cobs,i|, the 10/20/30% design, Figure E1 with
+- Appendix D2: gives sigma_i = r |Cobs,i|, the 10/20/30% design, Figure D1 with
   posterior medians and 80% and 95% credible intervals, and a concise field-result
   interpretation consistent with Sect. 4.2.
 - The public reproducibility documentation maps the 10/20/30% analysis to the
@@ -681,8 +681,8 @@ software landscape.
 
 ### Response
 
-Appendix F now compares the documented scope of PyAges 1.1, PyTracerLab 0.2.9,
-and TracerLPM 1.1.0. Table F1 covers their tracer and
+Appendix E now compares the documented scope of PyAges 1.1, PyTracerLab 0.2.9,
+and TracerLPM 1.1.0. Table E1 covers their tracer and
 LPM support, numerical methods, calibration, extension, reproducibility, and
 verification or demonstration evidence. We did not run a direct
 PyAges–PyTracerLab performance test.
@@ -703,7 +703,7 @@ workflow. Its approach to extension and reproducible batch analyses differs
 from that of PyAges, but the comparison does not rank the scientific validity
 or future maintenance of the tools.
 
-The PyAges entries in Table F1 are supported by the evidence assembled for this
+The PyAges entries in Table E1 are supported by the evidence assembled for this
 study. Its forward calculation was checked independently in 270 cases and then
 used in the 480 paired inversions, the sensitivity analyses, and the field
 examples. The source, configurations, tests, and numerical outputs are
@@ -715,7 +715,7 @@ convolution, validation, and run records.
 
 - The PyTracerLab preprint supports its architecture and examples, but it was
   not peer reviewed and is not used alone for release-specific claims.
-- Appendix F and Table F1 separate feature availability from scientific
+- Appendix E and Table E1 separate feature availability from scientific
   qualification and report the 19 LPM definitions available in PyAges 1.1.
 - The availability of DREAM is reported as a feature, not as evidence of
   higher efficiency. The separate DREAMzs comparison is discussed under
@@ -724,7 +724,7 @@ convolution, validation, and run records.
   qualification and archived analyses reported in the manuscript.
 - Sect. 4.1 states the tracer assumptions used at Holten. The working-source
   boundary is unchanged: normalized `81Kr` and `36Cl_ideal` remain Unreleased
-  and are not listed in Table F1 as capabilities of PyAges 1.1.
+  and are not listed in Table E1 as capabilities of PyAges 1.1.
 
 ## Reviewer 2 — Major comment 2: numerical verification and demonstrated added value
 
@@ -809,7 +809,7 @@ forward operator.
   it also explains why the operator must remain regular when optimization or
   MCMC explores difficult parts of the declared parameter domain. Sect. 5.2
   distinguishes fit, convergence, and identifiability.
-- Appendix F explains why a common qualified calculation is useful across
+- Appendix E explains why a common qualified calculation is useful across
   contrasting model structures without asserting a general speed advantage.
 
 ## Reviewer 2 — Major comment 3: hydrogeologically defensible interpretation
@@ -864,7 +864,7 @@ aquifer geometry, or future hydroclimatic conditions.
 
 - Sect. 2.1: clarified how independent hydrogeological knowledge can enter
   through physically justified bounds or informative priors.
-- Sect. 4.1 and Appendix D: made the Holten age-bin, vadose-delay, tracer,
+- Sect. 4.1 and Appendix D1: made the Holten age-bin, vadose-delay, tracer,
   old-water-end-member, and prior-sensitivity assumptions explicit.
 - Sect. 4.2 and Sects. 5.2–5.3: separated the controlled observation-period
   contrast from a complete hydrogeological reinterpretation of Ploemeur and

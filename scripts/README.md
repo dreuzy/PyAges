@@ -149,7 +149,7 @@ result-manifest hashes, and qualified multi-chain status. See
 ### Complete article reproduction
 
 See the
-[article-simulation reference](https://pyage-gw.readthedocs.io/en/latest/reference/article-simulations.html)
+[article-simulation reference](../docs/reference/article-simulations.md)
 for the campaign runners, robustness experiments, post-processing tools, and
 audits.
 
@@ -230,7 +230,7 @@ must remain unchanged.
   configuration, numerical primitives, experiment cases, timing and Simpson
   convergence, plotting, reporting, and provenance modules. Its
   [architecture, numerical conventions, configuration fields, table schemas,
-  and extension rules](https://github.com/dreuzy/PyAges/blob/main/scripts/qualification/shifted_discretization/README.md) are
+  and extension rules](../docs/reference/shifted-discretization.md) are
   documented beside the implementation.
 - `scripts.qualification.independent_shifted_exponential_grid`
   Small equation-level cross-check that deliberately imports no PyAges code.

@@ -144,5 +144,5 @@ not hash-qualified.
 
 See {doc}`../science/reproducibility` for the evidence model and release
 identity rules, and the repository
-[`scripts/article/README.md`](https://github.com/dreuzy/PyAges/blob/main/scripts/article/README.md)
+[`scripts/article/README.md`](path:../../scripts/article/README.md)
 for the concise maintainer-facing map.

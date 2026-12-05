@@ -1,3 +1,7 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Explicit scientific cases spanning the continuous built-in LPM families."""
 
 from __future__ import annotations
@@ -77,8 +81,7 @@ def build_case_catalog() -> tuple[CaseSpec, ...]:
 
     mean = 20.17
     weibull_mean_factor = {
-        shape: float(gamma_function(1.0 + 1.0 / shape))
-        for shape in (0.5, 2.0, 10.0)
+        shape: float(gamma_function(1.0 + 1.0 / shape)) for shape in (0.5, 2.0, 10.0)
     }
     cases = (
         _case(

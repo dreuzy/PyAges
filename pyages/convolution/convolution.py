@@ -21,7 +21,7 @@ the tracer directly.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Protocol, cast, runtime_checkable
+from typing import Protocol, cast, overload, runtime_checkable
 
 import numpy as np
 import numpy.typing as npt
@@ -774,12 +774,21 @@ class Convolution:
             self._last_diagnostics = None
         return concentration
 
+    @overload
+    def prepare(self, lpm: None = None) -> PreparedTracerGrid: ...
+
+    @overload
+    def prepare(self, lpm: LpmBase) -> PreparedTracerGrid | None: ...
+
     def prepare(self, lpm: LpmBase | None = None) -> PreparedTracerGrid | None:
         """Build reusable numerical state before repeated LPM evaluation.
 
         The tracer grid is independent of LPM parameters. Passing a
         piecewise-uniform LPM also prepares its fixed-bin basis, so a later
-        calibration loop only changes probability weights.
+        calibration loop only changes probability weights. When a supplied LPM
+        is accepted by the opt-in legacy backend, that backend owns the prepared
+        state and this method returns ``None``. Calling without an LPM always
+        returns the prepared tracer grid.
         """
         if (
             lpm is not None

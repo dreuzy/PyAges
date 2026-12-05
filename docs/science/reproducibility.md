@@ -103,14 +103,16 @@ archived output. The commands above provide the common interface; complete
 configurations, manifests, checksums, and retained numerical outputs belong to
 the immutable publication archive.
 
-| Manuscript result | Case ID | Main archived output | Historical registry status |
+| Manuscript result | Case or analysis ID | Main archived output | Historical registry status |
 |---|---|---|---|
-| Sect. 3 / Appendix A | `s3_forward_verification` | Forward-verification results | `final` |
+| Sect. 3 / Appendix A2 | `s3_forward_verification` | 270-case forward-verification results and case-level provenance | `final` |
+| Appendix A3 | `shifted_exponential_discretization` | Shift sweep, accuracy envelopes, work counts, timings, figures, and manifest | `final` |
+| Appendix A4 | `lpm_integration_regimes` | 41 parameter sets across 12 continuous LPM families, accuracy-matched costs, figures, and manifest | `final` |
 | Sect. 3.1 / Appendix B | `s3_1_tracerlpm` | Table 3, paired PyAges--TracerLPM benchmark, and L1/L2 sensitivity results | `partial` |
 | Sect. 3.2 / Appendix C | `s3_2_shifted_exponential` | Figure 2, Table 4, posterior samples, and joint-posterior diagnostics | `final` |
 | Sect. 4.1 | `s4_1_holten` | Figure 3, posterior age fractions, and diagnostics | `final` |
-| Sect. 4.2 / Appendix E | `s4_2_ploemeur` | Figure 4, observational-uncertainty sensitivity, posterior time series, and diagnostics | `final` |
-| Appendix D | `holten_prior_dirichlet1` | Prior-sensitivity results, figure, and tables | `complete-sensitivity` |
+| Appendix D1 | `holten_prior_dirichlet1` | Prior-only draws, per-well fraction changes, convergence diagnostics, and direct-comparison figure | `complete-sensitivity` |
+| Sect. 4.2 / Appendix D2 | `s4_2_ploemeur` | Figure 4, 10/20/30% observational-uncertainty sensitivity, posterior time series, and diagnostics | `final` |
 
 The stabilized core workflow no longer consumes historical result
 directories. Its scientific inputs are versioned data/configuration files and

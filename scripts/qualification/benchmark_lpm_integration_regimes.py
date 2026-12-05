@@ -1,3 +1,7 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Run the multi-distribution continuous-integration qualification.
 
 The campaign identifies distribution and parameter regimes in which prepared
@@ -24,7 +28,6 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from pyages.tracer import build_tracer
-
 from scripts.qualification.lpm_integration_regimes.catalog import select_cases
 from scripts.qualification.lpm_integration_regimes.config import ExperimentConfig
 from scripts.qualification.lpm_integration_regimes.evidence import (
@@ -128,9 +131,7 @@ def _run_experiment_in_directory(
     adaptive_max = float(accuracy["adaptive_absolute_relative_error"].max())
     summary = {
         "status": (
-            "PASS"
-            if production_max < 5.0e-5 and adaptive_max < 5.0e-5
-            else "REVIEW"
+            "PASS" if production_max < 5.0e-5 and adaptive_max < 5.0e-5 else "REVIEW"
         ),
         "case_count": len(cases),
         "model_count": int(case_table["model"].nunique()),

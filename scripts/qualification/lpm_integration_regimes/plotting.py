@@ -1,3 +1,7 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Publication figures for the integration-regime qualification."""
 
 from __future__ import annotations
@@ -7,13 +11,14 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.typing import ColorType
 
 from scripts.common.publication_plotting import PUBLICATION_RC, mm_to_in, save_pdf_png
 
 from .config import ExperimentConfig
 
 
-def _model_colors(models: list[str]) -> dict[str, object]:
+def _model_colors(models: list[str]) -> dict[str, ColorType]:
     palette = plt.get_cmap("tab20")
     return {model: palette(index % 20) for index, model in enumerate(models)}
 
@@ -27,9 +32,7 @@ def plot_resolution_map(
     """Plot required regular-grid size against distribution width."""
 
     target = min(config.target_relative_errors)
-    frame = requirements.loc[
-        requirements["target_relative_error"] == target
-    ].merge(
+    frame = requirements.loc[requirements["target_relative_error"] == target].merge(
         case_table[["case_id", "central_90_width_years"]],
         on="case_id",
         validate="one_to_one",

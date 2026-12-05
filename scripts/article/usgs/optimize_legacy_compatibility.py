@@ -25,7 +25,7 @@ import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, cast
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -116,8 +116,12 @@ def _campaign_for(case_path: Path, case: Mapping[str, Any]) -> Path:
 
 def _selection(classification: Path) -> pd.DataFrame:
     source = pd.read_csv(classification, keep_default_na=False)
-    selected = source[source["causal_class"].isin(REPLAYABLE_CLASSES)].copy()
-    if len(selected) != 195 or selected["candidate_key"].nunique() != 195:
+    selected = cast(
+        pd.DataFrame,
+        source.loc[source["causal_class"].isin(tuple(REPLAYABLE_CLASSES))],
+    ).copy()
+    candidate_keys = cast(pd.Series, selected["candidate_key"])
+    if len(selected) != 195 or candidate_keys.nunique() != 195:
         raise RuntimeError(
             f"expected 195 unique replayable cases, found {len(selected)}"
         )
@@ -132,7 +136,11 @@ def _selection(classification: Path) -> pd.DataFrame:
         "objective_reconciliation_status",
         "case_json",
     ]
-    return selected[columns].sort_values("candidate_key").reset_index(drop=True)
+    return (
+        cast(pd.DataFrame, selected.loc[:, columns])
+        .sort_values("candidate_key")
+        .reset_index(drop=True)
+    )
 
 
 def _starts(problem, published: Mapping[str, float]) -> list[dict[str, float]]:
@@ -287,6 +295,7 @@ def _optimize(
         optimizer="l-bfgs-b",
         starts=starts,
         options={"maxiter": 800, "ftol": 1.0e-12, "gtol": 1.0e-8, "maxls": 40},
+        penalize_convolution_errors=True,
     )
     if problem.lpm is None:  # pragma: no cover - checked above
         raise RuntimeError("prepared problem has no LPM")
@@ -307,6 +316,7 @@ def _optimize(
             optimizer="powell",
             starts=powell_starts,
             options={"maxiter": 800, "xtol": 1.0e-7, "ftol": 1.0e-9},
+            penalize_convolution_errors=True,
         )
     except Exception as error:  # noqa: BLE001 - retain batch diagnostic
         powell_failure = {
@@ -398,11 +408,15 @@ def _run_case(row: Mapping[str, object], output: Path) -> dict[str, object]:
             chi = _optimize(problem, published, "chi_square")
             l1_parameters = {
                 str(name): float(value)
-                for name, value in l1["selected_parameters"].items()
+                for name, value in cast(
+                    Mapping[str, Any], l1["selected_parameters"]
+                ).items()
             }
             chi_parameters = {
                 str(name): float(value)
-                for name, value in chi["selected_parameters"].items()
+                for name, value in cast(
+                    Mapping[str, Any], chi["selected_parameters"]
+                ).items()
             }
             published_scores = _score(problem, published)
             l1_scores = _score(problem, l1_parameters)
@@ -527,8 +541,13 @@ def _run_case(row: Mapping[str, object], output: Path) -> dict[str, object]:
 
 def _progress(selection: pd.DataFrame, output: Path) -> dict[str, int]:
     rows = []
-    for row in selection.itertuples(index=False):
-        root = output / "results" / str(row.candidate_key)
+    progress_columns = cast(
+        pd.DataFrame, selection.loc[:, ["candidate_key", "causal_class"]]
+    )
+    for candidate_key, causal_class in progress_columns.itertuples(
+        index=False, name=None
+    ):
+        root = output / "results" / str(candidate_key)
         result_path = root / "result.json"
         failure_path = root / "failure.json"
         if result_path.is_file():
@@ -542,9 +561,9 @@ def _progress(selection: pd.DataFrame, output: Path) -> dict[str, int]:
             status = "pending"
         rows.append(
             {
-                "candidate_key": str(row.candidate_key),
+                "candidate_key": str(candidate_key),
                 "status": status,
-                "causal_class": str(row.causal_class),
+                "causal_class": str(causal_class),
                 "wall_seconds_this_campaign": payload.get("wall_seconds_this_campaign"),
             }
         )
@@ -643,12 +662,15 @@ def main() -> None:
     selected = selection
     if args.case:
         requested = set(args.case)
-        selected = selection[selection["candidate_key"].isin(requested)]
+        selected = cast(
+            pd.DataFrame,
+            selection.loc[selection["candidate_key"].isin(tuple(requested))],
+        )
         missing = requested - set(selected["candidate_key"])
         if missing:
             raise KeyError(f"cases not in the 195-case selection: {sorted(missing)}")
 
-    records = selected.to_dict("records")
+    records = cast(list[dict[str, Any]], selected.to_dict(orient="records"))
     failures = 0
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
         future_to_key = {
@@ -668,7 +690,7 @@ def main() -> None:
             print(
                 f"[{completed:03d}/{len(records):03d}] {key} "
                 f"{result.get('status')} "
-                f"{float(result.get('wall_seconds_this_campaign', 0.0)):.2f}s",
+                f"{float(cast(Any, result.get('wall_seconds_this_campaign', 0.0))):.2f}s",
                 flush=True,
             )
             if completed % 5 == 0 or completed == len(records):

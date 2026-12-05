@@ -29,7 +29,7 @@ import pandas as pd
 from pyages.calibration.problem import CalibrationProblem, resolve_observation_errors
 from pyages.concentrations import Concentrations
 from pyages.config.runtime import DisplayOptions
-from pyages.convolution.settings import ConvolutionSettings
+from pyages.convolution.settings import ConvolutionBackend, ConvolutionSettings
 from pyages.data_io import lpm_params
 from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
 from pyages.lpm.core.lpm_base import LpmBase
@@ -642,7 +642,13 @@ def build_problem(
     compatibility_enabled = bool(compatibility.get("enabled", False))
     sampling = str(compatibility.get("sampling", "left_cell"))
     outside_oldest = str(compatibility.get("outside_oldest", "extend_oldest"))
-    backend = str(compatibility.get("integration_backend", "legacy_tracerlpm_dm"))
+    backend_value = str(compatibility.get("integration_backend", "legacy_tracerlpm_dm"))
+    if backend_value not in {"continuous", "legacy_tracerlpm_dm"}:
+        raise ValueError(
+            "tracerlpm_compatibility.integration_backend must be "
+            "'continuous' or 'legacy_tracerlpm_dm'"
+        )
+    backend = cast(ConvolutionBackend, backend_value)
     uz_value = str(compatibility.get("uz_value", "physical"))
     if uz_value not in {"physical", "effective"}:
         raise ValueError(

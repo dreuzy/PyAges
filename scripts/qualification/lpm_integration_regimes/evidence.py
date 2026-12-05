@@ -1,3 +1,7 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Artifact integrity and run provenance for the regime study."""
 
 from __future__ import annotations
@@ -75,9 +79,7 @@ def write_manifest(output: Path, config: ExperimentConfig, models: set[str]) -> 
             for model in sorted(models)
         ),
     ]
-    artifacts = {
-        relative: output / relative for relative in EXPECTED_ARTIFACT_PATHS
-    }
+    artifacts = {relative: output / relative for relative in EXPECTED_ARTIFACT_PATHS}
     missing = [relative for relative, path in artifacts.items() if not path.is_file()]
     if missing:
         raise RuntimeError(

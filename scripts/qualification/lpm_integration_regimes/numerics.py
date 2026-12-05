@@ -1,3 +1,7 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Numerical references shared by the multi-distribution study."""
 
 from __future__ import annotations
@@ -183,10 +187,10 @@ def _independent_scalar_pdf(model: Any) -> Any:  # noqa: C901
 
         def gamma_pdf(age: float) -> float:
             if age <= 0.0:
-                return 0.0 if shape > 1.0 else (1.0 / scale if shape == 1.0 else math.inf)
-            return math.exp(
-                (shape - 1.0) * math.log(age) - age / scale - normalization
-            )
+                return (
+                    0.0 if shape > 1.0 else (1.0 / scale if shape == 1.0 else math.inf)
+                )
+            return math.exp((shape - 1.0) * math.log(age) - age / scale - normalization)
 
         return gamma_pdf
 
@@ -196,9 +200,13 @@ def _independent_scalar_pdf(model: Any) -> Any:  # noqa: C901
 
         def weibull_pdf(age: float) -> float:
             if age <= 0.0:
-                return 0.0 if shape > 1.0 else (1.0 / scale if shape == 1.0 else math.inf)
+                return (
+                    0.0 if shape > 1.0 else (1.0 / scale if shape == 1.0 else math.inf)
+                )
             reduced = age / scale
-            return shape / scale * reduced ** (shape - 1.0) * math.exp(-(reduced**shape))
+            return (
+                shape / scale * reduced ** (shape - 1.0) * math.exp(-(reduced**shape))
+            )
 
         return weibull_pdf
 
@@ -262,14 +270,25 @@ def _independent_scalar_pdf(model: Any) -> Any:  # noqa: C901
             if reduced < 0.0 or reduced > 1.0:
                 return 0.0
             if reduced == 0.0:
-                return math.inf if alpha < 1.0 else (0.0 if alpha > 1.0 else math.exp(-log_normalization) / width)
+                return (
+                    math.inf
+                    if alpha < 1.0
+                    else (0.0 if alpha > 1.0 else math.exp(-log_normalization) / width)
+                )
             if reduced == 1.0:
-                return math.inf if beta < 1.0 else (0.0 if beta > 1.0 else math.exp(-log_normalization) / width)
-            return math.exp(
-                (alpha - 1.0) * math.log(reduced)
-                + (beta - 1.0) * math.log1p(-reduced)
-                - log_normalization
-            ) / width
+                return (
+                    math.inf
+                    if beta < 1.0
+                    else (0.0 if beta > 1.0 else math.exp(-log_normalization) / width)
+                )
+            return (
+                math.exp(
+                    (alpha - 1.0) * math.log(reduced)
+                    + (beta - 1.0) * math.log1p(-reduced)
+                    - log_normalization
+                )
+                / width
+            )
 
         return beta_pdf
 
@@ -295,7 +314,15 @@ def _independent_scalar_pdf(model: Any) -> Any:  # noqa: C901
         def generalized_gamma_pdf(age: float) -> float:
             if age <= 0.0:
                 exponent = power * alpha - 1.0
-                return 0.0 if exponent > 0.0 else (power / scale / math.gamma(alpha) if exponent == 0.0 else math.inf)
+                return (
+                    0.0
+                    if exponent > 0.0
+                    else (
+                        power / scale / math.gamma(alpha)
+                        if exponent == 0.0
+                        else math.inf
+                    )
+                )
             reduced = age / scale
             powered = reduced**power
             return math.exp(
@@ -316,12 +343,7 @@ def _independent_scalar_pdf(model: Any) -> Any:  # noqa: C901
         def lomax_pdf(age: float) -> float:
             if age < 0.0 or age > maximum:
                 return 0.0
-            return (
-                shape
-                / scale
-                * (1.0 + age / scale) ** (-shape - 1.0)
-                / normalization
-            )
+            return shape / scale * (1.0 + age / scale) ** (-shape - 1.0) / normalization
 
         return lomax_pdf
 
@@ -354,8 +376,7 @@ def adaptive_expectation(
         )
     )
     probabilities = probabilities[
-        (probabilities >= tail_probability)
-        & (probabilities <= 1.0 - tail_probability)
+        (probabilities >= tail_probability) & (probabilities <= 1.0 - tail_probability)
     ]
     quantiles = np.asarray(
         model.cdf_inv(probabilities),
@@ -385,13 +406,9 @@ def adaptive_expectation(
 
         lower_coordinate = float(transformed_coordinate(lower))
         upper_coordinate = float(transformed_coordinate(upper))
-        age_points = np.unique(
-            np.concatenate((response.ages[1:-1], quantiles[1:-1]))
-        )
+        age_points = np.unique(np.concatenate((response.ages[1:-1], quantiles[1:-1])))
         age_points = age_points[(age_points > lower) & (age_points < upper)]
-        transformed_points = np.asarray(
-            transformed_coordinate(age_points), dtype=float
-        )
+        transformed_points = np.asarray(transformed_coordinate(age_points), dtype=float)
         normalization = math.gamma(alpha) * alpha
 
         def generalized_gamma_integrand(coordinate: float) -> float:
@@ -413,9 +430,7 @@ def adaptive_expectation(
         return float(result), int(info["neval"]), float(error)
     midpoint = 0.5 * (lower + upper)
     half_width = 0.5 * (upper - lower)
-    age_points = np.unique(
-        np.concatenate((response.ages[1:-1], quantiles[1:-1]))
-    )
+    age_points = np.unique(np.concatenate((response.ages[1:-1], quantiles[1:-1])))
     edge_guard = 64.0 * np.finfo(float).eps * max(1.0, abs(lower), abs(upper))
     age_points = age_points[
         (age_points > lower + edge_guard) & (age_points < upper - edge_guard)
@@ -431,8 +446,9 @@ def adaptive_expectation(
             age = lower + edge_guard
         elif age >= upper - edge_guard:
             age = upper - edge_guard
+        scalar_age = float(age)
         return (
-            float(response(age)) * scalar_pdf(age) * half_width * cosine
+            float(response(scalar_age)) * scalar_pdf(scalar_age) * half_width * cosine
         )
 
     quadrature = quad(

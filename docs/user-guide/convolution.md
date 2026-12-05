@@ -58,6 +58,9 @@ calibration workflows do this automatically. Repeated LPM evaluations at the
 same observation date reuse the prepared state. The returned
 `PreparedTracerGrid` and its NumPy arrays are read-only snapshots. Assigning a
 new `convolution.date` invalidates all date-dependent caches and diagnostics.
+When an explicitly supplied LPM is handled by the opt-in legacy backend, the
+backend owns its prepared state and `prepare(lpm)` returns `None`; calling
+`prepare()` without an LPM always returns the tracer grid.
 
 For a piecewise-uniform shape-free model, PyAges integrates the tracer response
 once for each fixed age bin. If `R_j` is that response and `f_j` is the current

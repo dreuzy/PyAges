@@ -37,23 +37,34 @@ Conda, documentation, and workflow tests verify that the qualified scientific
 code can be installed and invoked. They are documented in {doc}`../dev/ci`
 and should not be presented as additional scientific validation results.
 
-## Results reported in manuscript revision v14
+## Results reported in the PyAges 1.1 manuscript revision
 
 | Qualification | Scope | Result |
 |---|---|---|
-| Forward operator | 133 independent tracer--LPM comparisons | 95% below relative discrepancy $3.6\times10^{-5}$; maximum $1.4\times10^{-4}$ at default tolerances |
-| PyAges--TracerLPM inverse comparison | EMM, EPM, and DM; four tracers; 0--20% relative noise | Close recovery at zero noise and broadly comparable point recovery as noise increases; second parameters degrade faster than mean transit time |
-| Shifted-exponential identifiability | 19 exact synthetic four-tracer cases with an 8% likelihood error | All pass split-$\hat R<1.01$; minimum pooled ESS 756 |
+| Forward operator | 270 independent cases across PFM, EMM, EPM, and DM | All cases pass the two-regime contract; the largest symmetric difference is $2.15\times10^{-4}$ and the largest scaled absolute difference among near-zero cases is $1.09\times10^{-5}$ |
+| Narrow and non-smooth LPM regimes | A shifted-exponential shift sweep plus 41 parameter sets from all 12 continuous built-in families | CDF--partial-first-moment integration remains regular without resolving a narrow density on a fixed grid; the largest gains occur for moving limits or integrable endpoint singularities, not for narrowness alone |
+| PyAges--TracerLPM inverse comparison | 480 paired EPM and DM cases; relative L1 and L2 sensitivity | Relative L2 reduces mean-age error in 288 cases versus 187 for L1; second-parameter recovery is inconclusive and remains sensitive to bounds and local minimization |
+| Shifted-exponential identifiability | 19 exact synthetic four-tracer cases with an 8% likelihood error | All pass split-$\hat R<1.01$; minimum pooled ESS 756; no stable separated posterior group is found by the exploratory smoothing- and chain-sensitivity screen |
 | Holten H4 | Seven wells, four observables, four age fractions | All 28 posterior-median fractions within 0.02 of the published values; mean absolute difference 0.0055 |
-| Ploemeur | F09/F11, full records versus independent 2014--2015 windows | Four calibrations pass the multi-chain gates; repeated observations resolve ambiguity at F09 and expose persistent inter-tracer discrepancy at F11 |
+| Field robustness | Holten prior sensitivity and Ploemeur 10--30% observation-error sensitivity | Holten changes by at most 0.021 in any median fraction; the Ploemeur full-record/window ordering persists, while the absolute F09 estimate remains error-scale sensitive and the F11 mismatch persists |
 
-For the historical 133-case row, relative discrepancy means
+The numerical designs, posterior-shape protocol, and field sensitivities are
+expanded in {doc}`reproducibility`, {doc}`inference`, and
+{doc}`case-studies`. The version-specific software comparison is maintained in
+{doc}`../reference/related-software`.
+
+### Historical 133-case baseline
+
+For the earlier 133-case campaign, relative discrepancy means
 $|C_\mathrm{PyAges}-C_\mathrm{reference}|/|C_\mathrm{reference}|$ when the
 reference is non-zero and `NaN` otherwise. The historical calculation did not
 use a $10^{-14}$ denominator floor. Checksum-protected reports and manifests
-remain unchanged; this definition corrects the active documentation only.
+remain unchanged. In that campaign, 95% of comparisons were below
+$3.6\times10^{-5}$ and the maximum was $1.4\times10^{-4}$ at the default
+tolerances. These values document the earlier baseline; the 270-case contract
+is the qualification reported in the current revision.
 
-A subsequent 270-case forward matrix uses an explicit two-regime rule to avoid
+A 270-case forward matrix uses an explicit two-regime rule to avoid
 unstable relative errors near zero. All 270 cases pass at the default grid and
 at the 0.5× and 0.25× tighter grids; deliberately looser 2× and 4× grids fail
 12 and 24 cases respectively. The rule and the non-archived implementation run

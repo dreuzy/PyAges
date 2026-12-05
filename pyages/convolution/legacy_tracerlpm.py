@@ -69,9 +69,7 @@ class LegacyTracerLpmCellResult:
         return self.used_subcells
 
 
-LegacyTracerLpmResult: TypeAlias = (
-    LegacyTracerLpmDmResult | LegacyTracerLpmCellResult
-)
+LegacyTracerLpmResult: TypeAlias = LegacyTracerLpmDmResult | LegacyTracerLpmCellResult
 
 
 @dataclass(frozen=True)
@@ -104,6 +102,7 @@ class _PreparedHistoryCells:
 
     @property
     def used_subcells(self) -> int:
+        """Return the number of prepared tracer-response subcells."""
         return int(self.response.size)
 
 
@@ -547,6 +546,7 @@ class LegacyTracerLpmEvaluator:
         *,
         tail_probability: float = 1.0e-12,
     ) -> None:
+        """Create an empty compatibility cache for one tracer and sample date."""
         self._tracer = tracer
         self._sample_date = float(sample_date)
         self._tail_probability = float(tail_probability)
@@ -732,9 +732,7 @@ class LegacyTracerLpmEvaluator:
         ):
             raise ConvolutionError("subdivisions must be an integer >= 1")
         if not 0.0 < self._tail_probability < 1.0:
-            raise ConvolutionError(
-                "tail_probability must lie strictly between 0 and 1"
-            )
+            raise ConvolutionError("tail_probability must lie strictly between 0 and 1")
         prepared_cells = self._prepared_history_cells(subdivisions)
         oldest_date = self._oldest_history_date
         if oldest_date is None:  # pragma: no cover - established by preparation

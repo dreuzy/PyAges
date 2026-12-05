@@ -4,8 +4,12 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "pyproject.toml"
+      - "conftest.py"
+      - "install/**"
       - "pyages/**"
       - "data_core/data_lpm/**"
+      - "data_core/data_tracer/**"
       - "examples/**/*.py"
       - "examples/**/*.yaml"
       - "examples/**/*.csv"
@@ -17,14 +21,9 @@ on:
       - "pyages/calibration/methods/mh/diagnostics.py"
       - "scripts/common/provenance.py"
       - "scripts/common/reporting.py"
-      - "scripts/qualification/_archive_*.py"
-      - "scripts/qualification/build_multichain_archive.py"
-      - "scripts/qualification/build_ci_multichain_archive.py"
-      - "tests/calibration/**"
-      - "tests/data_io/**"
-      - "tests/examples/**"
-      - "tests/lpm/**"
-      - "tests/ploemeur/**"
+      - "scripts/article/usgs/**"
+      - "scripts/qualification/**"
+      - "tests/**"
       - ".github/workflows/extensive-tests.yml"
   schedule:
     - cron: "17 1 * * 1"

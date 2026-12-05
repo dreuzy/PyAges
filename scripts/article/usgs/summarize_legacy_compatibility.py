@@ -10,7 +10,7 @@ import argparse
 import json
 import math
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, cast
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -308,7 +308,9 @@ def _plots(frame: pd.DataFrame, figures: Path) -> None:
 
     counts = frame["deterministic_class"].value_counts().sort_index()
     fig, axis = plt.subplots(figsize=(8.0, 4.5))
-    bars = axis.bar(counts.index, counts.values, color="#4C78A8")
+    bars = axis.bar(
+        counts.index.to_numpy(), counts.to_numpy(dtype=float), color="#4C78A8"
+    )
     axis.bar_label(bars)
     axis.set_xlabel("Classe de récupération des paramètres")
     axis.set_ylabel("Nombre de cas")
@@ -320,13 +322,14 @@ def _plots(frame: pd.DataFrame, figures: Path) -> None:
     fig, axis = plt.subplots(figsize=(6.8, 6.0))
     floor = 1.0e-7
     for causal_class, group in frame.groupby("causal_class"):
+        causal_class_name = str(causal_class)
         axis.scatter(
             np.maximum(group["l1_distance_to_published"], floor),
             np.maximum(group["chi_distance_to_published"], floor),
             s=30,
             alpha=0.75,
             label=group["causal_label"].iloc[0],
-            color=colors.get(causal_class),
+            color=colors.get(causal_class_name),
         )
     for value, style in ((DISTANCE_CLOSE, "--"), (DISTANCE_MODERATE, ":")):
         axis.axvline(value, color="#555555", linestyle=style, linewidth=1)
@@ -405,11 +408,15 @@ def _format_float(value: float) -> str:
 
 
 def _markdown_table(frame: pd.DataFrame, columns: list[str]) -> list[str]:
-    view = frame[columns].copy()
+    view = cast(pd.DataFrame, frame.loc[:, columns]).copy()
     for column in view.columns:
-        if pd.api.types.is_float_dtype(view[column]):
-            view[column] = view[column].map(_format_float)
-    return view.to_markdown(index=False).splitlines()
+        values = cast(pd.Series, view[column])
+        if pd.api.types.is_float_dtype(values):
+            view[column] = values.map(_format_float)
+    markdown = view.to_markdown(index=False)
+    if markdown is None:
+        raise RuntimeError("pandas did not render the requested Markdown table")
+    return markdown.splitlines()
 
 
 def _report(
@@ -549,7 +556,10 @@ def _report(
                 "",
             ]
         )
-        case_parameters = parameters[parameters["candidate_key"] == key].rename(
+        case_parameters = cast(
+            pd.DataFrame,
+            parameters.loc[parameters["candidate_key"] == key],
+        ).rename(
             columns={
                 "parameter": "paramètre",
                 "published": "publié",
@@ -564,7 +574,10 @@ def _report(
             )
         )
         lines.extend(["", "Concentrations et résidus standardisés :", ""])
-        case_fit = tracer_fit[tracer_fit["candidate_key"] == key].rename(
+        case_fit = cast(
+            pd.DataFrame,
+            tracer_fit.loc[tracer_fit["candidate_key"] == key],
+        ).rename(
             columns={
                 "tracer": "traceur",
                 "observed": "observé",

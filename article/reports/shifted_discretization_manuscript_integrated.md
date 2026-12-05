@@ -1,9 +1,10 @@
 # Integrated manuscript text — discretization and parameter regimes
 
-This file is the working manuscript text. The English paragraphs below are the
-retained version; earlier alternatives and editorial discussion have been
-removed. Figure and table numbering should be adjusted only if the existing
-Appendix A already uses the proposed numbers.
+This file preserves the extended technical source for the discretization
+results. Manuscript revision r066 uses a condensed Appendix A3--A4, while the
+design details, work counts, limitations, and evidence pointers remain here and
+in the [public reproducibility map](../../docs/science/reproducibility.md).
+Figure and table numbers below match the compact appendix.
 
 ## Methods — continuous convolution
 

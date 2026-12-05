@@ -1,3 +1,7 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Accuracy, resolution, and repeated-cost experiments."""
 
 from __future__ import annotations
@@ -6,7 +10,7 @@ import math
 import time
 from collections.abc import Callable
 from statistics import median
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -188,9 +192,8 @@ def build_resolution_requirements(
     """Extract first tested fixed-grid resolution meeting each target."""
 
     rows: list[dict[str, Any]] = []
-    for (case_id, model, regime), group in convergence.groupby(
-        ["case_id", "model", "regime"], sort=False
-    ):
+    for keys, group in convergence.groupby(["case_id", "model", "regime"], sort=False):
+        case_id, model, regime = cast(tuple[str, str, str], keys)
         ordered = group.sort_values("intervals")
         for target in config.target_relative_errors:
             passing = ordered.loc[ordered["maximum_relative_error"] <= target]
@@ -368,13 +371,17 @@ def run_repeated_costs(
             config.timing_proposal_count,
         )
         production_elapsed, production_batches, production_checksum = _measure(
-            lambda: _production_total(convolution, model, proposals),
+            lambda current_model=model, current_proposals=proposals: _production_total(
+                convolution, current_model, current_proposals
+            ),
             repeat=config.timing_repeat,
             minimum_seconds=config.timing_minimum_seconds,
             maximum_batches=config.timing_maximum_batches,
         )
         adaptive_elapsed, adaptive_batches, adaptive_checksum = _measure(
-            lambda: _adaptive_total(model, proposals, response, config),
+            lambda current_model=model, current_proposals=proposals: _adaptive_total(
+                current_model, current_proposals, response, config
+            ),
             repeat=config.timing_repeat,
             minimum_seconds=config.timing_minimum_seconds,
             maximum_batches=config.timing_maximum_batches,
@@ -392,8 +399,8 @@ def run_repeated_costs(
                 )
             kernel, preparation_seconds = kernel_cache[intervals]
             fixed_elapsed, fixed_batches, fixed_checksum = _measure(
-                lambda current_kernel=kernel: _fixed_total(
-                    model, proposals, current_kernel
+                lambda current_model=model, current_proposals=proposals, current_kernel=kernel: (
+                    _fixed_total(current_model, current_proposals, current_kernel)
                 ),
                 repeat=config.timing_repeat,
                 minimum_seconds=config.timing_minimum_seconds,
@@ -476,8 +483,7 @@ def classify_gains(
         result["fixed_grid_to_pyages_time_ratio"] >= config.very_large_gain_ratio
     )
     result["adaptive_gain_at_least_2x"] = (
-        result["adaptive_to_pyages_time_ratio"]
-        >= config.adaptive_significant_ratio
+        result["adaptive_to_pyages_time_ratio"] >= config.adaptive_significant_ratio
     )
     matched = result["resolution_status"] == "tested"
     result["matched_fixed_grid_gain_at_least_10x"] = (

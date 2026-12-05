@@ -1,3 +1,7 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Validated protocol for the multi-distribution integration study."""
 
 from __future__ import annotations
@@ -64,6 +68,13 @@ class ExperimentConfig:
     def validate(self) -> None:
         """Reject configurations that cannot support the stated comparisons."""
 
+        self._validate_grid_design()
+        self._validate_timing_design()
+        self._validate_numerical_thresholds()
+
+    def _validate_grid_design(self) -> None:
+        """Validate fixed-grid sizes, error targets, and phase count."""
+
         intervals = self.fixed_grid_intervals
         if not intervals or any(value < 10 for value in intervals):
             raise ValueError("fixed-grid interval counts must be at least 10")
@@ -75,21 +86,25 @@ class ExperimentConfig:
             raise ValueError("target relative errors must be positive")
         if self.phase_count < 1:
             raise ValueError("phase_count must be positive")
+
+    def _validate_timing_design(self) -> None:
+        """Validate repeated-cost timing controls."""
+
         if self.timing_repeat < 1 or self.timing_proposal_count < 1:
             raise ValueError("timing counts must be positive")
         if self.timing_minimum_seconds < 0.0 or self.timing_maximum_batches < 1:
             raise ValueError("timing duration controls are invalid")
+
+    def _validate_numerical_thresholds(self) -> None:
+        """Validate adaptive-integration and gain thresholds."""
+
         if self.adaptive_relative_tolerance <= 0.0:
             raise ValueError("adaptive relative tolerance must be positive")
         if self.adaptive_absolute_tolerance <= 0.0:
             raise ValueError("adaptive absolute tolerance must be positive")
         if not 0.0 < self.adaptive_tail_probability < 0.5:
             raise ValueError("adaptive tail probability must lie in (0, 0.5)")
-        if not (
-            1.0
-            < self.large_gain_ratio
-            < self.very_large_gain_ratio
-        ):
+        if not (1.0 < self.large_gain_ratio < self.very_large_gain_ratio):
             raise ValueError("gain thresholds must be ordered above one")
         if self.adaptive_significant_ratio <= 1.0:
             raise ValueError("adaptive gain threshold must be greater than one")

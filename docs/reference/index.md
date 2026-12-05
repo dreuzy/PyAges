@@ -13,8 +13,10 @@ install
 results
 data-provenance
 scientific-literature
+related-software
 outputs
 article-simulations
+shifted-discretization
 public-api
 citation
 changelog

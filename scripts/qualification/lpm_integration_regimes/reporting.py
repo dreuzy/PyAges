@@ -1,9 +1,13 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Evidence-backed French report for the multi-distribution campaign."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -58,7 +62,9 @@ def _model_summary(frame: pd.DataFrame) -> pd.DataFrame:
                 "Adaptatif/PyAges méd.": group[
                     "adaptive_to_pyages_time_ratio"
                 ].median(),
-                "Cible non atteinte": int((group["resolution_status"] != "tested").sum()),
+                "Cible non atteinte": int(
+                    (group["resolution_status"] != "tested").sum()
+                ),
             }
         )
     return pd.DataFrame(rows)
@@ -74,9 +80,7 @@ def _width_summary(frame: pd.DataFrame) -> pd.DataFrame:
     )
     rows = []
     for width_class in ("< 1 an", "1–5 ans", "5–20 ans", "> 20 ans"):
-        group = classified.loc[
-            classified["Classe de largeur"] == width_class
-        ]
+        group = classified.loc[classified["Classe de largeur"] == width_class]
         if group.empty:
             continue
         rows.append(
@@ -86,9 +90,7 @@ def _width_summary(frame: pd.DataFrame) -> pd.DataFrame:
                 "Grille/PyAges médiane": group[
                     "fixed_grid_to_pyages_time_ratio"
                 ].median(),
-                "Grille/PyAges maximum": group[
-                    "fixed_grid_to_pyages_time_ratio"
-                ].max(),
+                "Grille/PyAges maximum": group["fixed_grid_to_pyages_time_ratio"].max(),
                 "Cas ≥10× à précision atteinte": int(
                     group["matched_fixed_grid_gain_at_least_10x"].sum()
                 ),
@@ -103,10 +105,11 @@ def _width_summary(frame: pd.DataFrame) -> pd.DataFrame:
 def _target_summary(gains: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for target, group in gains.groupby("target_relative_error", sort=False):
+        target_value = float(cast(Any, target))
         matched = group["resolution_status"] == "tested"
         rows.append(
             {
-                "Erreur cible": f"{100 * target:g} %",
+                "Erreur cible": f"{100 * target_value:g} %",
                 "Cible atteinte": int(matched.sum()),
                 "Gain ≥10×, précision atteinte": int(
                     group["matched_fixed_grid_gain_at_least_10x"].sum()
@@ -174,34 +177,34 @@ def build_report(
     tested = focus.loc[focus["resolution_status"] == "tested"]
     unresolved = focus.loc[focus["resolution_status"] != "tested"]
     matched_large = int(focus["matched_fixed_grid_gain_at_least_10x"].sum())
-    matched_very_large = int(
-        focus["matched_fixed_grid_gain_at_least_100x"].sum()
-    )
+    matched_very_large = int(focus["matched_fixed_grid_gain_at_least_100x"].sum())
     unresolved_large = int(focus["unresolved_lower_bound_at_least_10x"].sum())
-    unresolved_very_large = int(
-        focus["unresolved_lower_bound_at_least_100x"].sum()
-    )
-    top = focus.nlargest(12, "fixed_grid_to_pyages_time_ratio").loc[
-        :,
-        [
-            "case_id",
-            "model",
-            "central_90_width_years",
-            "timed_fixed_intervals",
-            "resolution_status",
-            "fixed_grid_to_pyages_time_ratio",
-            "adaptive_to_pyages_time_ratio",
-        ],
-    ].rename(
-        columns={
-            "case_id": "Cas",
-            "model": "Distribution",
-            "central_90_width_years": "Largeur 90 % (ans)",
-            "timed_fixed_intervals": "N grille",
-            "resolution_status": "Résolution",
-            "fixed_grid_to_pyages_time_ratio": "Grille/PyAges",
-            "adaptive_to_pyages_time_ratio": "Adaptatif/PyAges",
-        }
+    unresolved_very_large = int(focus["unresolved_lower_bound_at_least_100x"].sum())
+    top = (
+        focus.nlargest(12, "fixed_grid_to_pyages_time_ratio")
+        .loc[
+            :,
+            [
+                "case_id",
+                "model",
+                "central_90_width_years",
+                "timed_fixed_intervals",
+                "resolution_status",
+                "fixed_grid_to_pyages_time_ratio",
+                "adaptive_to_pyages_time_ratio",
+            ],
+        ]
+        .rename(
+            columns={
+                "case_id": "Cas",
+                "model": "Distribution",
+                "central_90_width_years": "Largeur 90 % (ans)",
+                "timed_fixed_intervals": "N grille",
+                "resolution_status": "Résolution",
+                "fixed_grid_to_pyages_time_ratio": "Grille/PyAges",
+                "adaptive_to_pyages_time_ratio": "Adaptatif/PyAges",
+            }
+        )
     )
     unresolved_table = unresolved.loc[
         :,
@@ -353,7 +356,9 @@ def build_report(
         "",
     ]
     if unresolved.empty:
-        lines.append("Toutes les cibles ont été atteintes dans la gamme de grilles testée.")
+        lines.append(
+            "Toutes les cibles ont été atteintes dans la gamme de grilles testée."
+        )
     else:
         maximum_intervals = f"{max(config.fixed_grid_intervals):,}".replace(",", " ")
         lines.extend(
@@ -456,6 +461,4 @@ def build_report(
             "",
         ]
     )
-    (output / "REPORT.md").write_text(
-        "\n".join(lines), encoding="utf-8", newline="\n"
-    )
+    (output / "REPORT.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")

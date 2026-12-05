@@ -23,6 +23,8 @@ def test_qualified_runtime_dependencies_are_compatible():
 
 def _qualified_installed_version(name: str) -> str:
     normalized = check_project_metadata._normalized_name(name)
+    if normalized == "pyages":
+        return check_project_metadata._source_version()
     versions = {
         **check_project_metadata._qualified_pip_versions(),
         **check_project_metadata._qualified_bootstrap_versions(),
@@ -75,6 +77,22 @@ def test_qualified_check_distinguishes_compatible_from_exact(monkeypatch):
     assert errors == [
         "installed runtime dependency does not match the qualified pin: "
         "click==8.4.2, expected 8.5.1"
+    ]
+
+
+def test_installed_dependency_check_rejects_stale_editable_metadata(monkeypatch):
+    def fake_version(name: str) -> str:
+        if check_project_metadata._normalized_name(name) == "pyages":
+            return "1.2.0"
+        return _qualified_installed_version(name)
+
+    monkeypatch.setattr(
+        check_project_metadata.importlib.metadata, "version", fake_version
+    )
+
+    assert installed_dependency_errors() == [
+        "installed project version does not match the source checkout: "
+        "pyages==1.2.0, expected 1.1.0rc2"
     ]
 
 
@@ -165,6 +183,29 @@ def test_release_branch_and_tag_run_complementary_gates():
     assert "--target-release" in candidate
 
 
+def test_ci_covers_windows_filesystem_contracts_and_extensive_inputs():
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    extensive = (ROOT / ".github" / "workflows" / "extensive-tests.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "windows-filesystem:" in ci
+    assert "runs-on: windows-latest" in ci
+    assert "tests/cli/test_atomic_writes.py" in ci
+    assert "tests/test_result_manifest.py" in ci
+    assert "--cov-fail-under=85" in ci
+    for path in (
+        '"pyproject.toml"',
+        '"conftest.py"',
+        '"install/**"',
+        '"data_core/data_tracer/**"',
+        '"scripts/article/usgs/**"',
+        '"scripts/qualification/**"',
+        '"tests/**"',
+    ):
+        assert path in extensive
+
+
 def test_data_core_separates_runtime_resources_from_sources():
     data_core = ROOT / "data_core"
     source_workbooks = sorted((data_core / "sources" / "tracer").glob("*.xlsx"))
@@ -226,6 +267,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "_archive_contract.py",
             "_archive_evidence.py",
             "_archive_verification.py",
+            "benchmark_lpm_integration_regimes.py",
             "benchmark_shifted_exponential_discretization.py",
             "build_ci_multichain_archive.py",
             "build_multichain_archive.py",
@@ -290,6 +332,7 @@ def test_script_tests_mirror_entrypoint_families():
             "test_shifted_exponential_geometry.py",
         },
         "qualification": {
+            "test_benchmark_lpm_integration_regimes.py",
             "test_benchmark_shifted_exponential_discretization.py",
             "test_ci_multichain_archive.py",
             "test_multichain_archive.py",

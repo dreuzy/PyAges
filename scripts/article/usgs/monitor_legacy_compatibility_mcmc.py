@@ -65,8 +65,7 @@ def _write_text(path: Path, text: str) -> None:
 def _write_json(path: Path, payload: object) -> None:
     _write_text(
         path,
-        json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
-        + "\n",
+        json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
     )
 
 
@@ -91,9 +90,7 @@ def _case_progress(campaign: Path, row: dict[str, str]) -> CaseProgress:
     analysis_path = root / "analysis" / "result.json"
     failure_path = campaign / "failures" / f"{key}__mcmc.json"
     pilot_count = len(list((root / "pilot" / "chains").glob("chain_*.json")))
-    production_count = len(
-        list((root / "production" / "chains").glob("chain_*.json"))
-    )
+    production_count = len(list((root / "production" / "chains").glob("chain_*.json")))
     analysis = _read_json(analysis_path)
 
     if analysis is not None:
@@ -109,9 +106,7 @@ def _case_progress(campaign: Path, row: dict[str, str]) -> CaseProgress:
             for path in (
                 direct_path,
                 *sorted((root / "pilot" / "chains").glob("chain_*.json")),
-                *sorted(
-                    (root / "production" / "chains").glob("chain_*.json")
-                ),
+                *sorted((root / "production" / "chains").glob("chain_*.json")),
             )
             if path.is_file()
         ]
@@ -323,10 +318,7 @@ def _markdown(payload: dict[str, Any]) -> str:
             f"| Temps restant estimé | "
             f"{_duration(summary['estimated_remaining_seconds'])} |"
         ),
-        (
-            f"| Fin estimée | "
-            f"{_local_time(summary['estimated_completion_utc'])} |"
-        ),
+        (f"| Fin estimée | {_local_time(summary['estimated_completion_utc'])} |"),
         f"| Dernière mise à jour | {_local_time(payload['updated_utc'])} |",
         "",
         "## Cas actuellement visibles comme actifs",

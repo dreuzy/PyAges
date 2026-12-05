@@ -147,9 +147,7 @@ def _configure_case(row: Mapping[str, object], output: Path) -> dict[str, Any]:
     campaign_runner.OVERLAY = source / "inputs" / "uz_overlay" / "cases"
     campaign_runner.WORKERS = 1
     campaign_runner.CASES = (key,)
-    campaign_runner.CATEGORIES = {
-        key: f"{row['causal_class']} / {row['lpm_name']}"
-    }
+    campaign_runner.CATEGORIES = {key: f"{row['causal_class']} / {row['lpm_name']}"}
 
     reference.CAMPAIGN = output.resolve()
     reference.SOURCE = source
@@ -160,9 +158,7 @@ def _configure_case(row: Mapping[str, object], output: Path) -> dict[str, Any]:
     reference.PRODUCTION_STEPS = campaign_runner.PRODUCTION_STEPS
     reference.BURN_IN = campaign_runner.BURN_IN
     reference.THINNING = campaign_runner.THINNING
-    reference.MAX_CONVOLUTION_ERROR_REJECTIONS = (
-        MAX_CONVOLUTION_ERROR_REJECTIONS
-    )
+    reference.MAX_CONVOLUTION_ERROR_REJECTIONS = MAX_CONVOLUTION_ERROR_REJECTIONS
     reference.load_case = _load_compatible_case
 
     return _load_compatible_case(key)
@@ -173,9 +169,7 @@ def _run_direct_case(row: Mapping[str, object], output: Path) -> dict[str, objec
     key = str(row["candidate_key"])
     target = output / "results" / key / "direct" / "result.json"
     if target.is_file():
-        return cast(
-            dict[str, object], json.loads(target.read_text(encoding="utf-8"))
-        )
+        return cast(dict[str, object], json.loads(target.read_text(encoding="utf-8")))
 
     case, problem = reference.make_problem(
         key, output / "results" / key / "runtime" / "direct"
@@ -233,9 +227,7 @@ def _run_direct_case(row: Mapping[str, object], output: Path) -> dict[str, objec
 
     tracer_path = target.parent / "tracer_comparison.csv"
     tracer_path.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(tracer_rows).to_csv(
-        tracer_path, index=False, float_format="%.17g"
-    )
+    pd.DataFrame(tracer_rows).to_csv(tracer_path, index=False, float_format="%.17g")
     reported_chi_square = float(case["published_chi_square"])
     archive_chi_square = float(np.sum(np.square(archived_residual)))
     pyages_chi_square = float(np.sum(np.square(residual)))
@@ -263,9 +255,7 @@ def _run_direct_case(row: Mapping[str, object], output: Path) -> dict[str, objec
         "pyages_residual_rms_sigma": campaign_runner.rms(residual),
         "archived_residual_rms_sigma": campaign_runner.rms(archived_residual),
         "pyages_minus_archived_rms_sigma": direct_rms,
-        "pyages_minus_archived_max_abs_sigma": float(
-            np.max(np.abs(difference))
-        ),
+        "pyages_minus_archived_max_abs_sigma": float(np.max(np.abs(difference))),
         "reference_composite_non_replayable": reference_composite,
         "forward_equivalence_0p25_sigma": forward_equivalent,
         "forward_validation_status": (
@@ -282,9 +272,7 @@ def _run_direct_case(row: Mapping[str, object], output: Path) -> dict[str, objec
     return payload
 
 
-def _run_case(
-    row: Mapping[str, object], output: Path
-) -> dict[str, object]:
+def _run_case(row: Mapping[str, object], output: Path) -> dict[str, object]:
     """Run or resume all direct, pilot, production, and analysis stages."""
     key = str(row["candidate_key"])
     result_path = output / "results" / key / "analysis" / "result.json"
@@ -304,9 +292,9 @@ def _run_case(
             "status": "success",
             "wall_seconds_this_invocation": time.perf_counter() - started,
             "target_sha256": json.loads(
-                (
-                    output / "results" / key / "direct" / "result.json"
-                ).read_text(encoding="utf-8")
+                (output / "results" / key / "direct" / "result.json").read_text(
+                    encoding="utf-8"
+                )
             )["target_sha256"],
             "analysis": result,
         }
@@ -331,8 +319,25 @@ def _run_case(
 
 def _progress(selection: pd.DataFrame, output: Path) -> dict[str, int]:
     rows = []
-    for row in selection.itertuples(index=False):
-        key = str(row.candidate_key)
+    progress_columns = cast(
+        pd.DataFrame,
+        selection.loc[
+            :,
+            [
+                "candidate_key",
+                "causal_class",
+                "lpm_name",
+                "objective_reconciliation_status",
+            ],
+        ],
+    )
+    for (
+        candidate_key,
+        causal_class,
+        lpm_name,
+        reconciliation_status,
+    ) in progress_columns.itertuples(index=False, name=None):
+        key = str(candidate_key)
         analysis = output / "results" / key / "analysis" / "result.json"
         failure = output / "failures" / f"{key}__mcmc.json"
         completion = output / "results" / key / "completion.json"
@@ -353,11 +358,9 @@ def _progress(selection: pd.DataFrame, output: Path) -> dict[str, int]:
             {
                 "candidate_key": key,
                 "status": status,
-                "causal_class": str(row.causal_class),
-                "lpm_name": str(row.lpm_name),
-                "objective_reconciliation_status": str(
-                    row.objective_reconciliation_status
-                ),
+                "causal_class": str(causal_class),
+                "lpm_name": str(lpm_name),
+                "objective_reconciliation_status": str(reconciliation_status),
                 "wall_seconds_this_invocation": payload.get(
                     "wall_seconds_this_invocation"
                 ),
@@ -461,7 +464,7 @@ def _smoke(selection: pd.DataFrame) -> None:
         print(
             "smoke test OK: "
             f"{row['candidate_key']}, "
-            f"RMS={float(direct['pyages_minus_archived_rms_sigma']):.6g} sigma, "
+            f"RMS={float(cast(Any, direct['pyages_minus_archived_rms_sigma'])):.6g} sigma, "
             f"target={direct['target_sha256']}",
             flush=True,
         )
@@ -481,11 +484,14 @@ def main() -> None:
     selection = _selection(args.classification)
     if args.case:
         requested = set(args.case)
-        selected = selection[selection["candidate_key"].isin(requested)].copy()
+        selected = cast(
+            pd.DataFrame,
+            selection.loc[selection["candidate_key"].isin(tuple(requested))],
+        ).copy()
         missing = requested - set(selected["candidate_key"])
         if missing:
             raise KeyError(f"cases not in the 195-case selection: {sorted(missing)}")
-        selection = selected.reset_index(drop=True)
+        selection = cast(pd.DataFrame, selected.reset_index(drop=True))
     if args.smoke:
         _smoke(selection)
         return
@@ -509,7 +515,7 @@ def main() -> None:
     )
     _progress(selection, args.output)
 
-    records = cast(list[dict[str, object]], selection.to_dict("records"))
+    records = cast(list[dict[str, object]], selection.to_dict(orient="records"))
     pending = [
         row
         for row in records
@@ -522,8 +528,7 @@ def main() -> None:
         ).is_file()
     ]
     print(
-        f"{_utc_now()} mcmc: {len(pending)} pending cases, "
-        f"{args.workers} processes",
+        f"{_utc_now()} mcmc: {len(pending)} pending cases, {args.workers} processes",
         flush=True,
     )
     failures = 0
@@ -551,7 +556,7 @@ def main() -> None:
                     f"[{completed:03d}/{len(pending):03d}] {key} "
                     f"{result.get('status')} "
                     f"{analysis.get('mcmc_qualification_status', '')} "
-                    f"{float(result.get('wall_seconds_this_invocation', 0.0)):.2f}s",
+                    f"{float(cast(Any, result.get('wall_seconds_this_invocation', 0.0))):.2f}s",
                     flush=True,
                 )
             _progress(selection, args.output)

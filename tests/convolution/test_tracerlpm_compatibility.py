@@ -262,8 +262,7 @@ def _full_array_legacy_dm_reference(tracer, sample_date, lpm):
     high = np.arange(2, n_bins + 1, dtype=float) * step
     low = high - step
     mass = np.maximum(
-        np.asarray(lpm.cdf(high), dtype=float)
-        - np.asarray(lpm.cdf(low), dtype=float),
+        np.asarray(lpm.cdf(high), dtype=float) - np.asarray(lpm.cdf(low), dtype=float),
         0.0,
     )
     midpoint_age = high - 0.5 * step

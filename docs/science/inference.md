@@ -142,3 +142,29 @@ A concentrated posterior also does not establish model adequacy. Persistent,
 tracer-specific residuals can indicate inconsistent input histories,
 transformations, uncertainties, or LPM structure even when MCMC convergence is
 excellent.
+
+## Exploratory posterior-shape screen
+
+The shifted-exponential manuscript benchmark adds a reproducible screen for a
+specific equifinality question: does the $\mu$--$t_0$ trade-off form a
+continuous ridge, or do stable separated modes appear? This screen supplements
+R-hat, ESS, trace, and joint-posterior checks; it is not a formal test of
+unimodality.
+
+For each marginal, the reference Gaussian kernel-density estimate uses Scott's
+bandwidth. Multipliers 0.75, 1.0, and 1.5 define the reasonable smoothing
+range; 0.5 and 2.0 are retained as deliberately more extreme sensitivity
+checks. A candidate secondary peak must have at least 5% prominence, be
+separated from the main peak by at least 0.75 reference bandwidths, and have an
+intervening valley no higher than 80% of the smaller peak. It is called stable
+only if it persists across the reasonable bandwidths and appears in at least
+three of the five individual chains. Joint-posterior plots and pooled and
+per-chain summaries are reviewed alongside this marginal screen.
+
+Across the 19 benchmark cases, no stable separated marginal mode or joint
+posterior group is identified. Cases 2, 5, and 8 contain smoothing-sensitive
+$\mu$ shoulders and therefore remain flagged rather than declared multimodal.
+The mostly strong negative dependence supports an equifinality interpretation
+and the row-wise calculation of mean transit time, but it does not prove that
+every posterior is unimodal. Full bandwidth settings, correlations, chain
+flags, and diagnostic figures remain in the publication archive.
