@@ -46,6 +46,7 @@ def _read_table(path: Path) -> tuple[list[str], list[list[str]]]:
 
 
 def verify_sources(archive: Path, workbook: Path) -> None:
+    """Verify the authoritative USGS archive and TracerLPM workbook hashes."""
     expected = {
         archive: USGS_ARCHIVE_SHA256,
         workbook: TRACERLPM_WORKBOOK_SHA256,
@@ -110,6 +111,7 @@ def extract_and_audit(archive: Path, workbook: Path, output: Path) -> dict[str, 
 
 
 def read_age_categories(table2_path: Path) -> dict[tuple[str, str], str]:
+    """Map each USGS sample and date pair to its published age category."""
     headers, rows = _read_table(table2_path)
     index = {name: position for position, name in enumerate(headers)}
     required = {"SampleID", "SampleDate", "AgeCat"}

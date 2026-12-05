@@ -128,6 +128,7 @@ def _verify_one(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    """Verify the complete legacy-compatibility evidence tree."""
     parser = argparse.ArgumentParser()
     parser.add_argument("classification", type=Path)
     parser.add_argument("output", type=Path)

@@ -23,6 +23,7 @@ class PiecewiseLinearResponse:
     values: np.ndarray
 
     def __post_init__(self) -> None:
+        """Validate and normalize the piecewise-linear response arrays."""
         ages = np.asarray(self.ages, dtype=float).copy()
         values = np.asarray(self.values, dtype=float).copy()
         if (
@@ -40,6 +41,7 @@ class PiecewiseLinearResponse:
         object.__setattr__(self, "values", values)
 
     def __call__(self, age: float | np.ndarray) -> float | np.ndarray:
+        """Interpolate the response at one or more ages."""
         result = np.interp(age, self.ages, self.values)
         if np.asarray(age).ndim == 0:
             return float(result)
@@ -47,6 +49,7 @@ class PiecewiseLinearResponse:
 
     @property
     def upper_age(self) -> float:
+        """Return the upper age represented by the response grid."""
         return float(self.ages[-1])
 
 
@@ -61,9 +64,11 @@ class FixedMidpointKernel:
 
     @property
     def intervals(self) -> int:
+        """Return the number of fixed midpoint intervals."""
         return int(self.ages.size)
 
     def expectations(self, density: np.ndarray) -> dict[str, float]:
+        """Integrate density mass, response, and first moment on the grid."""
         values = np.asarray(density, dtype=float)
         if values.shape != self.ages.shape or not np.all(np.isfinite(values)):
             raise ValueError("fixed-grid density must be finite and match the grid")
@@ -76,7 +81,6 @@ class FixedMidpointKernel:
 
 def tracer_response_curve(tracer: Any, date: float) -> PiecewiseLinearResponse:
     """Convert a public tracer chronology into increasing age coordinates."""
-
     upper_age = float(date - tracer.datemin)
     dates = tracer.convolution_dates
     if dates is None:
@@ -93,7 +97,6 @@ def prepare_midpoint_kernel(
     intervals: int,
 ) -> FixedMidpointKernel:
     """Prepare constant, affine, and tracer weights on a regular age grid."""
-
     if intervals < 1:
         raise ValueError("midpoint grid needs at least one interval")
     spacing = response.upper_age / intervals
@@ -111,7 +114,6 @@ def exact_piecewise_expectations(
     response: PiecewiseLinearResponse,
 ) -> dict[str, float]:
     """Integrate three responses from exact CDF and partial-moment increments."""
-
     cdf, moment = model.cdf_and_partial_first_moment(response.ages)
     cdf = np.asarray(cdf, dtype=float)
     moment = np.asarray(moment, dtype=float)
@@ -134,7 +136,6 @@ def exact_piecewise_expectations(
 
 def relative_error(value: float, reference: float) -> float:
     """Return a stable absolute relative error for non-zero expectations."""
-
     return abs(value - reference) / max(abs(reference), 1.0e-12)
 
 
@@ -166,7 +167,6 @@ def _independent_scalar_pdf(model: Any) -> Any:  # noqa: C901
     wrapper rather than the integration strategy. These direct equations keep
     the adaptive reference independent while avoiding that artefact.
     """
-
     name = str(model.name)
     p = {key: float(value) for key, value in model.p.items()}
     sqrt_two_pi = math.sqrt(2.0 * math.pi)
@@ -364,7 +364,6 @@ def adaptive_expectation(
     This gives narrow and bounded distributions a fair adaptive calculation
     instead of asking the integrator to discover a very small support blindly.
     """
-
     scalar_pdf = _independent_scalar_pdf(model)
     probabilities = np.unique(
         np.concatenate(
@@ -471,7 +470,6 @@ def describe_case(
     response: PiecewiseLinearResponse,
 ) -> dict[str, Any]:
     """Return physical width, window mass, and parameter metadata for one case."""
-
     probabilities = np.array([0.01, 0.05, 0.5, 0.95, 0.99], dtype=float)
     quantiles = np.asarray(model.cdf_inv(probabilities), dtype=float)
     mean = float(model.mean())

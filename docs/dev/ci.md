@@ -34,7 +34,8 @@ gate:
 | `Dependency audit` | Exact direct-pin verification, `pip check`, `pip-audit` | Declared, qualified, and installed dependencies agree; the installed graph is consistent; no published advisory is known |
 | `Conda environment` | Create `install/environment.yml`, install PyAges without dependency replacement, exercise CLI discovery | Conda environment and packaged entry points are usable |
 | `Tests (Python …)` | Standard pytest suite on Python 3.12, 3.13, and 3.14 | Supported-version compatibility |
-| `Coverage` | Standard suite with branch measurement | XML artifact retained for 14 days; total coverage must be at least 75% |
+| `Windows filesystem and CLI contracts` | Atomic writes, staged-result commands, and result-manifest operations on Python 3.12 | Windows path, locking, publication, and cleanup behavior remains executable |
+| `Coverage` | Standard suite with branch measurement | XML artifact retained for 14 days; total coverage must be at least 85% |
 | `TracerLPM validation` | Dedicated benchmark tests under `validation/tracerlpm/benchmark/tests` | Mapping, reference-data, and comparison infrastructure remains valid |
 | `.NET build and tests` | Build the TracerLPM runner and run its no-Excel tests with .NET 8 | The adapter compiles with Windows targeting enabled and its batch, error, tolerance, and report-writing contracts remain valid |
 | `Documentation` | Strict Sphinx HTML build and external-link check | HTML artifact retained for 14 days; warnings and unignored broken links fail the job |
@@ -43,8 +44,9 @@ gate:
 
 Jobs have explicit maximum durations so a stalled runner cannot consume the
 full GitHub Actions default: 15 minutes for Ruff and dependency audit; 20
-minutes for documentation, package, and .NET; 30 minutes for Conda, Python
-tests, coverage, and TracerLPM validation; and 5 minutes for the final CI gate.
+minutes for documentation, package, .NET, and the targeted Windows contracts;
+30 minutes for Conda, Python tests, coverage, and TracerLPM validation; and 5
+minutes for the final CI gate.
 
 The `CI gate` does not perform an additional scientific test. It deliberately
 fails when any prerequisite fails, is cancelled, or is skipped. Consequently,
@@ -77,12 +79,13 @@ whose selected paths can change the scientific target or its qualification
 evidence. See {doc}`testing` for the test taxonomy and
 {doc}`../science/validation` for the qualification strategy.
 
-Those pull-request paths include every file under ``pyages/``; Python, notebook,
+Those pull-request paths include every file under ``pyages/``; the project and
+qualified-environment metadata; LPM and tracer runtime data; Python, notebook,
 YAML, tabular inputs, and workbooks under ``examples/``; the complete
-``sites/ploemeur/`` study tree; the shared MCMC, provenance, and reporting
-helpers; and the multichain archive facade and its private implementation
-modules. A change to a scientific implementation, executable example, study
-input, or evidence packager therefore cannot silently bypass this workflow.
+``sites/ploemeur/`` study tree; the USGS and qualification scripts; and every
+test. A change to a scientific implementation, executable example, study
+input, test, or evidence packager therefore cannot silently bypass this
+workflow.
 
 After pytest succeeds, the job builds one wheel and one sdist, then runs:
 

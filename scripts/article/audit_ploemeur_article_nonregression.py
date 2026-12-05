@@ -12,6 +12,7 @@ modify the manuscript, or mutate archived campaign outputs.
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -19,6 +20,7 @@ import sys
 import warnings
 from io import StringIO
 from pathlib import Path
+from typing import Sequence
 
 import numpy as np
 import pandas as pd
@@ -42,9 +44,11 @@ from scripts.common.provenance import sha256_bytes, sha256_file
 from scripts.common.reporting import markdown_table as render_markdown_table
 
 
-RESULTS = REPO_ROOT / "results" / "HYP-26-0172"
-AUDIT_OUTPUT = REPO_ROOT / "results" / "ploemeur_article_nonregression_audit"
-ARTICLE = Path(r"C:\Users\dreuzy\Downloads\Article.docx")
+DEFAULT_RESULTS = REPO_ROOT / "results" / "HYP-26-0172"
+DEFAULT_AUDIT_OUTPUT = REPO_ROOT / "results" / "ploemeur_article_nonregression_audit"
+RESULTS = DEFAULT_RESULTS
+AUDIT_OUTPUT = DEFAULT_AUDIT_OUTPUT
+ARTICLE = REPO_ROOT / "Article.docx"
 HISTORICAL_COMMIT = "5432034"
 TRACERS = ("cfc11", "cfc12", "cfc113")
 WELLS = ("F09", "F11")
@@ -81,6 +85,22 @@ FORWARD_CSV = AUDIT_OUTPUT / "ploemeur_old_new_forward_equivalence.csv"
 COMPARISON_CSV = AUDIT_OUTPUT / "ploemeur_article_current_comparison.csv"
 CAUSES_CSV = AUDIT_OUTPUT / "ploemeur_nonregression_root_causes.csv"
 REPORT_MD = AUDIT_OUTPUT / "PLOEMEUR_ARTICLE_NONREGRESSION_AUDIT.md"
+
+
+def _configure_paths(*, results: Path, output: Path, article: Path) -> None:
+    """Configure paths once at the command boundary for the audit helpers."""
+    global ARTICLE, AUDIT_OUTPUT, CAUSES_CSV, COMPARISON_CSV, DIST_CSV
+    global FORWARD_CSV, METRIC_CSV, REPORT_MD, RESULTS
+
+    RESULTS = results.resolve()
+    AUDIT_OUTPUT = output.resolve()
+    ARTICLE = article.resolve()
+    METRIC_CSV = AUDIT_OUTPUT / "ploemeur_transit_time_metric_audit.csv"
+    DIST_CSV = AUDIT_OUTPUT / "ig_old_new_distribution_equivalence.csv"
+    FORWARD_CSV = AUDIT_OUTPUT / "ploemeur_old_new_forward_equivalence.csv"
+    COMPARISON_CSV = AUDIT_OUTPUT / "ploemeur_article_current_comparison.csv"
+    CAUSES_CSV = AUDIT_OUTPUT / "ploemeur_nonregression_root_causes.csv"
+    REPORT_MD = AUDIT_OUTPUT / "PLOEMEUR_ARTICLE_NONREGRESSION_AUDIT.md"
 
 
 def git_bytes(revision: str, path: str) -> bytes:
@@ -744,7 +764,7 @@ Le nouveau forward CDF–partial-first-moment n'est par ailleurs pas numériquem
 
 ## Périmètre et provenance
 
-- Article : `C:/Users/dreuzy/Downloads/Article.docx`, SHA-256 `{article_hash}`.
+- Article : `{ARTICLE.as_posix()}`, SHA-256 `{article_hash}`.
 - Résultats article : `results/HYP-26-0172/derived`, campagnes terminées le 22 juillet 2026, commit déclaré `5432034` avec worktree dirty. Leur Figure 5 reproduit exactement les gammes décrites dans l'article.
 - Campagne actuelle : `results/HYP-26-0172/v2/derived`, snapshot propre `7a99b1f...`, août 2026.
 - Aucune modification du manuscrit, aucun commit/reset, aucune relance de la matrice Ploemeur.
@@ -905,7 +925,28 @@ Avant toute calibration, il faut :
     REPORT_MD.write_text(text, encoding="utf-8")
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--article",
+        type=Path,
+        required=True,
+        help="Article.docx file used as the publication reference",
+    )
+    parser.add_argument(
+        "--results",
+        type=Path,
+        default=DEFAULT_RESULTS,
+        help="HYP-26-0172 result tree containing article and v2 outputs",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=DEFAULT_AUDIT_OUTPUT,
+        help="new or existing directory receiving audit products",
+    )
+    args = parser.parse_args(argv)
+    _configure_paths(results=args.results, output=args.output, article=args.article)
     if not ARTICLE.is_file():
         raise FileNotFoundError(ARTICLE)
     AUDIT_OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -947,7 +988,8 @@ def main() -> None:
             indent=2,
         )
     )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -471,6 +471,7 @@ def _smoke(selection: pd.DataFrame) -> None:
 
 
 def main() -> None:
+    """Run the resumable legacy-compatibility MCMC campaign."""
     parser = argparse.ArgumentParser()
     parser.add_argument("classification", type=Path)
     parser.add_argument("output", type=Path)

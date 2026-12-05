@@ -31,9 +31,8 @@ from .common import (
     REPOSITORY_ROOT,
     execution_metadata,
     semantic_tree_manifest,
-)
-from .common import (
-    write_json as write_common_json,
+    sha256_file,
+    write_json,
 )
 from .sources import extract_and_audit, read_age_categories
 
@@ -72,22 +71,8 @@ def _workbook_float(value: object, *, location: str) -> float:
 HALF_LIFE_YEARS = {"3H": 12.32, "14C": 5730.0}
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest().upper()
-
-
-def write_json(path: Path, payload: object) -> None:
-    path.write_text(
-        json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
-
-
 def as_float(value: object) -> float | None:
+    """Return a finite float or ``None`` for missing and invalid values."""
     text = str(value).strip()
     if text.lower() in MISSING:
         return None
@@ -101,6 +86,7 @@ def as_float(value: object) -> float | None:
 def effective(
     row: list[str], index: Mapping[str, int], result: str, initial: str
 ) -> float:
+    """Select a fitted value, falling back to its published initial value."""
     value = as_float(row[index[result]])
     if value is None:
         value = as_float(row[index[initial]])
@@ -110,10 +96,12 @@ def effective(
 
 
 def slug(value: str) -> str:
+    """Convert a source label to a filesystem-safe identifier."""
     return re.sub(r"[^a-zA-Z0-9._-]+", "_", value).strip("_")
 
 
 def decimal_year(raw: str) -> float:
+    """Convert a supported date or spreadsheet serial to decimal year."""
     raw = raw.strip()
     parsed: datetime | None = None
     for pattern in ("%m/%d/%Y", "%Y-%m-%d"):
@@ -135,6 +123,7 @@ def decimal_year(raw: str) -> float:
 
 
 def read_table() -> tuple[list[str], list[list[str]], list[bytes]]:
+    """Read and structurally validate the authoritative USGS Table 4."""
     raw_lines = TABLE4.read_bytes().splitlines(keepends=True)
     decoded = [line.decode("cp1252").rstrip("\r\n") for line in raw_lines]
     table = list(csv.reader(decoded, delimiter="\t"))
@@ -144,6 +133,7 @@ def read_table() -> tuple[list[str], list[list[str]], list[bytes]]:
 
 
 def group_rows(rows: list[list[str]], index: Mapping[str, int]):
+    """Group single-row and multi-date Table 4 calibration cases."""
     groups: dict[tuple[str, str | int], list[tuple[int, list[str]]]] = defaultdict(list)
     for source_line, row in enumerate(rows, start=2):
         if row[index["LPM_TypeOfOpt"]] == "Multiple dates and tracers":
@@ -155,6 +145,7 @@ def group_rows(rows: list[list[str]], index: Mapping[str, int]):
 
 
 def component_parameter_names(family: str, prefix: str = "") -> list[str]:
+    """Return normalized parameter names for one TracerLPM component."""
     names = [f"{prefix}mean_age"]
     if family in {"DM", "EPM", "PEM"}:
         names.append(f"{prefix}model_parameter_1")
@@ -171,6 +162,7 @@ def component_values(
     model2: float,
     prefix: str = "",
 ) -> dict[str, float]:
+    """Translate one TracerLPM component to validated PyAges coordinates."""
     if age <= 0.0:
         raise ValueError("mean age must be positive")
     result = {f"{prefix}mean_age": age}
@@ -197,6 +189,7 @@ def component_values(
 
 
 def parameter_contract(name: str, value: float) -> dict[str, Any]:
+    """Build bounds, units, initialization, and prior for one parameter."""
     if name == "fraction_component_1":
         lower, upper, unit = 0.0, 1.0, "-"
     elif name.endswith("mean_age"):
@@ -233,6 +226,7 @@ def parameter_contract(name: str, value: float) -> dict[str, Any]:
 
 
 def free_parameter_names(lpm_name: str, free_text: str) -> set[str]:
+    """Translate the published free-parameter list to PyAges names."""
     tokens = {item.strip() for item in free_text.split(",") if item.strip()}
     if not lpm_name.startswith("BMM-"):
         family = lpm_name
@@ -263,6 +257,7 @@ def free_parameter_names(lpm_name: str, free_text: str) -> set[str]:
 
 
 def model_payload(row: list[str], index: Mapping[str, int]) -> dict[str, Any]:
+    """Build the normalized single or mixture LPM payload for one source row."""
     lpm_name = row[index["LPM_Name"]]
     age1 = effective(row, index, "LPM_Age_C1_yrs", "LPM_I_Age_C1")
     model1_c1 = effective(row, index, "LPM_ModParm1_C1", "LPM_I_ModParm1_C1")
@@ -329,6 +324,7 @@ def model_payload(row: list[str], index: Mapping[str, int]) -> dict[str, Any]:
 
 
 def helium_rate(row: list[str], index: Mapping[str, int]) -> tuple[float, str]:
+    """Return the explicit or reconstructed terrigenic helium solution rate."""
     explicit = as_float(row[index["LPM_He_SolnRate_ccpgpyr"]])
     if explicit is not None and explicit >= 0.0:
         return explicit, "Table4 explicit LPM_He_SolnRate_ccpgpyr"
@@ -359,8 +355,6 @@ def prepare_campaign(  # noqa: C901
     times, saturated-flow model coordinates, fixed parameters and free bounds.
     No parameter estimation occurs during this preparation step.
     """
-
-    """Create the immutable base inputs for one portable campaign root."""
     global TABLE2, TABLE4, WORKBOOK
     campaign = campaign.resolve()
     if campaign.exists():
@@ -837,7 +831,7 @@ def prepare_campaign(  # noqa: C901
         ],
     }
     write_json(campaign / "campaign_plan.json", plan)
-    write_common_json(
+    write_json(
         campaign / "execution_metadata.json", execution_metadata(), canonical=False
     )
     write_json(
@@ -859,7 +853,7 @@ def prepare_campaign(  # noqa: C901
         "size_bytes": sum(item["size_bytes"] for item in input_manifest["files"]),
     }
     write_json(campaign / "campaign_plan.json", plan)
-    write_common_json(
+    write_json(
         campaign / "prepared_inputs_manifest.json", input_manifest, canonical=True
     )
     print(json.dumps(plan["counts"], ensure_ascii=False), flush=True)
@@ -867,6 +861,7 @@ def prepare_campaign(  # noqa: C901
 
 
 def main() -> None:
+    """Prepare a portable USGS campaign root from command-line inputs."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--output", "--campaign", dest="campaign", type=Path, required=True

@@ -206,7 +206,6 @@ def _require_available_output(output: Path) -> None:
 
 def run_experiment(output: Path, config: ExperimentConfig) -> dict[str, Any]:
     """Validate, execute, and atomically publish one evidence set."""
-
     config.validate()
     output = output.resolve()
     _require_available_output(output)
@@ -226,6 +225,7 @@ def run_experiment(output: Path, config: ExperimentConfig) -> dict[str, Any]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run the integration-regime benchmark from command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",

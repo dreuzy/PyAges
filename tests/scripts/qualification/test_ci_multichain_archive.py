@@ -369,7 +369,12 @@ def test_extensive_workflow_builds_archive_before_always_upload() -> None:
     assert "test_ploemeur_ig_shifted_prior*" not in workflow
     assert "test_ploemeur_temporal_multich*" not in workflow
     for scientific_path in (
+        "pyproject.toml",
+        "conftest.py",
+        "install/**",
         "pyages/**",
+        "data_core/data_lpm/**",
+        "data_core/data_tracer/**",
         "examples/**/*.py",
         "examples/**/*.yaml",
         "examples/**/*.csv",
@@ -378,12 +383,11 @@ def test_extensive_workflow_builds_archive_before_always_upload() -> None:
         "examples/**/*.txt",
         "examples/**/*.xlsx",
         "sites/ploemeur/**",
-        "pyages/calibration/methods/mh/diagnostics.py",
         "scripts/common/provenance.py",
         "scripts/common/reporting.py",
-        "scripts/qualification/_archive_*.py",
-        "scripts/qualification/build_multichain_archive.py",
-        "scripts/qualification/build_ci_multichain_archive.py",
+        "scripts/article/usgs/**",
+        "scripts/qualification/**",
+        "tests/**",
     ):
         assert f'- "{scientific_path}"' in workflow
 

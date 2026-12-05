@@ -28,7 +28,6 @@ class CaseSpec:
 
     def parameter_mapping(self) -> dict[str, float]:
         """Return a detached ordered parameter mapping."""
-
         return dict(self.parameters)
 
 
@@ -78,7 +77,6 @@ def build_case_catalog() -> tuple[CaseSpec, ...]:
     moving bounds, internal peaks, broad laws, endpoint singularities, and
     heavy tails.  This makes both positive and negative timing results legible.
     """
-
     mean = 20.17
     weibull_mean_factor = {
         shape: float(gamma_function(1.0 + 1.0 / shape)) for shape in (0.5, 2.0, 10.0)
@@ -365,7 +363,6 @@ def build_case_catalog() -> tuple[CaseSpec, ...]:
 
 def select_cases(case_ids: tuple[str, ...]) -> tuple[CaseSpec, ...]:
     """Select requested cases in catalogue order and reject unknown names."""
-
     cases = build_case_catalog()
     if not case_ids:
         return cases
@@ -382,7 +379,6 @@ def phased_parameters(
     phase_fraction: float,
 ) -> dict[str, float]:
     """Move a case through one fixed-grid cell while preserving its regime."""
-
     parameters = case.parameter_mapping()
     offset = grid_spacing * phase_fraction
     if case.phase_rule == "none":
@@ -414,7 +410,6 @@ def phased_parameters(
 
 def parameter_vector(model: object, mapping: dict[str, float]) -> np.ndarray:
     """Order a named mapping according to one constructed LPM."""
-
     names = list(model.get_param_names())  # type: ignore[attr-defined]
     if set(names) != set(mapping):
         raise ValueError(

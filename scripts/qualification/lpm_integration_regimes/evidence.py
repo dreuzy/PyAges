@@ -64,7 +64,6 @@ def _git_value(*args: str) -> str:
 
 def write_manifest(output: Path, config: ExperimentConfig, models: set[str]) -> None:
     """Hash the complete evidence set and the exact code and data inputs."""
-
     implementation = Path(__file__).resolve().parent
     code_paths = (
         ROOT / "scripts" / "qualification" / "benchmark_lpm_integration_regimes.py",

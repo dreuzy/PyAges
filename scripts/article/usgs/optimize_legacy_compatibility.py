@@ -626,6 +626,7 @@ def _manifest(
 
 
 def main() -> None:
+    """Run the deterministic legacy-compatibility optimization campaign."""
     parser = argparse.ArgumentParser()
     parser.add_argument("classification", type=Path)
     parser.add_argument("output", type=Path)

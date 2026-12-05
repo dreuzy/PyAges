@@ -46,8 +46,6 @@ from scripts.article import run_ploemeur_shifted_exponential_final as canonical
 from scripts.common.publication_plotting import PUBLICATION_RC, mm_to_in, save_pdf_png
 
 CANONICAL_20: Path | None = None
-# Deprecated test/integration hook retained without any machine-specific default.
-RUNS_ROOT: Path | None = None
 RELATIVE_ERRORS = (0.10, 0.20, 0.30)
 # The canonical 20 % evidence is copied byte-for-byte; only these two error
 # assumptions require new posterior sampling.

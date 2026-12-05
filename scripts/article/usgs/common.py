@@ -24,6 +24,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
 def sha256_file(path: Path) -> str:
+    """Return the uppercase SHA-256 digest of a file."""
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -32,6 +33,7 @@ def sha256_file(path: Path) -> str:
 
 
 def json_value(value: object) -> object:
+    """Convert NumPy, path, mapping, and sequence values to JSON values."""
     if isinstance(value, np.generic):
         return value.item()
     if isinstance(value, np.ndarray):
@@ -60,6 +62,7 @@ def canonical_json_bytes(payload: object) -> bytes:
 
 
 def write_json(path: Path, payload: object, *, canonical: bool = False) -> None:
+    """Write JSON atomically, optionally using the canonical serialization."""
     path.parent.mkdir(parents=True, exist_ok=True)
     data = (
         canonical_json_bytes(payload)
@@ -80,10 +83,12 @@ def write_json(path: Path, payload: object, *, canonical: bool = False) -> None:
 
 
 def utc_now() -> str:
+    """Return the current UTC timestamp in ISO 8601 form."""
     return datetime.now(timezone.utc).isoformat()
 
 
 def relative_path(path: Path, root: Path) -> str:
+    """Return a portable relative path constrained below a campaign root."""
     try:
         return path.resolve().relative_to(root.resolve()).as_posix()
     except ValueError as exc:
@@ -91,6 +96,7 @@ def relative_path(path: Path, root: Path) -> str:
 
 
 def git_value(*args: str) -> str:
+    """Return stripped Git output or an empty string when Git fails."""
     result = subprocess.run(
         ["git", *args],
         cwd=REPOSITORY_ROOT,
@@ -132,6 +138,7 @@ def execution_metadata() -> dict[str, Any]:
 def semantic_tree_manifest(
     root: Path, *, exclude_prefixes: tuple[str, ...] = ()
 ) -> dict[str, Any]:
+    """Build a deterministic file inventory and semantic tree digest."""
     files = []
     for path in sorted(item for item in root.rglob("*") if item.is_file()):
         relative = path.relative_to(root).as_posix()

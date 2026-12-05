@@ -389,6 +389,7 @@ def update(campaign: Path, supervisor_pid: int | None) -> bool:
 
 
 def main() -> None:
+    """Monitor legacy-compatibility MCMC progress and refresh its report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("campaign", type=Path)
     parser.add_argument("--interval", type=float, default=30.0)

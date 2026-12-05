@@ -306,6 +306,17 @@ def test_repository_scripts_are_grouped_by_responsibility():
         }
         assert actual == expected
 
+
+def test_article_scripts_do_not_embed_developer_absolute_paths():
+    script_root = ROOT / "scripts" / "article"
+    forbidden = ("C:\\Users\\", 'Path(r"C:\\pyages-runs')
+    offenders = []
+    for path in sorted(script_root.rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if any(pattern in text for pattern in forbidden):
+            offenders.append(path.relative_to(ROOT).as_posix())
+    assert offenders == []
+
     assert not list((ROOT / "article").rglob("*.py"))
 
 

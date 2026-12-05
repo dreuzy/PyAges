@@ -189,24 +189,31 @@ class TracerLpmSingle(LpmBase):
         return component
 
     def pdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
+        """Evaluate the mapped component probability density."""
         return self._delegate().pdf(t)
 
     def cdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
+        """Evaluate the mapped component cumulative distribution."""
         return self._delegate().cdf(t)
 
     def cdf_and_partial_first_moment(self, t: npt.ArrayLike):
+        """Evaluate cumulative mass and partial first moment together."""
         return self._delegate().cdf_and_partial_first_moment(t)
 
     def mean(self) -> float:
+        """Return the mapped component mean age."""
         return float(self._delegate().mean())
 
     def std(self) -> float:
+        """Return the mapped component age standard deviation."""
         return float(self._delegate().std())
 
     def cdf_inv(self, p: npt.ArrayLike) -> npt.ArrayLike:
+        """Evaluate the mapped component inverse CDF."""
         return self._delegate().cdf_inv(p)
 
     def fixed_scientific_state(self) -> Mapping[str, Any]:
+        """Describe the fixed source family and coordinate mapping."""
         return {
             "source_family": self._family,
             "coordinate_mapping": "audited TracerLPM-to-PyAges mapping v1",
@@ -244,6 +251,7 @@ class TracerLpmMixture(LpmBase):
         }
 
     def weighted_components(self) -> tuple[tuple[float, LpmBase], ...]:
+        """Return synchronized components with their water-fraction weights."""
         weight = float(self.p["fraction_component_1"])
         if not 0.0 <= weight <= 1.0:
             raise ValueError("mixture fraction must lie in [0, 1]")
@@ -268,6 +276,7 @@ class TracerLpmMixture(LpmBase):
         return ((weight, first), (1.0 - weight, second))
 
     def carbon14_weights(self) -> tuple[float, float]:
+        """Return DIC-adjusted component weights for carbon-14."""
         water_weight = float(self.p["fraction_component_1"])
         denominator = water_weight * self._dic[0] + (1.0 - water_weight) * self._dic[1]
         if denominator <= 0.0:
@@ -276,30 +285,37 @@ class TracerLpmMixture(LpmBase):
         return first, 1.0 - first
 
     def pdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
+        """Evaluate the water-weighted mixture probability density."""
         values = np.zeros_like(np.asarray(t, dtype=float), dtype=float)
         for weight, component in self.weighted_components():
             values += weight * np.asarray(component.pdf(t), dtype=float)
         return float(values) if values.ndim == 0 else values
 
     def cdf(self, t: npt.ArrayLike) -> npt.ArrayLike:
+        """Evaluate the water-weighted mixture cumulative distribution."""
         values = np.zeros_like(np.asarray(t, dtype=float), dtype=float)
         for weight, component in self.weighted_components():
             values += weight * np.asarray(component.cdf(t), dtype=float)
         return float(values) if values.ndim == 0 else values
 
     def mean(self) -> float:
+        """Return the analytical mixture mean age."""
         return BinaryMixtureAnalytics(self.weighted_components()).mean()
 
     def std(self) -> float:
+        """Return the analytical mixture age standard deviation."""
         return BinaryMixtureAnalytics(self.weighted_components()).std()
 
     def cdf_inv(self, p: npt.ArrayLike) -> npt.ArrayLike:
+        """Evaluate the analytical mixture inverse CDF."""
         return BinaryMixtureAnalytics(self.weighted_components()).cdf_inv(p)
 
     def moments(self) -> list[float]:
+        """Return the standard analytical age moments."""
         return BinaryMixtureAnalytics(self.weighted_components()).moments()
 
     def fixed_scientific_state(self) -> Mapping[str, Any]:
+        """Describe component families and mixture weighting semantics."""
         return {
             "source_family": "BMM",
             "component_families": list(self._families),
@@ -312,11 +328,14 @@ class TracerLpmMixture(LpmBase):
 
 @dataclass(frozen=True)
 class CampaignTracerSignature:
+    """Versioned scientific signature for one reconstructed campaign tracer."""
+
     version: int
     payload: Mapping[str, Any]
 
     @property
     def sha256(self) -> str:
+        """Return the deterministic digest of the signature payload."""
         encoded = json.dumps(
             self.payload,
             ensure_ascii=True,
@@ -402,14 +421,17 @@ class CampaignTracer:
 
     @property
     def name(self) -> str:
+        """Return the observation-facing tracer name."""
         return self._name
 
     @property
     def unit(self) -> str:
+        """Return the observation-facing tracer unit."""
         return self._unit
 
     @property
     def datemin(self) -> float:
+        """Return the earliest effective source date."""
         if self.kind == "helium4":
             return -1.0e9
         return float(self._required_source().datemin) + (
@@ -418,6 +440,7 @@ class CampaignTracer:
 
     @property
     def datemax(self) -> float:
+        """Return the latest effective source date."""
         if self.kind == "helium4":
             return 1.0e9
         return float(self._required_source().datemax) + (
@@ -426,6 +449,7 @@ class CampaignTracer:
 
     @property
     def convolution_dates(self):
+        """Return source breakpoints adjusted for unsaturated-zone delay."""
         if self.kind == "helium4":
             return None
         dates = self._required_source().convolution_dates
@@ -438,6 +462,7 @@ class CampaignTracer:
 
     @property
     def convolution_initial_bins(self) -> int:
+        """Return the recommended initial convolution bin count."""
         if self.kind == "helium4":
             return 8
         return int(self._required_source().convolution_initial_bins)
@@ -450,6 +475,7 @@ class CampaignTracer:
         return bool(getattr(self._required_source(), "extends_oldest", False))
 
     def get_concentration(self, date, time):
+        """Evaluate ordinary, daughter, carbon-14, or helium response values."""
         date_array = np.asarray(date, dtype=float)
         time_array = np.asarray(time, dtype=float)
         if self.kind == "helium4":
@@ -486,6 +512,7 @@ class CampaignTracer:
         return float(array) if array.ndim == 0 else array
 
     def scientific_signature(self) -> CampaignTracerSignature:
+        """Return the versioned scientific definition of this tracer wrapper."""
         return CampaignTracerSignature(
             version=SIGNATURE_VERSION,
             payload={
@@ -611,6 +638,7 @@ def load_case(campaign: Path, key: str) -> tuple[dict[str, Any], Path]:
 
 
 def history_hashes(campaign: Path) -> dict[str, str]:
+    """Return combined definition and recharge hashes for every history."""
     frame = pd.read_csv(campaign / "history_manifest.csv")
     return {
         str(row["history_name"]): hashlib.sha256(
@@ -633,7 +661,6 @@ def build_problem(
     sampling and the effective UZ delay; they do not rewrite the physical values
     retained in the prepared case.
     """
-
     observations = Concentrations.from_file(campaign / str(case["observation_file"]))
     hashes = history_hashes(campaign)
     tracer_objects = []
@@ -742,6 +769,7 @@ def build_problem(
 
 
 def published_free(case: Mapping[str, Any]) -> dict[str, float]:
+    """Return the published values of the case's free parameters."""
     return {
         str(name): float(case["model"]["parameters"][name])
         for name in case["model"]["free_parameters"]

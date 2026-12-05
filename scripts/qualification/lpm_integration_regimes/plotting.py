@@ -30,7 +30,6 @@ def plot_resolution_map(
     config: ExperimentConfig,
 ) -> None:
     """Plot required regular-grid size against distribution width."""
-
     target = min(config.target_relative_errors)
     frame = requirements.loc[requirements["target_relative_error"] == target].merge(
         case_table[["case_id", "central_90_width_years"]],
@@ -94,7 +93,6 @@ def plot_speed_regimes(
     config: ExperimentConfig,
 ) -> None:
     """Plot repeated-cost ratios for fixed-grid and adaptive alternatives."""
-
     target = min(config.target_relative_errors)
     frame = gains.loc[gains["target_relative_error"] == target]
     models = sorted(frame["model"].unique())
@@ -186,7 +184,6 @@ def plot_gain_by_model(
     config: ExperimentConfig,
 ) -> None:
     """Summarize within-family ranges without hiding parameter dependence."""
-
     target = min(config.target_relative_errors)
     frame = gains.loc[gains["target_relative_error"] == target].copy()
     order = (

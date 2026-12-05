@@ -48,7 +48,6 @@ def validate(  # noqa: C901
     identity: str,
 ) -> dict[str, object]:
     """Return a machine-readable validation report for one external archive."""
-
     if identity not in IDENTITIES:
         raise ValueError(f"unsupported candidate identity: {identity}")
     registry = registry.resolve()
@@ -127,6 +126,7 @@ def validate(  # noqa: C901
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Validate one registered external-evidence package from CLI options."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--evidence-id", required=True)

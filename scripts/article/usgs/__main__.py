@@ -54,6 +54,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    """Dispatch the portable USGS campaign subcommands."""
     arguments = _parser().parse_args()
     if arguments.command == "prepare":
         from .common import semantic_tree_manifest, write_json

@@ -177,6 +177,7 @@ def assemble_results(  # noqa: C901
 
 
 def main() -> None:
+    """Assemble completed USGS shards from command-line inputs."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--campaign", type=Path, required=True)
     parser.add_argument("--results", type=Path, action="append", default=[])

@@ -28,7 +28,6 @@ import math
 import os
 import traceback
 from concurrent.futures import Future, ProcessPoolExecutor, as_completed
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, cast
 
@@ -41,7 +40,7 @@ import pandas as pd
 import psutil
 
 from . import objective as reference
-from .common import execution_metadata
+from .common import execution_metadata, sha256_file, utc_now
 
 
 def _as_float(value: object, *, field: str) -> float:
@@ -76,11 +75,8 @@ def archive_objective_reconciled(reported: float, recomputed: float) -> bool:
     return bool(abs(recomputed - reported) <= tolerance)
 
 
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
 def json_value(value: object) -> object:
+    """Convert campaign values to finite JSON-compatible objects."""
     if isinstance(value, np.generic):
         return json_value(value.item())
     if isinstance(value, np.ndarray):
@@ -95,6 +91,7 @@ def json_value(value: object) -> object:
 
 
 def write_json(path: Path, payload: object) -> None:
+    """Write a campaign JSON artifact atomically."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(
@@ -103,14 +100,6 @@ def write_json(path: Path, payload: object) -> None:
         encoding="utf-8",
     )
     temporary.replace(path)
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest().upper()
 
 
 def configure(  # noqa: C901
@@ -190,6 +179,7 @@ def configure(  # noqa: C901
 
 
 def load_case(key: str) -> dict[str, Any]:
+    """Load a task-local overlay case or its frozen source case."""
     overlay_path = OVERLAY / key / "case.json"
     if overlay_path.is_file():
         return json.loads(overlay_path.read_text(encoding="utf-8"))
@@ -198,6 +188,7 @@ def load_case(key: str) -> dict[str, Any]:
 
 
 def input_case_path(key: str) -> tuple[Path, str]:
+    """Return the effective case path and its provenance label."""
     overlay_path = OVERLAY / key / "case.json"
     if overlay_path.is_file():
         return overlay_path, "task_local_uz_overlay"
@@ -219,6 +210,7 @@ reference.load_case = load_case
 
 
 def rms(values: np.ndarray) -> float:
+    """Return the root-mean-square value of an array."""
     return float(np.sqrt(np.mean(np.square(np.asarray(values, dtype=float)))))
 
 
@@ -228,7 +220,6 @@ def run_direct_case(key: str) -> dict[str, object]:
     This isolates forward-model agreement: differences are expressed in units
     of each tracer's stated observational uncertainty.
     """
-
     target = CAMPAIGN / "results" / key / "direct" / "result.json"
     if target.is_file():
         return json.loads(target.read_text(encoding="utf-8"))
@@ -329,6 +320,7 @@ def run_direct_case(key: str) -> dict[str, object]:
 
 
 def halton(index: int, base: int) -> float:
+    """Return one deterministic radical-inverse Halton coordinate."""
     result = 0.0
     factor = 1.0
     value = index
@@ -344,6 +336,7 @@ def direct_starts(
     ranges: Mapping[str, list[float]],
     published: Mapping[str, float],
 ) -> list[dict[str, float]]:
+    """Build the published and deterministic interior pilot starts."""
     if len(names) > len(PRIMES):
         raise ValueError(f"unsupported dimension {len(names)}")
     starts = [dict(published)]
@@ -360,6 +353,7 @@ def direct_starts(
 
 
 def prepare_protocol(key: str) -> dict[str, object]:
+    """Write or reuse the immutable MCMC protocol for one case."""
     target = CAMPAIGN / "results" / key / "protocol.json"
     if target.is_file():
         return json.loads(target.read_text(encoding="utf-8"))
@@ -393,6 +387,7 @@ def prepare_protocol(key: str) -> dict[str, object]:
 
 
 def prepare_proposal(key: str) -> dict[str, object]:
+    """Derive and record a pooled production proposal from pilot chains."""
     target = CAMPAIGN / "results" / key / "proposal.json"
     if target.is_file():
         return json.loads(target.read_text(encoding="utf-8"))
@@ -435,6 +430,7 @@ def normalized_distance(
     second: Mapping[str, float],
     ranges: Mapping[str, list[float]],
 ) -> float:
+    """Return RMS parameter distance normalized by calibration ranges."""
     values = [
         (float(first[name]) - float(second[name]))
         / (float(bounds[1]) - float(bounds[0]))
@@ -445,6 +441,7 @@ def normalized_distance(
 
 
 def analyze_case(key: str) -> dict[str, object]:
+    """Pool production chains and write diagnostics for one case."""
     target = CAMPAIGN / "results" / key / "analysis" / "result.json"
     if target.is_file():
         return json.loads(target.read_text(encoding="utf-8"))
@@ -599,7 +596,6 @@ def analyze_case(key: str) -> dict[str, object]:
 
 def run_mcmc_case(key: str) -> dict[str, object]:
     """Estimate one case's groundwater-age parameters with six seeded chains."""
-
     target = CAMPAIGN / "results" / key / "analysis" / "result.json"
     if target.is_file():
         return json.loads(target.read_text(encoding="utf-8"))
@@ -633,10 +629,12 @@ def run_mcmc_case(key: str) -> dict[str, object]:
 
 
 def failure_path(key: str, stage: str) -> Path:
+    """Return the durable failure-record path for one case stage."""
     return CAMPAIGN / "failures" / f"{key}__{stage}.json"
 
 
 def capture_failure(key: str, stage: str, error: BaseException) -> None:
+    """Persist a structured case-stage failure for resumable execution."""
     write_json(
         failure_path(key, stage),
         {
@@ -651,6 +649,7 @@ def capture_failure(key: str, stage: str, error: BaseException) -> None:
 
 
 def result_exists(key: str, stage: str) -> bool:
+    """Return whether one case stage has its terminal result."""
     relative = (
         Path("direct") / "result.json"
         if stage == "direct"
@@ -660,6 +659,7 @@ def result_exists(key: str, stage: str) -> bool:
 
 
 def stage_counts() -> dict[str, dict[str, int]]:
+    """Count successful, failed, and pending cases by campaign stage."""
     output = {}
     for stage in ("direct", "mcmc"):
         success = sum(result_exists(key, stage) for key in CASES)
@@ -673,6 +673,7 @@ def stage_counts() -> dict[str, dict[str, int]]:
 
 
 def write_progress(phase: str, active: list[str] | tuple[str, ...] = ()) -> None:
+    """Write human-readable and tabular progress snapshots."""
     counts = stage_counts()
     completed = sum(value["success"] + value["failures"] for value in counts.values())
     total = len(CASES) * len(counts)
@@ -712,6 +713,7 @@ def write_progress(phase: str, active: list[str] | tuple[str, ...] = ()) -> None
 
 
 def write_summary() -> None:
+    """Regenerate the current case summary and provisional analysis."""
     rows = []
     registry = pd.read_csv(CAMPAIGN / "case_registry.csv", dtype=str).fillna("")
     selection = registry.set_index("candidate_key")
@@ -805,6 +807,7 @@ def write_summary() -> None:
 
 
 def manifest() -> dict[str, object]:
+    """Build the semantic run contract for the configured selection."""
     selection_payload = "\n".join(CASES).encode("utf-8")
     semantic = {
         "schema_version": 1,
@@ -850,6 +853,7 @@ def write_run_documents(*, status: str, stage: str) -> None:
 
 
 def run_stage(stage: str, function: Callable[[str], dict[str, object]]) -> None:
+    """Execute pending cases for one stage with durable failure capture."""
     pending = [
         key
         for key in CASES
@@ -906,6 +910,7 @@ def run_stage(stage: str, function: Callable[[str], dict[str, object]]) -> None:
 
 
 def smoke_test() -> None:
+    """Exercise problem construction, starts, and direct scoring on one case."""
     key = CASES[0]
     case, problem = reference.make_problem(key, CAMPAIGN / "smoke" / "runtime")
     assert problem.lpm is not None
@@ -928,6 +933,7 @@ def smoke_test() -> None:
 
 
 def acquire_lock() -> None:
+    """Acquire or refresh the single-supervisor campaign lock."""
     path = CAMPAIGN / "supervisor.lock.json"
     if path.is_file():
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -938,6 +944,7 @@ def acquire_lock() -> None:
 
 
 def run_all() -> None:
+    """Run the direct and MCMC stages for the configured case selection."""
     CAMPAIGN.mkdir(parents=True, exist_ok=True)
     acquire_lock()
     # A previous supervisor may have stopped while printing a successful
@@ -983,6 +990,7 @@ def execute(*, stage: str = "all", smoke: bool = False) -> None:
 
 
 def main() -> None:
+    """Configure and execute the USGS campaign from command-line options."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--campaign", type=Path, required=True)
     parser.add_argument("--smoke", action="store_true")

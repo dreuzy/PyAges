@@ -115,6 +115,7 @@ does not compare the environment with PyAges' qualified pins.
 
 The metadata command performs the project-specific checks. It verifies that:
 
+- the installed `pyages` distribution version matches the source checkout;
 - every direct dependency has a qualified pin;
 - each pin is inside the compatibility range for Python 3.12, 3.13, and 3.14;
 - the selected runtime and `dev` dependencies are installed and compatible;
@@ -143,6 +144,11 @@ security defect.
 article campaign on Python 3.12. Its older direct versions are deliberate
 scientific provenance. Do not synchronize that file automatically with the
 normal developer pins.
+
+Security-only updates to non-scientific interactive tooling are recorded
+explicitly. JupyterLab 4.6.6 replaces 4.6.3 in this baseline without changing
+Python or the NumPy, SciPy, pandas, and Matplotlib numerical core used by the
+campaign.
 
 The command below installs PyAges without allowing `pip` to replace the Conda
 packages:

@@ -171,7 +171,6 @@ def build_report(
     gains: pd.DataFrame,
 ) -> None:
     """Write a self-contained interpretation with manuscript placement advice."""
-
     target = min(config.target_relative_errors)
     focus = gains.loc[gains["target_relative_error"] == target].copy()
     tested = focus.loc[focus["resolution_status"] == "tested"]

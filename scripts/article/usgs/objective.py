@@ -32,6 +32,7 @@ from pyages.calibration.methods.mh.pilot import (
 from pyages.calibration.objective import ObjectiveSpec, comparison_metrics
 
 from . import runtime as source_runner
+from .common import sha256_file, write_json
 
 SOURCE = Path()
 CAMPAIGN = Path()
@@ -49,37 +50,6 @@ MIN_ESS = 100.0
 MAX_CONVOLUTION_ERROR_REJECTIONS = 0
 
 
-def json_value(value: object) -> object:
-    if isinstance(value, np.generic):
-        return value.item()
-    if isinstance(value, np.ndarray):
-        return value.tolist()
-    if isinstance(value, Mapping):
-        return {str(key): json_value(item) for key, item in value.items()}
-    if isinstance(value, (tuple, list)):
-        return [json_value(item) for item in value]
-    return value
-
-
-def write_json(path: Path, payload: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(json_value(payload), indent=2, ensure_ascii=False, allow_nan=False)
-        + "\n",
-        encoding="utf-8",
-    )
-    temporary.replace(path)
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest().upper()
-
-
 def load_case(key: str) -> dict[str, Any]:
     case, _ = source_runner.load_case(SOURCE, key)
     return case
@@ -88,6 +58,7 @@ def load_case(key: str) -> dict[str, Any]:
 def make_problem(
     key: str, runtime: Path
 ) -> tuple[dict[str, Any], source_runner.TracerLpmCalibrationProblem]:
+    """Load one candidate and build its isolated calibration problem."""
     case = load_case(key)
     return case, source_runner.build_problem(SOURCE, case, runtime)
 
@@ -101,10 +72,12 @@ class RelativeL1PercentLikelihood:
 
     @property
     def name(self) -> str:
+        """Return the stable likelihood identifier."""
         return "relative_l1_percent_laplace"
 
     @property
     def supports_observation_contributions(self) -> bool:
+        """Report support for per-observation likelihood contributions."""
         return True
 
     def evaluate_log_likelihood(
@@ -113,6 +86,7 @@ class RelativeL1PercentLikelihood:
         modeled: ArrayLike,
         errors: ArrayLike,
     ) -> LikelihoodEvaluation:
+        """Evaluate the normalized Laplace likelihood and relative-L1 target."""
         observed_array = np.asarray(observed, dtype=float)
         modeled_array = np.asarray(modeled, dtype=float)
         error_array = np.asarray(errors, dtype=float)
@@ -204,6 +178,7 @@ class RelativeL1PercentLikelihood:
         return evaluate
 
     def to_dict(self) -> dict[str, object]:
+        """Serialize the likelihood definition for campaign provenance."""
         return {
             "name": self.name,
             "family": "laplace",
@@ -219,6 +194,7 @@ def score_parameters(
     problem: source_runner.TracerLpmCalibrationProblem,
     parameters: Mapping[str, float],
 ) -> dict[str, float]:
+    """Evaluate one parameter vector with both legacy and modern metrics."""
     if problem.lpm is None:
         raise RuntimeError("calibration problem has no prepared LPM")
     names = problem.lpm.get_param_names()
@@ -250,6 +226,7 @@ def _chain_paths(key: str, stage: str, chain_id: int) -> tuple[Path, Path]:
 
 
 def run_chain(task: Mapping[str, object]) -> dict[str, object]:
+    """Run or reuse one deterministic pilot or production MCMC chain."""
     key = str(task["key"])
     stage = str(task["stage"])
     chain_id = int(cast(Any, task["chain_id"]))
@@ -361,6 +338,7 @@ def diagnostic_rows(
     names: list[str],
     moment_names: list[str],
 ) -> list[dict[str, object]]:
+    """Compute convergence diagnostics for parameters and derived moments."""
     rows: list[dict[str, object]] = []
     for name in list(dict.fromkeys(names + moment_names)):
         if name not in frames[0]:

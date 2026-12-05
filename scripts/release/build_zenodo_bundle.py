@@ -963,6 +963,7 @@ def build_bundle(  # noqa: C901
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Build or validate the Zenodo-ready reproduction bundle."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--output", type=Path)

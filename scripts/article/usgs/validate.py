@@ -111,6 +111,7 @@ def validate_campaign(
     level: str = "prepared",
     write_report: bool = True,
 ) -> dict[str, Any]:
+    """Validate prepared, completed, or publication-level campaign evidence."""
     campaign = campaign.resolve()
     if level not in {"prepared", "completed", "publication"}:
         raise ValueError(f"unknown validation level {level!r}")
@@ -366,6 +367,7 @@ def validate_campaign(
 
 
 def main() -> None:
+    """Validate a USGS campaign root from command-line options."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--campaign", type=Path, required=True)
     parser.add_argument(

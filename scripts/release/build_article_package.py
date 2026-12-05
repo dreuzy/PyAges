@@ -53,6 +53,8 @@ SOURCE_MANIFESTS = {
 
 @dataclass(frozen=True)
 class Artifact:
+    """Describe one required article artifact and its validation contract."""
+
     identifier: str
     category: str
     source: Path
@@ -606,7 +608,6 @@ def registered_artifacts_for_campaign(
     campaign_root: Path, profile_name: str
 ) -> tuple[Artifact, ...]:
     """Return the curated 1.1 additions declared for one campaign profile."""
-
     payload = yaml.safe_load(PUBLICATION_ARTIFACTS.read_text(encoding="utf-8"))
     components = payload.get("components", {}) if isinstance(payload, dict) else {}
     if not isinstance(components, dict):
@@ -652,6 +653,7 @@ def registered_artifacts_for_campaign(
 def artifacts_for_profile(
     campaign_root: Path, profile_name: str
 ) -> tuple[Artifact, ...]:
+    """Return the artifacts required by one reproduction profile."""
     return (
         *artifacts_for_campaign(campaign_root),
         *registered_artifacts_for_campaign(campaign_root.resolve(), profile_name),
@@ -659,6 +661,7 @@ def artifacts_for_profile(
 
 
 def source_manifests_for_campaign(campaign_root: Path) -> dict[str, Path]:
+    """Return source manifests referenced by a campaign result tree."""
     campaign_root = campaign_root.resolve()
     return {
         "shifted_exponential": campaign_root / "shifted_exponential/manifest.json",
@@ -808,6 +811,7 @@ def _artifact_source(identifier: str) -> Path:
 
 
 def scientific_summary() -> dict[str, object]:
+    """Build the compact scientific summary shipped in the article package."""
     ig_rows = []
     for artifact in ARTIFACTS:
         if artifact.identifier.startswith("ig_") and artifact.identifier.endswith(
@@ -994,6 +998,7 @@ def _validated_artifacts(artifacts: Iterable[Artifact]) -> tuple[Artifact, ...]:
 
 
 def validate_package(output: Path) -> dict[str, object]:
+    """Validate a built article package and return its manifest."""
     output = output.resolve()
     manifest_path = output / "provenance" / "article_package_manifest.json"
     payload = require_mapping(
@@ -1023,6 +1028,7 @@ def build_package(
     profile_name: str = "core-1.0.2",
     identity: str = "release-candidate",
 ) -> Path:
+    """Build a validated article package from qualified campaign evidence."""
     if identity not in IDENTITIES:
         raise ValueError(f"unsupported candidate identity: {identity}")
     output = output.resolve()
@@ -1152,6 +1158,7 @@ def replace_package(
 
 
 def main() -> int:
+    """Build, replace, or validate an article package from CLI options."""
     global ARTIFACTS, EXECUTION_SOURCE_ROOTS, SOURCE_MANIFESTS
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)

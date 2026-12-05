@@ -79,6 +79,7 @@ def _release_tags(expected_tag: str, allow_untagged: bool) -> list[str]:
 
 
 def validate_archive(output: Path) -> dict[str, object]:
+    """Validate an existing reproduction archive and return its manifest."""
     manifest_path = output.resolve() / "ARCHIVE_MANIFEST.json"
     payload = require_mapping(
         json.loads(manifest_path.read_text(encoding="utf-8")),
@@ -147,7 +148,6 @@ def _validate_publication_campaign(
     target_release: str,
 ) -> None:
     """Reject a partial or differently identified 1.1 campaign."""
-
     if profile_name != "publication-1.1":
         return
     payload = json.loads(
@@ -185,7 +185,6 @@ def _validate_publication_campaign(
 
 def _complete_archived_campaign_snapshot(staging: Path, created_at: str) -> None:
     """Mark the copied manifest complete without mutating the live campaign."""
-
     path = staging / "campaign/campaign_manifest.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
     stages = payload.setdefault("stages", {})
@@ -215,6 +214,7 @@ def reuse_archive(
     identity: str = "release-candidate",
     target_release: str = "1.1.0",
 ) -> dict[str, object]:
+    """Reuse a validated archived campaign snapshot for a new bundle."""
     campaign = campaign.resolve()
     _validate_publication_campaign(
         campaign,
@@ -262,6 +262,7 @@ def build_archive(  # noqa: C901
     identity: str = "release-candidate",
     target_release: str = "1.1.0",
 ) -> Path:
+    """Build the public reproduction archive from qualified campaign evidence."""
     campaign = campaign.resolve()
     output = output.resolve()
     if not (campaign / "campaign_manifest.json").is_file():
@@ -398,6 +399,7 @@ def build_archive(  # noqa: C901
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Build, reuse, or validate a reproduction archive from CLI options."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campaign", type=Path)
     parser.add_argument("--output", type=Path)

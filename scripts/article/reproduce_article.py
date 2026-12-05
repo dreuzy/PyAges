@@ -138,7 +138,6 @@ def _stage_map(
     The returned graph separates numerical experiments (forward calculations
     and posterior sampling) from post-processing, packaging, and validation.
     """
-
     selected_profile = _profile(profile)
     if expected_tag is None:
         expected_tag = str(selected_profile.get("source_version", RELEASE_TAG))
@@ -560,7 +559,6 @@ def _check_external_evidence(
     archive: Path | None, *, identity: str
 ) -> tuple[dict[str, object], list[str]]:
     """Validate required external evidence before a long campaign starts."""
-
     from scripts.release.validate_external_evidence import validate
 
     report = validate(
@@ -748,7 +746,6 @@ print(json.dumps(failures))
 
 def _check_existing_campaign_contract(output: Path) -> list[str]:
     """Refuse to append current results to an older campaign identity."""
-
     manifest = output / "campaign_manifest.json"
     if not manifest.is_file():
         return []
@@ -784,7 +781,6 @@ def preflight(
     with missing observations, a mismatched environment, or an ambiguous source
     revision.
     """
-
     errors = []
     if not _outside_repository(output):
         errors.append(f"campaign output must be outside the Git repository: {output}")
@@ -996,7 +992,6 @@ def validate_campaign(  # noqa: C901
     it does not turn measured numerical results into scientific qualification
     decisions.
     """
-
     from scripts.release import build_article_package, build_reproduction_archive
 
     output = output.resolve()
@@ -1126,7 +1121,6 @@ def run_campaign(
     Resume mode reuses a stage only when its prior status is successful and all
     declared evidence files still exist.
     """
-
     output.mkdir(parents=True, exist_ok=True)
     manifest_path = output / "campaign_manifest.json"
     manifest = _load_manifest(
@@ -1210,7 +1204,6 @@ def _selected_stages(
 
 def main(argv: list[str] | None = None) -> int:
     """Expose preflight, execution, validation, status, and comparison actions."""
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",

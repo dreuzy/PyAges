@@ -638,6 +638,7 @@ def _report(
 
 
 def main() -> None:
+    """Summarize deterministic and MCMC legacy-compatibility evidence."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_directory", type=Path)
     parser.add_argument("report", type=Path)

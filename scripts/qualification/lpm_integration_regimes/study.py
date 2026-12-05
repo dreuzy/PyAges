@@ -47,7 +47,6 @@ def build_case_table(
     response: PiecewiseLinearResponse,
 ) -> pd.DataFrame:
     """Describe every tested state using physical distribution summaries."""
-
     rows = []
     for case in cases:
         model = _configured_model(case)
@@ -68,7 +67,6 @@ def run_accuracy_validation(
     config: ExperimentConfig,
 ) -> pd.DataFrame:
     """Check production and adaptive paths against exact piecewise integration."""
-
     convolution = Convolution(tracer, config.observation_date)
     convolution.prepare(_configured_model(cases[0]))
     rows: list[dict[str, Any]] = []
@@ -119,7 +117,6 @@ def run_fixed_grid_convergence(
     config: ExperimentConfig,
 ) -> pd.DataFrame:
     """Find worst-phase midpoint-grid errors for three independent responses."""
-
     models = {case.case_id: _configured_model(case) for case in cases}
     widths = case_table.set_index("case_id")["central_90_width_years"].to_dict()
     rows: list[dict[str, Any]] = []
@@ -190,7 +187,6 @@ def build_resolution_requirements(
     config: ExperimentConfig,
 ) -> pd.DataFrame:
     """Extract first tested fixed-grid resolution meeting each target."""
-
     rows: list[dict[str, Any]] = []
     for keys, group in convergence.groupby(["case_id", "model", "regime"], sort=False):
         case_id, model, regime = cast(tuple[str, str, str], keys)
@@ -273,7 +269,6 @@ def _measure(
     maximum_batches: int,
 ) -> tuple[float, int, float]:
     """Return median seconds per operation, batches, and a finite checksum."""
-
     started = time.perf_counter()
     warm_checksum = operation()
     warm_elapsed = time.perf_counter() - started
@@ -350,7 +345,6 @@ def run_repeated_costs(
     config: ExperimentConfig,
 ) -> pd.DataFrame:
     """Time varying-parameter evaluation at each tested accuracy target."""
-
     convolution = Convolution(tracer, config.observation_date)
     convolution.prepare(_configured_model(cases[0]))
     kernel_cache: dict[int, tuple[FixedMidpointKernel, float]] = {}
@@ -447,7 +441,6 @@ def classify_gains(
     config: ExperimentConfig,
 ) -> pd.DataFrame:
     """Attach physical descriptors and explicit gain categories."""
-
     descriptors = case_table.loc[
         :,
         [

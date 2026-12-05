@@ -23,6 +23,11 @@ prevents packages installed in the per-user Python directory from shadowing the
 qualified Conda environment. The Windows reproduction wrappers set it
 automatically.
 
+The JupyterLab tooling pin may receive a security-only patch update without
+changing the recorded scientific core. The 4.6.6 pin replaces 4.6.3 for that
+reason; Python, NumPy, SciPy, pandas, and the other numerical campaign inputs
+remain unchanged.
+
 `bootstrap-constraints.txt` pins `pip`, `setuptools`, and `wheel`. These tools
 create, install, and build the application environment, so qualifying them
 avoids silently using whichever versions happened to ship with a local Python

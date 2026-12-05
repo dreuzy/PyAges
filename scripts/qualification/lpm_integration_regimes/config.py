@@ -45,7 +45,6 @@ class ExperimentConfig:
     @classmethod
     def quick(cls) -> ExperimentConfig:
         """Return a small wiring check that is not scientific evidence."""
-
         return cls(
             fixed_grid_intervals=(200, 1_000, 5_000),
             target_relative_errors=(1.0e-2,),
@@ -67,14 +66,12 @@ class ExperimentConfig:
 
     def validate(self) -> None:
         """Reject configurations that cannot support the stated comparisons."""
-
         self._validate_grid_design()
         self._validate_timing_design()
         self._validate_numerical_thresholds()
 
     def _validate_grid_design(self) -> None:
         """Validate fixed-grid sizes, error targets, and phase count."""
-
         intervals = self.fixed_grid_intervals
         if not intervals or any(value < 10 for value in intervals):
             raise ValueError("fixed-grid interval counts must be at least 10")
@@ -89,7 +86,6 @@ class ExperimentConfig:
 
     def _validate_timing_design(self) -> None:
         """Validate repeated-cost timing controls."""
-
         if self.timing_repeat < 1 or self.timing_proposal_count < 1:
             raise ValueError("timing counts must be positive")
         if self.timing_minimum_seconds < 0.0 or self.timing_maximum_batches < 1:
@@ -97,7 +93,6 @@ class ExperimentConfig:
 
     def _validate_numerical_thresholds(self) -> None:
         """Validate adaptive-integration and gain thresholds."""
-
         if self.adaptive_relative_tolerance <= 0.0:
             raise ValueError("adaptive relative tolerance must be positive")
         if self.adaptive_absolute_tolerance <= 0.0:

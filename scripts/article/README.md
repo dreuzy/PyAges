@@ -22,6 +22,12 @@ python -m scripts.article.reproduce_article --help
 python -m scripts.article.run_full --help
 ```
 
+One-off audit and post-processing commands require their external evidence to
+be named explicitly. For example, pass `--article` to
+`audit_ploemeur_article_nonregression`. Shifted-exponential geometry defaults
+to `$PYAGES_RUNS_DIR/article-1.0.2/shifted_exponential`; when the environment
+variable is unset, it uses `~/pyages-runs`.
+
 The same map is published in the
 [article-simulation reference](../../docs/reference/article-simulations.md),
 with the campaign stages and their hydrological roles.

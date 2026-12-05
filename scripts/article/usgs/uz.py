@@ -55,7 +55,6 @@ def _write_csv(path: Path, rows: Iterable[Mapping[str, object]]) -> None:
 
 def positive_uz_cases(campaign: Path) -> list[tuple[Path, dict[str, Any]]]:
     """Return source cases containing at least one positive UZ travel time."""
-
     rows = []
     for path in sorted((campaign / "inputs" / "cases").glob("*/case.json")):
         case = json.loads(path.read_text(encoding="utf-8"))
@@ -97,7 +96,6 @@ def transform_case(
     source_case: Mapping[str, Any], *, offset: float, variant: str
 ) -> tuple[dict[str, Any], list[dict[str, object]]]:
     """Apply one UZ timing policy without changing saturated-age parameters."""
-
     case = copy.deepcopy(dict(source_case))
     changes: list[dict[str, object]] = []
     for observation in case["observations"]:
