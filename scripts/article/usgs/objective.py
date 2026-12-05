@@ -46,6 +46,7 @@ RELATIVE_FLOOR = 1.0e-12
 RELATIVE_LAPLACE_SCALE = 0.02
 MAX_RHAT = 1.10
 MIN_ESS = 100.0
+MAX_CONVOLUTION_ERROR_REJECTIONS = 0
 
 
 def json_value(value: object) -> object:
@@ -282,6 +283,7 @@ def run_chain(task: Mapping[str, object]) -> dict[str, object]:
             derive_moments=False,
             proposal_kind="componentwise",
             componentwise_source="model",
+            max_convolution_error_rejections=MAX_CONVOLUTION_ERROR_REJECTIONS,
         )
     elif stage == "production":
         covariance_rows = cast(Sequence[Sequence[float]], task["proposal_covariance"])
@@ -302,6 +304,7 @@ def run_chain(task: Mapping[str, object]) -> dict[str, object]:
             proposal_kind="correlated",
             proposal_covariance=covariance,
             proposal_multiplier=float(cast(Any, task["proposal_multiplier"])),
+            max_convolution_error_rejections=MAX_CONVOLUTION_ERROR_REJECTIONS,
         )
     else:
         raise ValueError(stage)

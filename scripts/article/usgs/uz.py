@@ -2,7 +2,13 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Build the deterministic unsaturated-zone overlay for the USGS campaign."""
+"""Build the deterministic unsaturated-zone overlay for the USGS campaign.
+
+Unsaturated-zone (UZ) travel time delays a tracer before it reaches the water
+table; it is therefore distinct from saturated groundwater age.  This module
+preserves the physical delay reported by the source while creating explicit
+effective-delay variants for the discretized forward calculation.
+"""
 
 from __future__ import annotations
 
@@ -48,6 +54,8 @@ def _write_csv(path: Path, rows: Iterable[Mapping[str, object]]) -> None:
 
 
 def positive_uz_cases(campaign: Path) -> list[tuple[Path, dict[str, Any]]]:
+    """Return source cases containing at least one positive UZ travel time."""
+
     rows = []
     for path in sorted((campaign / "inputs" / "cases").glob("*/case.json")):
         case = json.loads(path.read_text(encoding="utf-8"))
@@ -88,6 +96,8 @@ def _active_cohort(case: Mapping[str, Any]) -> str:
 def transform_case(
     source_case: Mapping[str, Any], *, offset: float, variant: str
 ) -> tuple[dict[str, Any], list[dict[str, object]]]:
+    """Apply one UZ timing policy without changing saturated-age parameters."""
+
     case = copy.deepcopy(dict(source_case))
     changes: list[dict[str, object]] = []
     for observation in case["observations"]:
@@ -95,12 +105,18 @@ def transform_case(
         code = _treatment(observation["uz_treatment"])
         original_apply = bool(observation["apply_uz"])
         observation["uz_years_physical"] = years
+        observation["uz_years_effective"] = years
+        observation["uz_rounding_rule"] = "none"
         observation["uz_grid_phase_offset_years"] = 0.0
         if years <= 0.0:
             action = "zero_duration_unchanged"
         elif code in ACTIVE_TREATMENTS:
             observation["apply_uz"] = True
             observation["uz_years"] = years + offset
+            observation["uz_years_effective"] = years + offset
+            observation["uz_rounding_rule"] = (
+                "physical_plus_grid_phase_offset" if offset != 0.0 else "physical_value"
+            )
             observation["uz_grid_phase_offset_years"] = offset
             action = "activated_constant" if code == "-99" else "kept_parameter_active"
         elif code in INACTIVE_TREATMENTS:

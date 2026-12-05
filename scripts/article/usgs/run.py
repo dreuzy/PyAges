@@ -63,9 +63,17 @@ BURN_IN = 0.20
 THINNING = 5
 PROPOSAL_REDUCTION = 0.25
 PRIMES = (2, 3, 5, 7, 11, 13)
+OBJECTIVE_ABS_TOL = 1.0e-6
+OBJECTIVE_REL_TOL = 1.0e-4
 
 CASES: tuple[str, ...] = ()
 CATEGORIES: dict[str, str] = {}
+
+
+def archive_objective_reconciled(reported: float, recomputed: float) -> bool:
+    """Apply the campaign's published-objective reconciliation tolerance."""
+    tolerance = OBJECTIVE_ABS_TOL + OBJECTIVE_REL_TOL * max(1.0, abs(reported))
+    return bool(abs(recomputed - reported) <= tolerance)
 
 
 def utc_now() -> str:
@@ -215,6 +223,12 @@ def rms(values: np.ndarray) -> float:
 
 
 def run_direct_case(key: str) -> dict[str, object]:
+    """Evaluate published LPM coordinates without fitting them again.
+
+    This isolates forward-model agreement: differences are expressed in units
+    of each tracer's stated observational uncertainty.
+    """
+
     target = CAMPAIGN / "results" / key / "direct" / "result.json"
     if target.is_file():
         return json.loads(target.read_text(encoding="utf-8"))
@@ -257,6 +271,13 @@ def run_direct_case(key: str) -> dict[str, object]:
                 "pyages_modeled": float(mod),
                 "pyages_minus_archived_sigma": float(delta),
                 "uz_years": float(item.get("uz_years", 0.0)),
+                "uz_years_physical": float(
+                    item.get("uz_years_physical", item.get("uz_years", 0.0))
+                ),
+                "uz_years_effective": float(
+                    item.get("uz_years_effective", item.get("uz_years", 0.0))
+                ),
+                "uz_rounding_rule": str(item.get("uz_rounding_rule", "none")),
                 "apply_uz": bool(item.get("apply_uz", False)),
                 "uz_treatment": str(item.get("uz_treatment", "")),
             }
@@ -265,6 +286,11 @@ def run_direct_case(key: str) -> dict[str, object]:
     tracer_path.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(tracer_rows).to_csv(tracer_path, index=False, float_format="%.17g")
     case_path, input_variant = input_case_path(key)
+    tracerlpm_reported_chi_square = float(case["published_chi_square"])
+    archive_recomputed_chi_square = float(np.sum(np.square(archived_residual)))
+    pyages_chi_square_at_published_parameters = float(np.sum(np.square(residual)))
+    reference_composite = bool(case.get("reference_composite_non_replayable", False))
+    forward_equivalent = bool(rms(difference) <= 0.25)
     payload = {
         "candidate_key": key,
         "status": "success",
@@ -273,11 +299,28 @@ def run_direct_case(key: str) -> dict[str, object]:
         "input_case_sha256": sha256_file(case_path),
         "published_parameters": published,
         "published_pyages_scores": reference.score_parameters(problem, published),
+        "tracerlpm_reported_chi_square": tracerlpm_reported_chi_square,
+        "archive_recomputed_chi_square": archive_recomputed_chi_square,
+        "pyages_chi_square_at_published_parameters": (
+            pyages_chi_square_at_published_parameters
+        ),
+        "archive_objective_reconciled": archive_objective_reconciled(
+            tracerlpm_reported_chi_square,
+            archive_recomputed_chi_square,
+        ),
         "pyages_residual_rms_sigma": rms(residual),
         "archived_residual_rms_sigma": rms(archived_residual),
         "pyages_minus_archived_rms_sigma": rms(difference),
         "pyages_minus_archived_max_abs_sigma": float(np.max(np.abs(difference))),
-        "forward_equivalence_0p25_sigma": bool(rms(difference) <= 0.25),
+        "reference_composite_non_replayable": reference_composite,
+        "forward_equivalence_0p25_sigma": forward_equivalent,
+        "forward_validation_status": (
+            "reference_composite_non_replayable"
+            if reference_composite
+            else "equivalent_0p25_sigma"
+            if forward_equivalent
+            else "direct_mismatch"
+        ),
         "tracer_comparison_file": tracer_path.relative_to(CAMPAIGN).as_posix(),
         "target_sha256": problem.target_signature().sha256,
     }
@@ -555,6 +598,8 @@ def analyze_case(key: str) -> dict[str, object]:
 
 
 def run_mcmc_case(key: str) -> dict[str, object]:
+    """Estimate one case's groundwater-age parameters with six seeded chains."""
+
     target = CAMPAIGN / "results" / key / "analysis" / "result.json"
     if target.is_file():
         return json.loads(target.read_text(encoding="utf-8"))

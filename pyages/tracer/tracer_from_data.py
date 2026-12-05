@@ -48,6 +48,8 @@ from pyages._plotting import create_figure, finalize_figure
 from pyages.config.runtime import DisplayOptions
 from pyages.tracer._recharge_history import load_recharge_history
 from pyages.tracer.config import (
+    ChronicleOldestPolicy,
+    ChronicleSampling,
     TracerQualification,
     load_tracer_config,
     qualification_is_recommended,
@@ -58,7 +60,7 @@ from pyages.tracer.response_scale import uniform_response_scale
 if TYPE_CHECKING:
     from pyages.tracer.extensions import TracerProvenance
 
-TRACER_SCIENTIFIC_SIGNATURE_VERSION = 1
+TRACER_SCIENTIFIC_SIGNATURE_VERSION = 2
 
 
 def _finite_float_hex(value: object, *, context: str) -> str:
@@ -123,6 +125,8 @@ class TracerScientificSignature:
     chronicle_size: int
     chronicle_dates_sha256: str | None
     chronicle_values_sha256: str | None
+    chronicle_sampling: ChronicleSampling
+    outside_oldest: ChronicleOldestPolicy
 
     @property
     def sha256(self) -> str:
@@ -187,7 +191,14 @@ class Tracer:
 
     """
 
-    def __init__(self, dir_tracer: Path | str, name: str = "") -> None:
+    def __init__(
+        self,
+        dir_tracer: Path | str,
+        name: str = "",
+        *,
+        sampling: ChronicleSampling | None = None,
+        outside_oldest: ChronicleOldestPolicy | None = None,
+    ) -> None:
         """Build a tracer from its configuration and recharge data.
 
         For ``name="cfc11"``, ``dir_tracer`` designates the directory containing
@@ -217,6 +228,19 @@ class Tracer:
         root = Path(dir_tracer)
         config = load_tracer_config(root / name / f"{name}.yaml", name)
 
+        selected_sampling = config.sampling if sampling is None else sampling
+        if selected_sampling not in ("linear", "left_cell"):
+            raise _tracer_errors.TracerConfigError(
+                f"Tracer {name}: sampling must be 'linear' or 'left_cell'"
+            )
+        selected_oldest = (
+            config.outside_oldest if outside_oldest is None else outside_oldest
+        )
+        if selected_oldest not in ("zero", "extend_oldest"):
+            raise _tracer_errors.TracerConfigError(
+                f"Tracer {name}: outside_oldest must be 'zero' or 'extend_oldest'"
+            )
+
         self._data_directory = root
         self._provenance: TracerProvenance | None = None
         self._scientific_scope = deepcopy(config.scientific_scope)
@@ -230,6 +254,8 @@ class Tracer:
         self.__geoproduction_rate = config.production_rate or 0.0
         self.__decay_enabled = config.decay_rate is not None
         self.__decay_rate = config.decay_rate or 0.0
+        self.__chronicle_sampling: ChronicleSampling = selected_sampling
+        self.__outside_oldest: ChronicleOldestPolicy = selected_oldest
         datemin = config.datemin
         datemax = config.datemax
         self.__recharge_chronicle_file: pd.DataFrame | None = None
@@ -278,6 +304,21 @@ class Tracer:
     def unit(self) -> str:
         """Return the unit in which this tracer's concentration is expressed."""
         return self.__unit
+
+    @property
+    def chronicle_sampling(self) -> ChronicleSampling:
+        """Return how dated recharge values are sampled between knots."""
+        return self.__chronicle_sampling
+
+    @property
+    def outside_oldest(self) -> ChronicleOldestPolicy:
+        """Return the response used before the oldest recharge-history date."""
+        return self.__outside_oldest
+
+    @property
+    def extends_oldest(self) -> bool:
+        """Whether the oldest recharge value continues into the remote past."""
+        return self.__outside_oldest == "extend_oldest"
 
     @property
     def name(self) -> str:
@@ -428,6 +469,8 @@ class Tracer:
             chronicle_size=chronicle_size,
             chronicle_dates_sha256=chronicle_dates_sha256,
             chronicle_values_sha256=chronicle_values_sha256,
+            chronicle_sampling=self.__chronicle_sampling,
+            outside_oldest=self.__outside_oldest,
         )
 
     def __check_date_range(self, date: float | npt.NDArray[np.float64]) -> bool:
@@ -446,6 +489,23 @@ class Tracer:
         dates = np.asarray(date, dtype=float)
         return bool(np.all((dates >= self.datemin) & (dates <= self.datemax)))
 
+    def __sample_chronicle(
+        self,
+        dates: npt.NDArray[np.float64],
+        history_dates: npt.NDArray[np.float64],
+        history_values: npt.NDArray[np.float64],
+    ) -> npt.NDArray[np.float64]:
+        """Sample in-range dates with the selected interpolation convention."""
+        if self.__chronicle_sampling == "linear":
+            if self.__recharge_chronicle_interp is None:
+                raise _tracer_errors.TracerDataError(
+                    f"Tracer {self.__name} has no recharge interpolator"
+                )
+            return np.asarray(self.__recharge_chronicle_interp(dates), dtype=float)
+        indices = np.searchsorted(history_dates, dates, side="right") - 1
+        indices = np.clip(indices, 0, len(history_values) - 1)
+        return np.asarray(history_values[indices], dtype=float)
+
     def __recharge_concentration(
         self,
         date: float | npt.NDArray[np.float64],
@@ -453,10 +513,11 @@ class Tracer:
     ) -> npt.NDArray[np.float64]:
         """Return the concentration that entered the water at recharge.
 
-        A chronicle is interpolated between its measured dates. Dates outside
-        the measured period contribute zero: the code does not invent a value by
-        extending the first or last measurement. A constant recharge returns the
-        configured value, and a tracer without recharge input returns zero.
+        A chronicle follows the explicitly selected sampling policy. ``linear``
+        interpolates between knots, whereas ``left_cell`` keeps the value at a
+        knot constant until the next knot. Dates newer than the final knot
+        contribute zero. Dates older than the first knot contribute either zero
+        or the oldest value according to ``outside_oldest``.
 
         ``time`` is used only to create an output of the appropriate shape for
         constant or absent recharge.
@@ -468,14 +529,35 @@ class Tracer:
                     f"Tracer {self.__name} has no recharge interpolator"
                 )
             dates = np.asarray(date, dtype=float)
+            chronicle = self.__recharge_chronicle_file
+            if chronicle is None:
+                raise _tracer_errors.TracerDataError(
+                    f"Tracer {self.__name} has no recharge chronicle"
+                )
+            history_dates = chronicle.iloc[:, 0].to_numpy(dtype=float)
+            history_values = chronicle.iloc[:, 1].to_numpy(dtype=float)
+
             if self.__check_date_range(dates):
-                return np.asarray(chronicle_interp(dates), dtype=float)
+                return self.__sample_chronicle(
+                    dates,
+                    history_dates,
+                    history_values,
+                )
             valid_mask = (dates >= self.datemin) & (dates <= self.datemax)
             if dates.ndim == 0:
+                if dates < self.datemin and self.extends_oldest:
+                    return np.asarray(history_values[0], dtype=float)
                 return np.asarray(0.0, dtype=float)
             result = np.zeros_like(dates, dtype=float)
             if valid_mask.any():
-                result[valid_mask] = chronicle_interp(dates[valid_mask])
+                result[valid_mask] = self.__sample_chronicle(
+                    dates[valid_mask],
+                    history_dates,
+                    history_values,
+                )
+            if self.extends_oldest:
+                oldest_mask = dates < self.datemin
+                result[oldest_mask] = history_values[0]
             return result
         if self.__has_constant_recharge:
             return self.__recharge_constant * np.ones_like(time, dtype=float)

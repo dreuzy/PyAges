@@ -275,6 +275,51 @@ def test_data_backed_tracer_accepts_the_infinite_age_integration_limit() -> None
     assert tracer.get_concentration(-np.inf, np.inf) == pytest.approx(0.0)
 
 
+def _write_policy_tracer(root: Path, *, yaml_policy: bool = False) -> Path:
+    tracer = root / "policy"
+    tracer.mkdir(parents=True)
+    lines = ["unit: test", "recharge: true"]
+    if yaml_policy:
+        lines.extend(["sampling: left_cell", "outside_oldest: extend_oldest"])
+    (tracer / "policy.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (tracer / "recharge.csv").write_text(
+        "date,concentration\n2000,10\n2001,20\n2002,30\n",
+        encoding="utf-8",
+    )
+    return root
+
+
+def test_chronicle_policies_are_explicit_and_change_the_signature(tmp_path) -> None:
+    root = _write_policy_tracer(tmp_path / "tracers")
+    modern = Tracer(root, "policy")
+    legacy = Tracer(
+        root,
+        "policy",
+        sampling="left_cell",
+        outside_oldest="extend_oldest",
+    )
+
+    assert modern.get_concentration(2000.5, 0.0) == pytest.approx(15.0)
+    assert legacy.get_concentration(2000.5, 0.0) == pytest.approx(10.0)
+    assert modern.get_concentration(1900.0, 0.0) == pytest.approx(0.0)
+    assert legacy.get_concentration(1900.0, 0.0) == pytest.approx(10.0)
+    assert legacy.get_concentration(2003.0, 0.0) == pytest.approx(0.0)
+    assert legacy.extends_oldest is True
+    assert modern.scientific_signature().sha256 != legacy.scientific_signature().sha256
+
+
+def test_chronicle_policies_can_be_declared_in_yaml(tmp_path) -> None:
+    root = _write_policy_tracer(tmp_path / "tracers", yaml_policy=True)
+    tracer = Tracer(root, "policy")
+
+    assert tracer.chronicle_sampling == "left_cell"
+    assert tracer.outside_oldest == "extend_oldest"
+    assert tracer.get_concentration(np.array([1990.0, 2000.5]), 0.0).tolist() == [
+        10.0,
+        10.0,
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Golden test (reference value / non-regression)
 # ---------------------------------------------------------------------------

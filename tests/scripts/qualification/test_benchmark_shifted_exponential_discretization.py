@@ -6,15 +6,21 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import replace
 
 import numpy as np
+import pytest
 
 from pyages.convolution import Convolution
 from pyages.lpm import build_lpm
 from pyages.tracer import build_tracer
+from scripts.qualification import (
+    benchmark_shifted_exponential_discretization as benchmark,
+)
 from scripts.qualification.benchmark_shifted_exponential_discretization import (
+    EXPECTED_ARTIFACT_PATHS,
     ExperimentConfig,
     _prepared_simpson_exponential_sweep,
     adaptive_expectation,
@@ -22,6 +28,7 @@ from scripts.qualification.benchmark_shifted_exponential_discretization import (
     run_affine_case,
     run_experiment,
     tracer_response_curve,
+    write_manifest,
 )
 from scripts.qualification.independent_shifted_exponential_grid import (
     analytical_reference as independent_analytical_reference,
@@ -123,6 +130,82 @@ def test_adaptive_reference_matches_cfc11_pyages_at_narrow_scale() -> None:
     assert tail_bound < 1.0e-9
 
 
+def test_experiment_refuses_to_mix_results_in_nonempty_output(tmp_path) -> None:
+    sentinel = tmp_path / "existing.txt"
+    sentinel.write_text("keep\n", encoding="utf-8")
+
+    with pytest.raises(FileExistsError, match="output directory is not empty"):
+        run_experiment(tmp_path, ExperimentConfig.quick())
+
+    assert sentinel.read_text(encoding="utf-8") == "keep\n"
+
+
+def test_failed_experiment_does_not_publish_partial_output(
+    monkeypatch, tmp_path
+) -> None:
+    output = tmp_path / "evidence"
+
+    def fail_after_first_artifact(*unused_args, **unused_kwargs):
+        raise RuntimeError("injected failure")
+
+    monkeypatch.setattr(benchmark, "run_cfc11_case", fail_after_first_artifact)
+
+    with pytest.raises(RuntimeError, match="injected failure"):
+        run_experiment(output, ExperimentConfig.quick())
+
+    assert not output.exists()
+    assert not tuple(tmp_path.glob(".evidence.staging-*"))
+
+
+def test_successful_experiment_atomically_publishes_staging_directory(
+    monkeypatch, tmp_path
+) -> None:
+    output = tmp_path / "evidence"
+
+    def write_minimal_evidence(staging, unused_config):
+        (staging / "complete.txt").write_text("complete\n", encoding="utf-8")
+        return {"status": "PASS"}
+
+    monkeypatch.setattr(
+        benchmark, "_run_experiment_in_directory", write_minimal_evidence
+    )
+
+    result = run_experiment(output, ExperimentConfig.quick())
+
+    assert result == {"status": "PASS"}
+    assert (output / "complete.txt").read_text(encoding="utf-8") == "complete\n"
+    assert not tuple(tmp_path.glob(".evidence.staging-*"))
+
+
+def test_manifest_hashes_every_declared_artifact(tmp_path) -> None:
+    for index, relative in enumerate(EXPECTED_ARTIFACT_PATHS):
+        artifact = tmp_path / relative
+        artifact.parent.mkdir(parents=True, exist_ok=True)
+        artifact.write_text(f"artifact {index}\n", encoding="utf-8")
+
+    write_manifest(tmp_path, ExperimentConfig.quick())
+
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["schema_version"] == 2
+    assert set(manifest["artifacts"]) == set(manifest["artifacts_sha256"])
+    assert set(manifest["artifacts"]) == set(manifest["artifact_bytes"])
+    assert {
+        "scripts/qualification/benchmark_shifted_exponential_discretization.py",
+        "scripts/qualification/shifted_discretization/config.py",
+        "scripts/qualification/shifted_discretization/numerics.py",
+        "scripts/qualification/shifted_discretization/cases.py",
+        "scripts/qualification/shifted_discretization/timing.py",
+        "scripts/qualification/shifted_discretization/plotting.py",
+        "scripts/qualification/shifted_discretization/reporting.py",
+        "scripts/qualification/shifted_discretization/evidence.py",
+    }.issubset(manifest["code"])
+    for relative, expected_hash in manifest["artifacts_sha256"].items():
+        artifact = tmp_path / relative
+        assert hashlib.sha256(artifact.read_bytes()).hexdigest() == expected_hash
+        assert artifact.stat().st_size == manifest["artifact_bytes"][relative]
+
+
+@pytest.mark.extensive
 def test_minimal_experiment_writes_report_tables_and_figures(tmp_path) -> None:
     config = replace(
         ExperimentConfig.quick(),
@@ -190,6 +273,14 @@ def test_minimal_experiment_writes_report_tables_and_figures(tmp_path) -> None:
     )
     summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
     assert summary["status"] == "PASS"
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["schema_version"] == 2
+    assert set(manifest["artifacts"]) == set(manifest["artifacts_sha256"])
+    assert set(manifest["artifacts"]) == set(manifest["artifact_bytes"])
+    for relative, expected_hash in manifest["artifacts_sha256"].items():
+        artifact = tmp_path / relative
+        assert hashlib.sha256(artifact.read_bytes()).hexdigest() == expected_hash
+        assert artifact.stat().st_size == manifest["artifact_bytes"][relative]
     report = (tmp_path / "REPORT.md").read_text(encoding="utf-8")
     assert "aliasing de la grille régulière" in report
     timing = np.genfromtxt(

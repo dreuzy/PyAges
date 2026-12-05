@@ -11,7 +11,12 @@ import pandas as pd
 import pytest
 
 from scripts.article.usgs.assemble import assemble_results
-from scripts.article.usgs.run import configure, direct_starts, write_run_documents
+from scripts.article.usgs.run import (
+    archive_objective_reconciled,
+    configure,
+    direct_starts,
+    write_run_documents,
+)
 
 
 def _registry(root: Path) -> list[str]:
@@ -67,6 +72,13 @@ def test_six_direct_starts_are_deterministic() -> None:
         for row in first
         for name, (low, high) in ranges.items()
     )
+
+
+def test_archive_objective_reconciliation_uses_campaign_tolerance() -> None:
+    assert archive_objective_reconciled(0.1, 0.1001005)
+    assert archive_objective_reconciled(10.0, 10.0010005)
+    assert not archive_objective_reconciled(0.1, 0.100102)
+    assert not archive_objective_reconciled(10.0, 10.001002)
 
 
 def test_assembler_copies_results_and_refuses_divergence(tmp_path: Path) -> None:

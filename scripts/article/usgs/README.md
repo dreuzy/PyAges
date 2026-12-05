@@ -73,3 +73,56 @@ The historical reference run had 1,138 direct successes, 1,137 MCMC successes,
 one preserved MCMC failure (`CVALPAS1-05__L1085`) and 13,644 completed pilot and
 production chains. A new fully successful run (1,138 MCMC successes) is also a
 valid completed campaign.
+
+`run_legacy_compatibility_mcmc.py` is a separate audit extension for 195
+corrected historical-compatibility cases. It is not exposed by the stable
+`python -m scripts.article.usgs` interface and is not a stage of
+`publication-1.1`.
+
+## Verification without another complete rerun
+
+The historical reference campaign has already been calculated in full.
+Repeating all MCMC chains is useful only after a scientific input or protocol
+change, or when a new release must carry fresh evidence from its exact tagged
+source. A documentation, packaging, or orchestration change should instead use
+this verification ladder:
+
+Run every level from the qualified article environment with
+`PYTHONNOUSERSITE=1`. If that setting makes NumPy or another pinned dependency
+unavailable, the active interpreter is not suitable for release evidence.
+
+1. Check the command contracts and source hashes:
+
+   ```console
+   python -m pytest -q tests/scripts/article/usgs tests/scripts/article/test_article_campaign.py
+   ```
+
+2. Reconstruct the complete 1,138-case input population and its UZ overlay:
+
+   ```console
+   python -m pytest -q --run-extensive tests/scripts/article/usgs/test_sources_and_prepare.py
+   ```
+
+3. Exercise the installed command path on a new external directory without
+   launching the complete MCMC workload:
+
+   ```console
+   python -m scripts.article.usgs prepare --campaign D:/campaigns/usgs-program-check --skip-forward-validation
+   python -m scripts.article.usgs run --campaign D:/campaigns/usgs-program-check --max-cases 1 --smoke
+   python -m scripts.article.usgs validate --campaign D:/campaigns/usgs-program-check --level prepared
+   ```
+
+The smoke run constructs a real PyAges problem from the frozen database,
+checks the six deterministic starting points and evaluates the published
+coordinates. It does not claim MCMC completion. When a previous raw campaign
+is available, the stronger non-recomputing check is:
+
+```console
+python -m scripts.article.usgs validate --campaign D:/campaigns/usgs-complete --level publication
+```
+
+That final validator requires all 1,138 direct terminal results, all 1,138
+MCMC terminal records, the retained chains and the UZ forward validation. If
+no such raw campaign exists for the exact release commit, run the complete
+campaign once after code freeze; repeated full development runs add cost but
+do not strengthen the release identity.

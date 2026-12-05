@@ -134,6 +134,38 @@ The packaged tritium chronicle starts in 1957.5. Studies needing older recharge
 must supply and justify a pre-chronicle tritium input instead of assuming that
 the generic builder can reconstruct it.
 
+## Historical TracerLPM compatibility
+
+Historical TracerLPM archives used numerical conventions that differ from the
+default continuous PyAges calculation. Select them explicitly; do not modify a
+study-wide default silently:
+
+```python
+from pyages.convolution import Convolution, ConvolutionSettings
+from pyages.tracer import build_tracer
+
+tracer = build_tracer(
+    "3H",
+    sampling="left_cell",
+    outside_oldest="extend_oldest",
+)
+settings = ConvolutionSettings(integration_backend="legacy_tracerlpm_dm")
+compatibility = Convolution(tracer, date=2010.0, grid_settings=settings)
+```
+
+`left_cell` keeps the value at a history knot constant until the next knot.
+`extend_oldest` continues the oldest value into the remote past and therefore
+sets `window_mass` to one for supported non-negative-age models. The
+`legacy_tracerlpm_dm` backend additionally reproduces the model-specific DM
+grid, date flooring, midpoint response and stopping rule documented for
+TracerLPM 1.1. It is a reproducibility backend, not a replacement for the
+default continuous definition.
+
+These three choices are recorded in tracer and calibration target signatures.
+When a vadose-zone delay is involved, archive its physical value, its effective
+value after any grid phasing, the rounding rule, and whether it was applied to
+each tracer.
+
 ## Numerical controls
 
 ```python

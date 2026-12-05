@@ -847,6 +847,8 @@ recharge: true                      # Load from recharge.csv
 | `production_rate` | number | No | Geoproduction rate |
 | `datemin` | number | No | Minimum valid date |
 | `datemax` | number | No | Maximum valid date |
+| `sampling` | enum | No | Recharge-history sampling: `linear` (default) or historical constant cells `left_cell` |
+| `outside_oldest` | enum | No | Before the oldest knot: `zero` (default) or explicit `extend_oldest` compatibility policy |
 | `scientific_scope` | mapping | No | Human-readable model, included processes, exclusions, and sources; exposed defensively by `Tracer.scientific_scope` |
 
 For a recharge contribution, use either `recharge: true` or
@@ -857,6 +859,11 @@ Scientific numeric fields must be finite and cannot be YAML booleans.
 `recharge` must itself be the boolean `true` or `false`: quoted text such as
 `"false"` is rejected rather than treated as true. When both dates are given,
 `datemin` must be strictly smaller than `datemax`.
+
+The two history policies are part of the tracer's scientific signature. Use
+`left_cell` with `extend_oldest` only when a source model or archived workflow
+defines those conventions explicitly; PyAges does not infer them from the
+tracer name.
 
 Qualification metadata does not change the response equation. Catalogue
 visibility and warnings are derived from it: `qualified` and `idealized` are

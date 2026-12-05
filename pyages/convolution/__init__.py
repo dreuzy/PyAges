@@ -21,6 +21,12 @@ resolution, represented probability mass, or cache reuse.
 from pyages.convolution.continuous_integration import ConvolutionDiagnostics
 from pyages.convolution.convolution import Convolution
 from pyages.convolution.errors import ConvolutionError
+from pyages.convolution.legacy_tracerlpm import (
+    LegacyTracerLpmCellResult,
+    LegacyTracerLpmDmResult,
+    convolve_legacy_tracerlpm_cells,
+    convolve_legacy_tracerlpm_dm,
+)
 from pyages.convolution.multi_tracer import ConvolutionTracers
 from pyages.convolution.settings import (
     DEFAULT_CONVOLUTION_SETTINGS,
@@ -36,4 +42,8 @@ __all__ = [
     "ConvolutionTracers",
     "DEFAULT_CONVOLUTION_SETTINGS",
     "PreparedTracerGrid",
+    "LegacyTracerLpmDmResult",
+    "LegacyTracerLpmCellResult",
+    "convolve_legacy_tracerlpm_cells",
+    "convolve_legacy_tracerlpm_dm",
 ]

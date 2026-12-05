@@ -1,0 +1,148 @@
+# Article simulation map
+
+The article workflow is organized around reproducible scientific campaigns,
+not around the implementation classes in `pyages`. This page identifies the
+stable entry points, the hydrological question attached to each calculation,
+and the rule used to decide when a campaign needs its own subdirectory.
+
+## Directory rule
+
+The current layout is intentional:
+
+```text
+scripts/article/
+├── reproduce_article.py       complete, profiled campaign
+├── run_case.py                historical case registry
+├── run_full.py                one focused manuscript case
+├── run_*.py                   stable single-file case runners
+├── postprocess_*.py           derived products from completed runs
+├── audit_*.py and build_*.py  checks and publication products
+└── usgs/                      multi-module campaign with its own lifecycle
+```
+
+A script remains at the root when it is a stable command or a self-contained
+case runner. A subdirectory is justified when a campaign has several
+cooperating modules, its own prepare/run/assemble/validate lifecycle, or its
+own machine-readable contracts. `usgs/` meets those criteria; the individual
+Holten, Ploemeur, and shifted-exponential runners do not currently need one
+directory each.
+
+This avoids two problems: breaking module paths already recorded in manifests
+and tests, and separating a scientific case from the post-processing that
+interprets it. If a root runner later grows into several modules, its existing
+module path must remain as a compatibility entry point.
+
+## Stable entry points
+
+| Command | Use | What it does not establish |
+| --- | --- | --- |
+| `python -m scripts.article.reproduce_article` | Complete campaign selected from `article/reproduction_profiles.yaml` | Scientific acceptance beyond the qualification rules of each stage |
+| `python -m scripts.article.run_full` | Fresh, focused rerun of one manuscript case | A complete publication archive |
+| `python -m scripts.article.run_case` | List cases and inspect the optional historical inventory | Validity of a newly calculated campaign |
+| `python -m scripts.article.usgs` | Portable USGS prepare/run/assemble/validate lifecycle | Validation of evidence outside the selected USGS contract |
+
+`preflight`, `run`, `resume`, `status`, and `validate` are distinct operations.
+In particular, `validate` checks the campaign records and expected artifacts;
+it does not replace hydrological interpretation or convergence review.
+
+## Scientific campaign map
+
+| Campaign or stage family | Principal module | Hydrological purpose |
+| --- | --- | --- |
+| `forward`, `tracerlpm` | `validation.tracerlpm.benchmark.scripts.compare_pyages`, `run_tracerlpm_article_campaign.py` | Compare tracer convolution results with an independent forward calculation and with TracerLPM |
+| `objective_*` | TracerLPM benchmark modules under `validation/` | Test whether L1 or L2 objective choice changes the inferred groundwater-age solution |
+| `shifted_exponential`, `shifted_geometry`, `shifted_discretization` | `run_final_shifted_exponential.py` and `postprocess_shifted_exponential_*.py` | Recover mean transit time and the young-water delay, then test posterior geometry and time discretization |
+| `holten_h4`, `holten_prior` | `run_final_holten_h4.py`, `run_holten_prior_robustness.py` | Infer four age fractions from complementary tracers and quantify sensitivity to the compositional prior |
+| `ploemeur_shifted`, `ploemeur_ig`, `ploemeur_uncertainty` | `run_ploemeur_*.py` | Compare transit-time models and observational-error assumptions for the Ploemeur wells |
+| `usgs_*` | `scripts.article.usgs` | Reconstruct and run the USGS/TracerLPM groundwater-age database through a portable, contract-based workflow |
+| `dream_validate` | `scripts.release.validate_external_evidence` | Verify the identity and checksum of the separately produced DREAM comparison |
+| `package`, `archive` | release builders under `scripts/release/` | Freeze the traceable editorial package and scientific archive |
+
+The exact stage order belongs to the selected profile, not to this table. The
+current publication profile is `publication-1.1`; `core-1.0.2` remains an
+immutable compatibility profile.
+
+## USGS/TracerLPM database campaign
+
+This is the database campaign under `scripts/article/usgs/`, not the separate
+PyAges--TracerLPM robustness benchmark run through Excel. Its immutable inputs
+are the USGS national groundwater-age archive and the TracerLPM 1.1 workbook.
+Preparation reconstructs 1,279 grouped cases from 1,282 source rows, retains
+1,138 defensible cases, records 141 exclusions, and deduplicates 164 tracer
+histories.
+
+The separate `run_legacy_compatibility_mcmc.py` extension reruns 195 corrected
+historical-compatibility cases. It is an audit campaign, not one of the four
+stable `usgs_*` stages and not currently part of `publication-1.1`.
+
+A new complete MCMC calculation is not needed merely to check that the
+programmed route still exists. Use three levels of evidence:
+
+1. Run the focused tests, including the opt-in full preparation golden.
+2. Prepare a new external campaign with `--skip-forward-validation`, run one
+   real forward smoke case, and validate it at level `prepared`.
+3. Validate an existing completed campaign at level `publication` when its
+   raw results are available.
+
+Only level 3 proves that all 1,138 terminal case records and their retained
+chains are present. A full rerun is warranted when a source hash, scientific
+model, convolution convention, MCMC protocol, or release evidence identity
+changes. Documentation and orchestration-only changes require levels 1 and 2,
+not another multi-day sampling campaign. If no level-3 raw campaign exists for
+the exact release commit, perform one complete run after the code is frozen,
+rather than several complete runs during development.
+
+```powershell
+$env:PYTHONNOUSERSITE = "1"
+python -m pytest -q tests/scripts/article/usgs
+python -m pytest -q --run-extensive `
+  tests/scripts/article/usgs/test_sources_and_prepare.py
+
+$check = "C:\pyages-runs\usgs-program-check"
+python -m scripts.article.usgs prepare `
+  --campaign $check --skip-forward-validation
+python -m scripts.article.usgs run `
+  --campaign $check --max-cases 1 --smoke
+python -m scripts.article.usgs validate `
+  --campaign $check --level prepared
+```
+
+Use a new `$check` directory for every preparation: `prepare` deliberately
+refuses to reuse an existing campaign root. Run these checks in the qualified
+article environment. If disabling the Python user site makes a dependency
+unavailable, the active interpreter is not qualified for release evidence.
+
+## Reproducible execution
+
+Run the complete profile from the repository root and write numerical results
+outside the Git checkout:
+
+```powershell
+$env:PYTHONNOUSERSITE = "1"
+$campaign = "C:\pyages-runs\article-1.1"
+$tracer = "validation\tracerlpm\config\runner-config.article.local.yaml"
+$dream = "external\dream\dream-evidence.zip"
+
+python -m scripts.article.reproduce_article preflight `
+  --output $campaign --profile publication-1.1 `
+  --identity pretag-candidate --tracerlpm-config $tracer `
+  --dream-archive $dream
+python -m scripts.article.reproduce_article run `
+  --output $campaign --profile publication-1.1 `
+  --identity pretag-candidate --tracerlpm-config $tracer `
+  --dream-archive $dream --workers 6
+python -m scripts.article.reproduce_article validate `
+  --output $campaign --profile publication-1.1 `
+  --identity pretag-candidate
+```
+
+Use `resume` in place of `run` after an interrupted calculation. A campaign
+cannot be resumed under a different profile or release identity. The complete
+profile also requires the qualified external TracerLPM configuration and DREAM
+archive; the preflight stops before long calculations if either dependency is
+not hash-qualified.
+
+See {doc}`../science/reproducibility` for the evidence model and release
+identity rules, and the repository
+[`scripts/article/README.md`](https://github.com/dreuzy/PyAges/blob/main/scripts/article/README.md)
+for the concise maintainer-facing map.

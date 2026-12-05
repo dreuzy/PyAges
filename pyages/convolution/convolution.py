@@ -42,6 +42,7 @@ from pyages.convolution.continuous_integration import (
     window_mass_from_provider,
 )
 from pyages.convolution.errors import ConvolutionError
+from pyages.convolution.legacy_tracerlpm import LegacyTracerLpmEvaluator
 from pyages.convolution.settings import (
     DEFAULT_CONVOLUTION_SETTINGS,
     ConvolutionSettings,
@@ -195,6 +196,17 @@ class Convolution:
         self._tracer: ConvolutionTracerProtocol = tracer
         self._date = self._validated_observation_date(date)
         self._grid_settings = grid_settings or DEFAULT_CONVOLUTION_SETTINGS
+        self._legacy_tracerlpm = (
+            LegacyTracerLpmEvaluator(
+                tracer,
+                self._date,
+                tail_probability=(
+                    self._grid_settings.extended_history_tail_probability
+                ),
+            )
+            if self._grid_settings.integration_backend == "legacy_tracerlpm_dm"
+            else None
+        )
         self._prepared_grid: PreparedTracerGrid | None = None
         self._prepared_integration_kernel: PreparedIntegrationKernel | None = None
         self._prepared_piecewise_uniform_basis: PreparedPiecewiseUniformBasis | None = (
@@ -223,6 +235,10 @@ class Convolution:
             self._prepared_grid = None
             self._prepared_integration_kernel = None
             self._prepared_piecewise_uniform_basis = None
+            if self._legacy_tracerlpm is not None:
+                self._legacy_tracerlpm = self._legacy_tracerlpm.with_sample_date(
+                    validated
+                )
             self._last_diagnostics = None
 
     def _validated_observation_date(self, value: float) -> float:
@@ -254,6 +270,31 @@ class Convolution:
             raise ConvolutionError(f"Invalid convolution window: {exc}") from exc
         return date - float(self._tracer.datemin)
 
+    def _extends_oldest(self) -> bool:
+        """Whether the tracer explicitly continues its oldest history value."""
+        return bool(getattr(self._tracer, "extends_oldest", False))
+
+    def _extended_upper_age(self, lpm: LpmBase) -> float:
+        """Return a finite numerical age cap for an explicitly extended history."""
+        try:
+            upper = float(
+                np.asarray(
+                    lpm.cdf_inv(
+                        1.0 - self._grid_settings.extended_history_tail_probability
+                    )
+                )
+            )
+        except (TypeError, ValueError, NotImplementedError) as exc:
+            raise ConvolutionError(
+                f"LPM '{lpm.name}' must provide a finite inverse CDF when the "
+                "tracer extends its oldest history value"
+            ) from exc
+        if not np.isfinite(upper) or upper < 0.0:
+            raise ConvolutionError(
+                f"LPM '{lpm.name}' returned an invalid remote-past age {upper}"
+            )
+        return max(upper, self._window_upper_age())
+
     def _dirac_age_in_window(self, time: float) -> tuple[float, bool]:
         """Validate a point-mass age and report whether it is represented."""
         try:
@@ -262,7 +303,10 @@ class Convolution:
             raise ConvolutionError("Dirac age must be finite and numeric") from exc
         if not np.isfinite(age):
             raise ConvolutionError("Dirac age must be finite")
-        return age, 0.0 <= age <= self._window_upper_age()
+        represented = age >= 0.0 and (
+            self._extends_oldest() or age <= self._window_upper_age()
+        )
+        return age, represented
 
     @staticmethod
     def _mixture_rate(lpm: LpmBase) -> float:
@@ -388,16 +432,23 @@ class Convolution:
             raise ConvolutionError(f"LPM '{lpm.name}' mixture weights must sum to one")
         return components
 
-    def _prepare_tracer_grid(self) -> PreparedTracerGrid:
+    def _prepare_tracer_grid(self, lpm: LpmBase | None = None) -> PreparedTracerGrid:
         """Build and cache the tracer-only adaptive grid.
 
         Because no LPM state enters grid construction, the result is reusable
         across parameter proposals and even across different continuous LPMs.
         """
+        maximum_age = self._window_upper_age()
+        if self._extends_oldest():
+            if lpm is None:
+                raise ConvolutionError(
+                    "preparing an extended recharge history requires an LPM"
+                )
+            maximum_age = self._extended_upper_age(lpm)
         grid = prepare_tracer_grid(
             self._tracer,
             self._date,
-            self._window_upper_age(),
+            maximum_age,
             settings=self._grid_settings,
         )
         self._prepared_grid = grid
@@ -416,7 +467,7 @@ class Convolution:
         edges, _fractions = piecewise_uniform_state(lpm)
         grid = self._prepared_grid
         if grid is None or grid.date != self._date:
-            grid = self._prepare_tracer_grid()
+            grid = self._prepare_tracer_grid(lpm)
         basis = self._prepared_piecewise_uniform_basis
         if basis is None or not basis.matches(edges):
             basis = prepare_piecewise_uniform_basis(
@@ -455,9 +506,34 @@ class Convolution:
         provider is evaluated afterward, so repeated calibration proposals
         reuse the same tracer evaluations.
         """
+        if self._legacy_tracerlpm is not None:
+            legacy = self._legacy_tracerlpm.convolve(lpm)
+            if legacy is not None:
+                self._last_diagnostics = ConvolutionDiagnostics(
+                    window_mass=legacy.represented_mass,
+                    n_bins=legacy.diagnostic_bins,
+                    min_weight=0.0,
+                    clipped_weight_count=0,
+                )
+                return legacy.concentration
+
         grid = self._prepared_grid
-        if grid is None or grid.date != self._date:
-            grid = self._prepare_tracer_grid()
+        required_upper = (
+            self._extended_upper_age(lpm)
+            if self._extends_oldest()
+            else self._window_upper_age()
+        )
+        if (
+            grid is None
+            or grid.date != self._date
+            or not np.isclose(
+                float(grid.edges[-1]),
+                required_upper,
+                rtol=0.0,
+                atol=max(1.0e-12, 1.0e-12 * required_upper),
+            )
+        ):
+            grid = self._prepare_tracer_grid(lpm)
         kernel = self._prepared_integration_kernel
         if kernel is None:
             kernel = prepare_integration_kernel(grid, self._grid_settings)
@@ -494,6 +570,8 @@ class Convolution:
         Continuous strategies use the same provider validation as
         :meth:`convolve`, but do not need to prepare or evaluate a tracer grid.
         """
+        if self._extends_oldest():
+            return 1.0
         tmax = self._window_upper_age()
         strategy = lpm.convolution_strategy
         if strategy == ConvolutionStrategy.MIXTURE:
@@ -589,6 +667,8 @@ class Convolution:
         clone._prepared_grid = self._prepared_grid
         clone._prepared_integration_kernel = self._prepared_integration_kernel
         clone._prepared_piecewise_uniform_basis = self._prepared_piecewise_uniform_basis
+        if self._legacy_tracerlpm is not None:
+            clone._legacy_tracerlpm = self._legacy_tracerlpm.clone_prepared()
         return clone
 
     def _convolution_dirac(self, lpm: LpmBase) -> float:
@@ -694,14 +774,25 @@ class Convolution:
             self._last_diagnostics = None
         return concentration
 
-    def prepare(self, lpm: LpmBase | None = None) -> PreparedTracerGrid:
+    def prepare(self, lpm: LpmBase | None = None) -> PreparedTracerGrid | None:
         """Build reusable numerical state before repeated LPM evaluation.
 
         The tracer grid is independent of LPM parameters. Passing a
         piecewise-uniform LPM also prepares its fixed-bin basis, so a later
         calibration loop only changes probability weights.
         """
-        grid = self._prepare_tracer_grid()
+        if (
+            lpm is not None
+            and self._legacy_tracerlpm is not None
+            and self._legacy_tracerlpm.prepare(lpm)
+        ):
+            # The historical DM loop owns its model-dependent grid. Other
+            # strategies prepare lazily if a mixed model later requests them.
+            self._prepared_grid = None
+            self._prepared_integration_kernel = None
+            self._prepared_piecewise_uniform_basis = None
+            return None
+        grid = self._prepare_tracer_grid(lpm)
         if (
             lpm is not None
             and lpm.convolution_strategy == ConvolutionStrategy.PIECEWISE_UNIFORM
@@ -809,6 +900,7 @@ class Convolution:
         original_grid = self._prepared_grid
         original_integration_kernel = self._prepared_integration_kernel
         original_piecewise_uniform_basis = self._prepared_piecewise_uniform_basis
+        original_legacy_tracerlpm = self._legacy_tracerlpm
         original_diagnostics = self._last_diagnostics
         try:
             concentrations = []
@@ -822,6 +914,7 @@ class Convolution:
             self._prepared_grid = original_grid
             self._prepared_integration_kernel = original_integration_kernel
             self._prepared_piecewise_uniform_basis = original_piecewise_uniform_basis
+            self._legacy_tracerlpm = original_legacy_tracerlpm
             self._last_diagnostics = original_diagnostics
         return pd.DataFrame(
             {

@@ -2,12 +2,13 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Final four-case Ploemeur shifted-exponential article campaign.
+"""Calibrate shifted-exponential groundwater ages for Ploemeur F09 and F11.
 
-The campaign is deliberately limited to F09/F11 and to two independent
-calibrations per well: the complete record and the manuscript's 2014-2015
-observation window. It never runs shifted inverse Gaussian,
-empirical conditioning, error sensitivity, or another Ploemeur well.
+The three CFC chronicles constrain an exponential mixing timescale and a
+minimum transit time.  The campaign compares two independent calibrations per
+well: the complete record and the manuscript's 2014–2015 observation window.
+It never runs shifted inverse Gaussian, empirical conditioning, error
+sensitivity, or another Ploemeur well.
 """
 
 # ruff: noqa: E402 -- direct execution adds the repository root before imports.
@@ -75,6 +76,8 @@ RAW_DIRECTORY = ROOT / "sites" / "ploemeur" / "data" / "brut"
 ORI_DIRECTORY = ROOT / "sites" / "ploemeur" / "data" / "ori"
 TRACERS = ("cfc11", "cfc12", "cfc113")
 TRACER_LABELS = {"cfc11": "CFC-11", "cfc12": "CFC-12", "cfc113": "CFC-113"}
+
+# Sampling protocol shared by the four well/window combinations.
 PILOT_STEPS = 4_000
 PRODUCTION_STEPS = 10_000
 EXTENDED_STEPS = 20_000
@@ -82,7 +85,10 @@ BURN_IN = 0.20
 RIDGE = 1.0e-6
 PROPOSAL_SCALE = 2.38 / math.sqrt(2.0)
 NCHAINS = 5
+# The same proportional analytical error is assigned to every retained CFC
+# observation; the dedicated sensitivity campaign varies this assumption.
 RELATIVE_ERROR = 0.20
+# A case is publishable only when both shifted-exponential parameters converge.
 MIN_ESS = 300.0
 MAX_RHAT = 1.01
 FIGURE_DRAWS = 500
@@ -92,6 +98,8 @@ LN2 = math.log(2.0)
 
 @dataclass(frozen=True)
 class Case:
+    """One well and observation window calibrated as an independent problem."""
+
     key: str
     well: str
     calibration: str
@@ -242,6 +250,8 @@ def _verify_raw_values() -> pd.DataFrame:
 
 
 def prepare_data_and_exports(output: Path) -> None:
+    """Verify source CFC values and export the exact observations used by PyAges."""
+
     output.mkdir(parents=True, exist_ok=True)
     DATA_OUTPUT.mkdir(parents=True, exist_ok=True)
     normalized_output = DATA_OUTPUT / "normalized_observations"
@@ -345,6 +355,8 @@ def _observation_path(well: str) -> Path:
 
 
 def _observations(case: Case) -> Concentrations:
+    """Load one well, apply its time window, and attach the stated CFC errors."""
+
     observations = Concentrations.from_file(_observation_path(case.well))
     if case.interval is not None:
         start, end = case.interval
@@ -360,6 +372,8 @@ def _observations(case: Case) -> Concentrations:
 
 
 def _problem(case: Case, output: Path) -> CalibrationProblem:
+    """Build the shifted-exponential inverse problem for one well/window pair."""
+
     return CalibrationProblem(
         _observations(case),
         "exp_shifted",
@@ -434,6 +448,8 @@ def _chain_path(output: Path, case: Case, chain: int, steps: int) -> Path:
 
 
 def run_pilots(output: Path) -> None:
+    """Learn one proposal covariance per case from draws excluded from inference."""
+
     (output / "pilots").mkdir(parents=True, exist_ok=True)
     for index, case in enumerate(CASES, start=1):
         pilot_path = _pilot_path(output, case)
@@ -522,6 +538,8 @@ def _production_job(payload: tuple[str, int, int, int, str, float]) -> str:
 def run_production(
     output: Path, workers: int, steps: int, case_keys: set[str] | None = None
 ) -> None:
+    """Run missing posterior chains for the selected Ploemeur calibrations."""
+
     run_pilots(output)
     (output / "chains").mkdir(parents=True, exist_ok=True)
     jobs = []
@@ -565,6 +583,8 @@ def _load_chains(output: Path, case: Case, steps: int) -> dict[str, np.ndarray]:
 def _diagnostics(
     output: Path, lengths: dict[str, int]
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Check chain mixing before pooling hydrological parameter summaries."""
+
     diagnostic_rows = []
     summary_rows = []
     chain_rows = []
@@ -852,6 +872,8 @@ def _figure4(output: Path, lengths: dict[str, int]) -> pd.DataFrame:
 
 
 def _tracer_fit_diagnostics(output: Path, intervals: pd.DataFrame) -> pd.DataFrame:
+    """Compare observed CFC records with posterior predictive concentration bands."""
+
     rows = []
     for case in CASES:
         observations = _observations(case).frame
@@ -1148,6 +1170,8 @@ def _manifest(output: Path, lengths: dict[str, int]) -> None:
 def analyze_and_extend(
     output: Path, workers: int, allow_extension: bool = True
 ) -> None:
+    """Extend failing cases when allowed, then create figures, tables and hashes."""
+
     lengths = {case.key: PRODUCTION_STEPS for case in CASES}
     diagnostics, _, _ = _diagnostics(output, lengths)
     failing = set(diagnostics.loc[~diagnostics["converged"], "case"])
@@ -1175,6 +1199,8 @@ def analyze_and_extend(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run data preparation, sampling, or analysis for the four canonical cases."""
+
     global DATA_OUTPUT, INSERTION_OUTPUT, OUTPUT, RELATIVE_ERROR
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(

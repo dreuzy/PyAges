@@ -59,7 +59,15 @@ _CORE_KEYS = {
     "datemin",
     "datemax",
     "qualification",
+    "sampling",
+    "outside_oldest",
 }
+
+ChronicleSampling = Literal["linear", "left_cell"]
+ChronicleOldestPolicy = Literal["zero", "extend_oldest"]
+
+_CHRONICLE_SAMPLING = frozenset({"linear", "left_cell"})
+_CHRONICLE_OLDEST_POLICIES = frozenset({"zero", "extend_oldest"})
 
 TracerQualification = Literal[
     "qualified",
@@ -117,6 +125,8 @@ class TracerConfig:
     datemax: float | None = None
     qualification: TracerQualification | None = None
     scientific_scope: dict[str, Any] | None = None
+    sampling: ChronicleSampling = "linear"
+    outside_oldest: ChronicleOldestPolicy = "zero"
 
     @classmethod
     def from_mapping(cls, name: str, values: Mapping[str, Any]) -> "TracerConfig":
@@ -171,6 +181,26 @@ class TracerConfig:
                 default=None,
             ),
         )
+        sampling = cast(
+            ChronicleSampling,
+            _choice(
+                values,
+                "sampling",
+                name,
+                allowed=_CHRONICLE_SAMPLING,
+                default="linear",
+            ),
+        )
+        outside_oldest = cast(
+            ChronicleOldestPolicy,
+            _choice(
+                values,
+                "outside_oldest",
+                name,
+                allowed=_CHRONICLE_OLDEST_POLICIES,
+                default="zero",
+            ),
+        )
 
         return cls(
             unit=unit,
@@ -182,6 +212,8 @@ class TracerConfig:
             datemax=datemax,
             qualification=qualification,
             scientific_scope=scientific_scope,
+            sampling=sampling,
+            outside_oldest=outside_oldest,
         )
 
 

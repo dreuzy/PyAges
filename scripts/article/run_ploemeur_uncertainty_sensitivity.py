@@ -2,12 +2,14 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Run and assemble the reviewer RC1-M6 Ploemeur uncertainty campaign.
+"""Test how assumed CFC errors affect Ploemeur groundwater-age inference.
 
-The campaign is intentionally restricted to the four canonical shifted-
-exponential Ploemeur calibrations and relative observational errors of 10,
-20, and 30 %.  The immutable article campaign is reused at 20 %; only the
-missing 10 and 30 % ensembles are calculated.
+The campaign repeats the four canonical shifted-exponential calibrations with
+relative observational errors of 10, 20 and 30 %.  Comparing posterior age
+parameters and predictive bands separates information supplied by the CFC
+chronicles from confidence imposed through the error model.  The immutable
+article campaign is reused at 20 %; only the missing 10 and 30 % ensembles are
+calculated.
 """
 
 # ruff: noqa: E402 -- direct execution adds the repository root before imports.
@@ -47,6 +49,8 @@ CANONICAL_20: Path | None = None
 # Deprecated test/integration hook retained without any machine-specific default.
 RUNS_ROOT: Path | None = None
 RELATIVE_ERRORS = (0.10, 0.20, 0.30)
+# The canonical 20 % evidence is copied byte-for-byte; only these two error
+# assumptions require new posterior sampling.
 CALCULATED_ERRORS = (0.10, 0.30)
 EXPECTED_ARTIFACT_COUNT_20 = 49
 BOUND_TOLERANCE_FRACTION = 0.01
@@ -196,6 +200,8 @@ def _inventory_rows() -> list[dict[str, Any]]:
 
 
 def prepare(root: Path) -> None:
+    """Create the evidence layout and verify the immutable 20 % reference run."""
+
     _make_layout(root)
     inventory = pd.DataFrame(_inventory_rows())
     inventory.to_csv(root / "manifests" / "recovery_inventory.csv", index=False)
@@ -238,6 +244,8 @@ def prepare(root: Path) -> None:
 
 
 def run_missing(root: Path, workers: int) -> None:
+    """Calculate the 10 % and 30 % CFC-error ensembles with canonical settings."""
+
     prepare(root)
     for relative_error in CALCULATED_ERRORS:
         output = _work_output(root, relative_error)
@@ -263,6 +271,8 @@ def _copy_campaign_artifacts(root: Path) -> None:
 
 
 def _observation_audit(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Prove that concentrations are unchanged and only their errors differ."""
+
     identity_rows = []
     error_rows = []
     for relative_error in RELATIVE_ERRORS:
@@ -436,6 +446,8 @@ def _collect_posteriors(
 
 
 def _predictive_intervals(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compare posterior CFC prediction bands across the three error levels."""
+
     interval_frames = []
     tracer_frames = []
     for relative_error in RELATIVE_ERRORS:
@@ -468,6 +480,8 @@ def _predictive_intervals(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def _canonical_reproduction(root: Path) -> pd.DataFrame:
+    """Verify byte identity of every reused 20 % campaign artifact."""
+
     copied = _work_output(root, 0.20)
     canonical_20 = _canonical_20()
     manifest = json.loads((canonical_20 / "manifest.json").read_text(encoding="utf-8"))
@@ -918,6 +932,8 @@ def _write_checksums(root: Path) -> None:
 
 
 def assemble(root: Path) -> None:
+    """Combine the three error levels into audited tables, figures and reports."""
+
     _make_layout(root)
     _copy_canonical_20(root)
     for relative_error in CALCULATED_ERRORS:
@@ -994,6 +1010,8 @@ def assemble(root: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Prepare, calculate, or assemble the Ploemeur error-sensitivity campaign."""
+
     global CANONICAL_20
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(

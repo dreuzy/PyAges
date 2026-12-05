@@ -14,6 +14,7 @@ results
 data-provenance
 scientific-literature
 outputs
+article-simulations
 public-api
 citation
 changelog

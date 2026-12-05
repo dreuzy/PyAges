@@ -30,6 +30,7 @@ from pyages.calibration.exploration.systematic import SystematicSampling
 from pyages.calibration.objective import squared_normalized_residuals
 from pyages.config.runtime import DisplayOptions
 from pyages.convolution import ConvolutionTracers
+from pyages.convolution.settings import ConvolutionSettings
 from pyages.lpm.factory import build_lpm
 
 if TYPE_CHECKING:
@@ -44,6 +45,7 @@ def resolve_observation_errors(
     tracer_data_directory: str | Path | None = None,
     tracer_objects: Iterable[BatchConvolutionTracerProtocol] | None = None,
     missing_error_relative_fraction: float = 0.01,
+    convolution_settings: ConvolutionSettings | None = None,
 ) -> ConvolutionTracers:
     """Validate units and resolve zero errors from uniform response scales.
 
@@ -59,6 +61,7 @@ def resolve_observation_errors(
             names=observation_names,
             date=observations.frame["date"],
             tracer_data_dir=tracer_data_directory,
+            grid_settings=convolution_settings,
         )
     else:
         if tracer_data_directory is not None:
@@ -68,6 +71,7 @@ def resolve_observation_errors(
         tracers = ConvolutionTracers.from_tracers(
             tracer_objects,
             date=observations.frame["date"],
+            grid_settings=convolution_settings,
         )
         if tracers.tracer_names() != observation_names:
             raise ValueError(
@@ -114,6 +118,7 @@ class CalibrationProblem:
         explore_objective: bool = True,
         explore_reachable: bool = True,
         fixed_parameters: Mapping[str, float] | None = None,
+        convolution_settings: ConvolutionSettings | None = None,
     ) -> None:
         """Store calibration inputs without preparing scientific objects yet.
 
@@ -143,6 +148,7 @@ class CalibrationProblem:
         self.explore_objective = explore_objective
         self.explore_reachable = explore_reachable
         self.fixed_parameters = dict(fixed_parameters or {})
+        self.convolution_settings = convolution_settings
         self.display_options = display_options or DisplayOptions()
 
         self.lpm: LpmBase | None = None
@@ -183,6 +189,7 @@ class CalibrationProblem:
             lpm_directory=self.lpm_directory,
             tracer_data_directory=self.tracer_data_directory,
             tracer_objects=self.tracer_objects,
+            grid_settings=self.convolution_settings,
         )
 
     def initialize(self) -> None:
@@ -210,6 +217,7 @@ class CalibrationProblem:
             tracer_data_directory=self.tracer_data_directory,
             tracer_objects=self.tracer_objects,
             missing_error_relative_fraction=self.missing_error_relative_fraction,
+            convolution_settings=self.convolution_settings,
         )
         tracers.prepare(lpm)
 
@@ -270,6 +278,7 @@ class CalibrationProblem:
             explore_objective=self.explore_objective,
             explore_reachable=self.explore_reachable,
             fixed_parameters=self.fixed_parameters,
+            convolution_settings=self.convolution_settings,
         )
         clone.lpm = deepcopy(self.lpm)
         clone.tracers = self.tracers.clone_prepared()

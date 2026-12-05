@@ -12,37 +12,65 @@ inventory. They must remain unchanged because their paths and checksums identify
 the older calculations. `scripts.article.run_case check` reports whether that exact
 inventory is locally available; it is not the release gate for a fresh run.
 
-The complete campaign writes every generated file outside the Git
-checkout and records resumable stage status. Its own validator is the canonical
-technical gate for the fresh evidence:
+The current complete route is the `publication-1.1` profile. It writes every
+generated file outside the Git checkout and records resumable stage status.
+Its validator is the canonical technical gate for the fresh evidence:
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0.2
-python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.0.2 --workers 6
-python -m scripts.article.reproduce_article status --output C:\pyages-runs\article-1.0.2
-python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0.2
+$campaign = "C:\pyages-runs\article-1.1"
+$tracer = "validation\tracerlpm\config\runner-config.article.local.yaml"
+$dream = "external\dream\dream-evidence.zip"
+
+python -m scripts.article.reproduce_article preflight `
+  --output $campaign --profile publication-1.1 `
+  --identity pretag-candidate --tracerlpm-config $tracer `
+  --dream-archive $dream
+python -m scripts.article.reproduce_article run `
+  --output $campaign --profile publication-1.1 `
+  --identity pretag-candidate --tracerlpm-config $tracer `
+  --dream-archive $dream --workers 6
+python -m scripts.article.reproduce_article status `
+  --output $campaign --profile publication-1.1 `
+  --identity pretag-candidate
+python -m scripts.article.reproduce_article validate `
+  --output $campaign --profile publication-1.1 `
+  --identity pretag-candidate
 ```
 
-The canonical launch is accepted only from the qualified direct environment,
-a clean worktree, and a commit carrying the exact annotated tag `1.0.2`. The
-preflight checks the direct versions in `install/environment.yml`, the source
-and installed PyAges versions, the tag at `HEAD`, versioned inputs, and the
-hash-qualified TracerLPM dependencies. It also refuses a Python process whose
-per-user package directory is enabled, because that directory can shadow the
-qualified environment. `--allow-dirty` and `--allow-untagged` exist for
-development diagnostics only and invalidate the final-release route.
+`pretag-candidate` is for review before the release tag exists and is never
+publishable. A tagged candidate uses `release-candidate`; the publishable
+route uses `final-release` from the exact annotated `1.1.0` tag. A campaign
+directory cannot change profile or identity after its manifest is created.
 
-On Windows, the equivalent wrapper is
-`scripts\windows\reproduce_article.bat C:\pyages-runs\article-1.0.2`. The wrapper
-sets `PYTHONNOUSERSITE=1` automatically. The default
-sequence recalculates the independent forward benchmark, the paired
-PyAges/TracerLPM robustness campaign, the stabilized shifted-exponential,
-Holten H4 and Ploemeur MCMC campaigns, the distinct Holten--Dirichlet
-prior-sensitivity case, the editorial package, and the complete GMD archive.
-A failed command can be resumed without accepting a
-missing expected artifact as a completed stage. Canonical runs require a clean
-Git worktree.
+The preflight checks the direct versions in `install/environment.yml`, the
+source and installed PyAges versions, the release identity, versioned inputs,
+and the hash-qualified TracerLPM and DREAM dependencies. It also refuses a
+Python process whose per-user package directory is enabled, because that
+directory can shadow the qualified environment. Development escape hatches
+such as `--allow-dirty` and `--allow-untagged` invalidate the publishable
+route. While `article/external_evidence.yaml` still marks the final DREAM
+archive as pending, the complete-profile preflight must fail before any long
+calculation; this is a deliberate release gate.
+
+On Windows,
+`scripts\windows\reproduce_article.bat OUTPUT_DIRECTORY [extra arguments]`
+sets `PYTHONNOUSERSITE=1` and resumes the selected profile. Resume accepts a
+stage only when its successful record and all declared evidence files are
+still present.
+
+The stage-to-script map and the rule for creating campaign subdirectories are
+documented in {doc}`../reference/article-simulations`. The historical
+`core-1.0.2` profile remains available as an immutable compatibility route; it
+is not the default current-publication profile.
+
+The `usgs_*` stages are the portable campaign over the USGS/TracerLPM
+groundwater-age database. They are distinct from the Excel-driven `tracerlpm`
+robustness stage. A historical database campaign has already been executed in
+full; routine maintenance should verify source reconstruction, one real forward
+smoke case, and the existing publication contract rather than rerun every MCMC
+chain. The exact verification ladder and the conditions requiring a fresh full
+run are given in {doc}`../reference/article-simulations`.
 
 From the repository root:
 
@@ -68,16 +96,21 @@ workbook and the TracerLPM XLL. The preflight verifies their paths and SHA-256
 digests. The runner then uses a campaign-local configuration and output tree;
 neither the workbook nor generated evidence is written into the repository.
 
-## Case map
+## Manuscript case and output map
 
-| Case ID | Scientific role | Historical registry status |
-|---|---|---|
-| `s3_forward_verification` | Independent forward verification | `final` |
-| `s3_1_tracerlpm` | Cross-software PyAges/TracerLPM benchmark | `partial` |
-| `s3_2_shifted_exponential` | Bayesian uncertainty and identifiability | `final` |
-| `s4_1_holten` | Holten four-bin benchmark | `final` |
-| `s4_2_ploemeur` | Ploemeur full-record/window comparison | `final` |
-| `holten_prior_dirichlet1` | Distinct Holten prior-sensitivity experiment included in the fresh campaign | `complete-sensitivity` |
+This table links each reported analysis to its case identifier and principal
+archived output. The commands above provide the common interface; complete
+configurations, manifests, checksums, and retained numerical outputs belong to
+the immutable publication archive.
+
+| Manuscript result | Case ID | Main archived output | Historical registry status |
+|---|---|---|---|
+| Sect. 3 / Appendix A | `s3_forward_verification` | Forward-verification results | `final` |
+| Sect. 3.1 / Appendix B | `s3_1_tracerlpm` | Table 3, paired PyAges--TracerLPM benchmark, and L1/L2 sensitivity results | `partial` |
+| Sect. 3.2 / Appendix C | `s3_2_shifted_exponential` | Figure 2, Table 4, posterior samples, and joint-posterior diagnostics | `final` |
+| Sect. 4.1 | `s4_1_holten` | Figure 3, posterior age fractions, and diagnostics | `final` |
+| Sect. 4.2 / Appendix E | `s4_2_ploemeur` | Figure 4, observational-uncertainty sensitivity, posterior time series, and diagnostics | `final` |
+| Appendix D | `holten_prior_dirichlet1` | Prior-sensitivity results, figure, and tables | `complete-sensitivity` |
 
 The stabilized core workflow no longer consumes historical result
 directories. Its scientific inputs are versioned data/configuration files and

@@ -11,28 +11,28 @@ the complete core node-ID list.
 
 | Scope | Collected cases | Modules |
 |---|---|---|
-| Standard selection | 2230 | 165 |
-| Extensive opt-in | 17 | 10 |
-| Core including extensive | 2247 | 165 |
+| Standard selection | 2244 | 166 |
+| Extensive opt-in | 18 | 11 |
+| Core including extensive | 2262 | 166 |
 | TracerLPM validation | 74 | 11 |
-| All documented pytest scopes | 2321 | 176 |
+| All documented pytest scopes | 2336 | 177 |
 
 ## Cases by area
 
 | Area | Location | Primary type | Contract | CI scope | Modules | Cases |
 |---|---|---|---|---|---|---|
-| Repository-wide contracts | `tests/(root)/` | Contract / integration | Public API, metadata, manifests, paths, and repository documentation | Standard CI | 10 | 162 |
+| Repository-wide contracts | `tests/(root)/` | Contract / integration | Public API, metadata, manifests, paths, and repository documentation | Standard CI | 10 | 164 |
 | Calibration and inference | `tests/calibration/` | Unit / scientific | Objectives, priors, proposals, parameter grids, and calibration APIs | Standard CI; selected extensive cases | 30 | 437 |
 | Command-line interface | `tests/cli/` | Contract / integration | Installed command behavior, validation, discovery, and user-facing errors | Standard CI and package smoke test | 6 | 67 |
 | Concentration handling | `tests/concentrations/` | Unit / data contract | Chronicle loading and concentration-series behavior | Standard CI | 3 | 57 |
 | Configuration | `tests/config/` | Unit / contract | Validated models, runtime options, and portable path resolution | Standard CI | 4 | 119 |
-| Convolution | `tests/convolution/` | Analytical / scientific | Concentration convolution, numerical identities, settings, and tracer coupling | Standard CI | 6 | 349 |
+| Convolution | `tests/convolution/` | Analytical / scientific | Concentration convolution, numerical identities, settings, and tracer coupling | Standard CI | 7 | 352 |
 | Input/output | `tests/data_io/` | Unit / data contract | LPM parameter parsing and serialization | Standard CI | 3 | 97 |
 | Examples and case studies | `tests/examples/` | Integration / golden | Runnable examples, helper contracts, reproduction modes, and accepted outputs | Standard CI | 18 | 59 |
 | Lumped-parameter models | `tests/lpm/` | Analytical / unit / golden | Distributions, moments, mixtures, registries, parameters, and generated values | Standard CI | 21 | 400 |
 | Ploemeur field case | `tests/ploemeur/` | Field integration / golden | Preparation, configuration, reference convolution, paths, and workflow outputs | Standard CI; selected extensive cases | 8 | 61 |
-| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 33 | 219 |
-| Environmental tracers | `tests/tracer/` | Scientific unit / contract | Decay, distributed inputs, tracer configuration, and public tracer behavior | Standard CI | 11 | 135 |
+| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 33 | 227 |
+| Environmental tracers | `tests/tracer/` | Scientific unit / contract | Decay, distributed inputs, tracer configuration, and public tracer behavior | Standard CI | 11 | 137 |
 | Installed workflows | `tests/workflows/` | Integration / contract | Plotting runtime and single-date workflow behavior | Standard CI and package smoke test | 12 | 85 |
 | TracerLPM cross-software validation | `validation/tracerlpm/` | Cross-software validation | Mappings, reference inputs, observations, pilots, comparisons, and summaries | TracerLPM validation job | 11 | 74 |
 
@@ -89,6 +89,7 @@ the complete core node-ID list.
 | `tests/convolution/test_convolution_scientific.py` | Analytical / scientific | Convolution scientific within convolution. | 78 | 0 |
 | `tests/convolution/test_convolution_settings.py` | Analytical / scientific | Convolution settings within convolution. | 41 | 0 |
 | `tests/convolution/test_piecewise_uniform_basis.py` | Analytical / scientific | Piecewise uniform basis within convolution. | 5 | 0 |
+| `tests/convolution/test_tracerlpm_compatibility.py` | Analytical / scientific | Tracerlpm compatibility within convolution. | 3 | 0 |
 | `tests/data_io/test_lpm_params.py` | Unit / data contract | LPM params within input/output. | 79 | 0 |
 | `tests/data_io/test_lpm_results.py` | Unit / data contract | LPM results within input/output. | 3 | 0 |
 | `tests/data_io/test_mh_results.py` | Unit / data contract | Metropolis-Hastings results within input/output. | 15 | 0 |
@@ -139,10 +140,10 @@ the complete core node-ID list.
 | `tests/ploemeur/test_ploemeur_workflow.py` | Extensive scientific | Ploemeur workflow within ploemeur field case. | 6 | 1 |
 | `tests/ploemeur/test_ploemeur_workflow_paths.py` | Field integration / golden | Ploemeur workflow paths within ploemeur field case. | 4 | 0 |
 | `tests/ploemeur/test_prepare_observations.py` | Field integration / golden | Prepare observations within ploemeur field case. | 4 | 0 |
-| `tests/scripts/article/test_article_campaign.py` | Integration / reproducibility | Article campaign within scientific orchestration. | 32 | 0 |
+| `tests/scripts/article/test_article_campaign.py` | Integration / reproducibility | Article campaign within scientific orchestration. | 35 | 0 |
 | `tests/scripts/article/test_article_campaign_comparison.py` | Integration / reproducibility | Article campaign comparison within scientific orchestration. | 10 | 0 |
 | `tests/scripts/article/test_article_helpers.py` | Integration / reproducibility | Article helpers within scientific orchestration. | 2 | 0 |
-| `tests/scripts/article/test_article_support.py` | Integration / reproducibility | Article support within scientific orchestration. | 22 | 0 |
+| `tests/scripts/article/test_article_support.py` | Integration / reproducibility | Article support within scientific orchestration. | 23 | 0 |
 | `tests/scripts/article/test_holten_prior_robustness.py` | Integration / reproducibility | Holten prior robustness within scientific orchestration. | 3 | 0 |
 | `tests/scripts/article/test_ploemeur_shifted_exponential_final.py` | Integration / reproducibility | Ploemeur shifted exponential final within scientific orchestration. | 1 | 0 |
 | `tests/scripts/article/test_ploemeur_targeted_ig_reproduction.py` | Integration / reproducibility | Ploemeur targeted inverse Gaussian reproduction within scientific orchestration. | 1 | 0 |
@@ -164,7 +165,7 @@ the complete core node-ID list.
 | `tests/scripts/maintenance/test_check_linkcheck_results.py` | Integration / reproducibility | Check linkcheck results within scientific orchestration. | 7 | 0 |
 | `tests/scripts/maintenance/test_generate_test_inventory.py` | Integration / reproducibility | Generate test inventory within scientific orchestration. | 1 | 0 |
 | `tests/scripts/maintenance/test_run_tests.py` | Integration / reproducibility | Run tests within scientific orchestration. | 12 | 0 |
-| `tests/scripts/qualification/test_benchmark_shifted_exponential_discretization.py` | Integration / reproducibility | Benchmark shifted exponential discretization within scientific orchestration. | 6 | 0 |
+| `tests/scripts/qualification/test_benchmark_shifted_exponential_discretization.py` | Extensive scientific | Benchmark shifted exponential discretization within scientific orchestration. | 10 | 1 |
 | `tests/scripts/qualification/test_ci_multichain_archive.py` | Integration / reproducibility | Ci multichain archive within scientific orchestration. | 11 | 0 |
 | `tests/scripts/qualification/test_multichain_archive.py` | Integration / reproducibility | Multichain archive within scientific orchestration. | 22 | 0 |
 | `tests/scripts/qualification/test_qualify_mh_proposals.py` | Integration / reproducibility | Qualify Metropolis-Hastings proposals within scientific orchestration. | 3 | 0 |
@@ -172,7 +173,7 @@ the complete core node-ID list.
 | `tests/scripts/release/test_campaign_promotion.py` | Integration / reproducibility | Campaign promotion within scientific orchestration. | 7 | 0 |
 | `tests/scripts/release/test_external_evidence.py` | Integration / reproducibility | External evidence within scientific orchestration. | 3 | 0 |
 | `tests/scripts/release/test_zenodo_bundle.py` | Integration / reproducibility | Zenodo bundle within scientific orchestration. | 6 | 0 |
-| `tests/test_article_reproducibility_layer.py` | Contract / integration | Article reproducibility layer within repository-wide contracts. | 6 | 0 |
+| `tests/test_article_reproducibility_layer.py` | Contract / integration | Article reproducibility layer within repository-wide contracts. | 8 | 0 |
 | `tests/test_clean_release_artifacts.py` | Contract / integration | Clean release artifacts within repository-wide contracts. | 3 | 0 |
 | `tests/test_documentation_contracts.py` | Contract / integration | Documentation contracts within repository-wide contracts. | 35 | 0 |
 | `tests/test_plotting_helpers.py` | Contract / integration | Plotting helpers within repository-wide contracts. | 12 | 0 |
@@ -189,7 +190,7 @@ the complete core node-ID list.
 | `tests/tracer/test_parent_daughter.py` | Scientific unit / contract | Parent daughter within environmental tracers. | 18 | 0 |
 | `tests/tracer/test_tracer_checks.py` | Scientific unit / contract | Tracer checks within environmental tracers. | 5 | 0 |
 | `tests/tracer/test_tracer_config.py` | Scientific unit / contract | Tracer config within environmental tracers. | 27 | 0 |
-| `tests/tracer/test_tracer_from_data.py` | Scientific unit / contract | Tracer from data within environmental tracers. | 39 | 0 |
+| `tests/tracer/test_tracer_from_data.py` | Scientific unit / contract | Tracer from data within environmental tracers. | 41 | 0 |
 | `tests/tracer/test_tracer_plugins.py` | Scientific unit / contract | Tracer plugins within environmental tracers. | 12 | 0 |
 | `tests/tracer/test_tracer_protocols.py` | Scientific unit / contract | Tracer protocols within environmental tracers. | 2 | 0 |
 | `tests/tracer/test_tracer_template.py` | Scientific unit / contract | Tracer template within environmental tracers. | 4 | 0 |

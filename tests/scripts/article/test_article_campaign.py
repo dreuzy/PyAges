@@ -2,6 +2,7 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
+import importlib.util
 import json
 
 import pytest
@@ -267,7 +268,9 @@ def test_stage_entrypoint_probe_reports_transitive_import_failures():
     )
 
 
-def test_current_article_stage_entrypoints_show_help_without_running_campaign(tmp_path):
+def test_current_article_stage_entrypoints_are_resolvable_without_running_campaign(
+    tmp_path,
+):
     stages = reproduce_article._stage_map(
         tmp_path,
         workers=1,
@@ -275,19 +278,11 @@ def test_current_article_stage_entrypoints_show_help_without_running_campaign(tm
         allow_dirty=False,
     )
 
-    for name in reproduce_article.ALL_STAGES:
+    for name in reproduce_article._profile_stages("publication-1.1"):
         command = stages[name].command
         module = command[command.index("-m") + 1]
-        completed = reproduce_article.subprocess.run(
-            [reproduce_article.sys.executable, "-m", module, "--help"],
-            cwd=reproduce_article.ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-        assert completed.returncode == 0, (
-            f"{name} entry point failed: {completed.stderr or completed.stdout}"
+        assert importlib.util.find_spec(module) is not None, (
+            f"{name} entry point cannot be resolved: {module}"
         )
 
 

@@ -2,11 +2,13 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Reproducible non-Ploemeur article qualification and regeneration.
+"""Qualify tracer convolution and synthetic age recovery outside Ploemeur.
 
-The launcher deliberately writes only below ``results/article_non_ploemeur_final``.
-It provides independently runnable phases so a long campaign can be resumed
-without silently mixing numerical settings or code snapshots.
+Supplement S1 checks the forward convolution against analytical or independent
+references.  The Table 3 phase then tests recovery of known shifted-exponential
+transit-time parameters from synthetic tracer observations.  The launcher
+provides independent phases so a long campaign can be resumed without silently
+mixing numerical settings or code snapshots.
 """
 
 from __future__ import annotations
@@ -137,6 +139,8 @@ def _workspace_snapshot(excluded_root: Path) -> tuple[str, str, str, int]:
 
 
 def write_manifest(output: Path) -> Path:
+    """Record source state, tracer histories and numerical convolution settings."""
+
     output = _guard_output(output)
     tracked_hash, scoped_hash, snapshot_hash, untracked_count = _workspace_snapshot(
         output
@@ -803,6 +807,8 @@ def _performance(output: Path) -> pd.DataFrame:
 
 
 def run_s1(output: Path) -> dict[str, object]:
+    """Check groundwater-age convolution against analytical reference cases."""
+
     output = _guard_output(output) / "supplement_s1"
     output.mkdir(parents=True, exist_ok=True)
     analytical = pd.DataFrame(_analytical_rows())
@@ -1033,6 +1039,8 @@ def _summary_row(
 
 
 def run_table3(output: Path, steps: int = 10_000, skip: int = 5) -> dict[str, object]:
+    """Recover known shifted-exponential age parameters from synthetic tracers."""
+
     output = _guard_output(output) / "table3"
     chains = output / "chains"
     chains.mkdir(parents=True, exist_ok=True)
@@ -1128,7 +1136,9 @@ def run_table3(output: Path, steps: int = 10_000, skip: int = 5) -> dict[str, ob
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser()
+    """Run provenance, forward qualification, synthetic recovery, or all phases."""
+
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("manifest", "s1", "table3", "all"))
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--mh-steps", type=int, default=10_000)

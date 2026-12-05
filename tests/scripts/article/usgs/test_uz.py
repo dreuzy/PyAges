@@ -37,6 +37,21 @@ def test_uz_overlay_treatment_and_phase_contract() -> None:
     overlay, changes = transform_case(source, offset=0.25, variant="golden")
     assert [row["uz_years"] for row in overlay["observations"]] == [2.25, 3.25, 4.0]
     assert [row["apply_uz"] for row in overlay["observations"]] == [True, True, False]
+    assert [row["uz_years_physical"] for row in overlay["observations"]] == [
+        2.0,
+        3.0,
+        4.0,
+    ]
+    assert [row["uz_years_effective"] for row in overlay["observations"]] == [
+        2.25,
+        3.25,
+        4.0,
+    ]
+    assert [row["uz_rounding_rule"] for row in overlay["observations"]] == [
+        "physical_plus_grid_phase_offset",
+        "physical_plus_grid_phase_offset",
+        "none",
+    ]
     assert [row["uz_grid_phase_offset_years"] for row in overlay["observations"]] == [
         0.25,
         0.25,

@@ -29,6 +29,11 @@ commit `af0c839c4441662b1e6ffb36be2d3b93a2faeeab`.
   source commit, and normalized environment evidence.
 - Extended the release branch CI coverage and documented a fresh-clone,
   second-computer portability gate before an RC tag is created.
+- Split the shifted-exponential discretization benchmark into focused internal
+  modules while retaining its stable command-line facade, and extended its
+  provenance manifest to hash every implementation module. Documented the
+  module boundaries, numerical conventions, complete configuration, table
+  schemas, artifact lifecycle, and extension rules beside the implementation.
 
 ## 1.1.0rc1 - 2026-12-03
 

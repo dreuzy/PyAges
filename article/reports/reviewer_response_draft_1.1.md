@@ -36,7 +36,7 @@ the proposed toolkit from those of previous implementations.
 
 ### Response
 
-We revised the Introduction, Sect. 2.2, the Discussion, and Appendix G to state
+We revised the Introduction, Sect. 2.2, the Discussion, and Appendix F to state
 more clearly what PyAges contributes. Its CDF–partial-first-moment formulation
 provides a common treatment for continuous LPMs with contrasting shapes, while
 discrete masses are handled directly. Independent calculations qualify the
@@ -59,7 +59,7 @@ PyAges code focuses on tracer and LPM interfaces, convolution, validation, and
 run records. This reduces bespoke numerical code and keeps the package within
 the standard scientific Python stack. Automated tests, independent forward
 calculations, and end-to-end benchmarks provide the corresponding evidence.
-Figure 1 and Sect. 2.2 present this design, while Appendix G places it in
+Figure 1 and Sect. 2.2 present this design, while Appendix F places it in
 relation to PyTracerLab and TracerLPM.
 
 ### Manuscript changes and evidence
@@ -71,7 +71,7 @@ relation to PyTracerLab and TracerLPM.
   tracer and LPM definitions to convolution, calibration, and posterior output.
 - Sect. 5.1: explains how the numerical formulation and software design support
   controlled changes to tracer, LPM, calibration, and optimization choices.
-- Appendix G and Table G1: added a version-specific comparison with PyTracerLab
+- Appendix F and Table F1: added a version-specific comparison with PyTracerLab
   and TracerLPM without assigning an overall ranking.
 - The 270-case forward qualification, 480 paired cross-software inversions,
   L1/L2 sensitivity analysis, and case-level provenance provide the supporting
@@ -203,8 +203,8 @@ material.
   qualified historical join with TracerLPM.
 - Appendix B: added Table B3, Figure B1, boundary counts, and the six retained
   local-minimization exceptions.
-- Appendix E: identifies the L1/L2 comparison as a controlled extension of the
-  `s3_1_tracerlpm` reproducibility case.
+- The public reproducibility documentation maps the L1/L2 comparison to the
+  `s3_1_tracerlpm` case and its archived outputs.
 - The complete paired results and the six retained exceptions are included in
   the reproducibility material.
 
@@ -279,8 +279,9 @@ archive.
 - Appendix C: added a concise smoothing- and chain-sensitivity statement,
   Table C3, and the cross-case conclusion; detailed diagnostic settings remain
   in the reproducibility archive.
-- Appendix E: identifies the joint-posterior post-processing as a controlled
-  extension of the `s3_2_shifted_exponential` reproducibility case.
+- The public reproducibility documentation maps the joint-posterior
+  post-processing to the `s3_2_shifted_exponential` case and its archived
+  outputs.
 - Reference list: added Zhang et al. (2018).
 - The complete post-processing settings and outputs are included in the
   reproducibility material.
@@ -413,12 +414,11 @@ identifiability.
 - Sect. 5.2: uses the sensitivity experiment to distinguish convergence, fit,
   parameter identifiability, stability of t50, structural error, and temporal
   interpretation.
-- Appendix F: gives sigma_i = r |Cobs,i|, the 10/20/30% design, the absence of
-  an absolute error floor, Figure F1, Table F1 with 80% and 95% credible
-  intervals, Table F2 with convergence, correlation, and boundary diagnostics,
-  and the tracer-level fit interpretation.
-- Appendix E: identifies the 10/20/30% analysis as a controlled extension of
-  the `s4_2_ploemeur` reproducibility case.
+- Appendix E: gives sigma_i = r |Cobs,i|, the 10/20/30% design, Figure E1 with
+  posterior medians and 80% and 95% credible intervals, and a concise field-result
+  interpretation consistent with Sect. 4.2.
+- The public reproducibility documentation maps the 10/20/30% analysis to the
+  `s4_2_ploemeur` case and its archived outputs.
 - The complete ensemble summaries, boundary diagnostics, and tracer-level
   results are included in the reproducibility material.
 - No chain was rerun and no archived result was modified during manuscript
@@ -681,8 +681,8 @@ software landscape.
 
 ### Response
 
-Appendix G now compares the documented scope of PyAges 1.1, PyTracerLab 0.2.9,
-and TracerLPM 1.1.0. Table G1 covers their tracer and
+Appendix F now compares the documented scope of PyAges 1.1, PyTracerLab 0.2.9,
+and TracerLPM 1.1.0. Table F1 covers their tracer and
 LPM support, numerical methods, calibration, extension, reproducibility, and
 verification or demonstration evidence. We did not run a direct
 PyAges–PyTracerLab performance test.
@@ -703,7 +703,7 @@ workflow. Its approach to extension and reproducible batch analyses differs
 from that of PyAges, but the comparison does not rank the scientific validity
 or future maintenance of the tools.
 
-The PyAges entries in Table G1 are supported by the evidence assembled for this
+The PyAges entries in Table F1 are supported by the evidence assembled for this
 study. Its forward calculation was checked independently in 270 cases and then
 used in the 480 paired inversions, the sensitivity analyses, and the field
 examples. The source, configurations, tests, and numerical outputs are
@@ -715,7 +715,7 @@ convolution, validation, and run records.
 
 - The PyTracerLab preprint supports its architecture and examples, but it was
   not peer reviewed and is not used alone for release-specific claims.
-- Appendix G and Table G1 separate feature availability from scientific
+- Appendix F and Table F1 separate feature availability from scientific
   qualification and report the 19 LPM definitions available in PyAges 1.1.
 - The availability of DREAM is reported as a feature, not as evidence of
   higher efficiency. The separate DREAMzs comparison is discussed under
@@ -724,7 +724,7 @@ convolution, validation, and run records.
   qualification and archived analyses reported in the manuscript.
 - Sect. 4.1 states the tracer assumptions used at Holten. The working-source
   boundary is unchanged: normalized `81Kr` and `36Cl_ideal` remain Unreleased
-  and are not listed in Table G1 as capabilities of PyAges 1.1.
+  and are not listed in Table F1 as capabilities of PyAges 1.1.
 
 ## Reviewer 2 — Major comment 2: numerical verification and demonstrated added value
 
@@ -752,23 +752,44 @@ demonstrated rather than inferred from a list of features.
 
 ### Response
 
-The assessment now proceeds from isolated numerical calculations to complete
-inference workflows. The 270-case campaign verifies the forward calculation
-across four classical LPM families, including concentrations close to zero. It
-does not test computational speed. The
-CDF–partial-first-moment formulation computes continuous interval
-contributions from probability mass and first moment, while discrete masses
-are evaluated directly. Continuous LPMs with contrasting shapes are thus
-evaluated through one calculation path rather than separate numerical
-treatments for each case.
+We agree that verification alone does not demonstrate practical added value.
+We therefore added a targeted comparison of discretization methods for narrow
+shifted-exponential distributions. The 270-case campaign continues to verify
+the forward calculation across four classical LPM families, including
+concentrations close to zero; the new comparison addresses numerical
+regularity and repeated-evaluation cost.
+
+With a fixed grid, the computed concentration can depend strongly on where the
+minimum transit time falls between grid nodes. For an exponential scale of
+0.1 yr, keeping the largest error over the tested grid positions below
+approximately 1%, 0.1%, and 0.01% required about 56,000, 625,000, and
+5,000,000 Simpson intervals, respectively. The prepared
+CDF–partial-first-moment calculation used the same 312 tracer-grid edge ages at
+all three accuracy levels. On the test machine it was approximately 6, 70, and
+570 times faster than the corresponding fixed-grid calculations and about
+twice as fast as the independent adaptive reference. These
+implementation- and hardware-dependent timings are indicative of potential
+gains when a conventional grid would otherwise need to be very fine; they are
+not general speedup factors.
+
+We also extended the analysis to 41 parameter sets from all 12 continuous LPM
+families implemented with cumulative probability and partial first moment. At
+a 0.1% target, four accuracy-matched cases had a time ratio above ten. The
+largest fixed-grid requirements were associated with a moving lower age limit
+where density remained non-zero or with an integrable endpoint singularity.
+Narrow inverse-Gaussian and lognormal cases with smooth internal peaks were
+important counterexamples: they reached the target with 500 cells and were
+less expensive with the tested prepared fixed grid. The result is therefore a
+scoped benefit for particular distributions and parameter regimes, not a
+general ranking of integration methods or software packages.
 
 The paired inversions, the L1/L2 analysis, and the Bayesian benchmark then test
 parameter recovery, sensitivity, and posterior identifiability. Holten and
 Ploemeur test reproduction of a published field interpretation and the use of
-repeated observations. This coverage establishes numerical consistency and
-supports controlled sensitivity analysis; it does not establish a general
-performance advantage or validation for every hydrogeological setting. We make
-no claim about computational cost that was not tested.
+repeated observations. Together, these analyses distinguish verification of
+the forward equations, a demonstrated numerical benefit in specified regimes,
+and the workflow-level value of applying controlled changes through a common
+forward operator.
 
 ### Manuscript changes and evidence
 
@@ -777,12 +798,19 @@ no claim about computational cost that was not tested.
 - The 270-case independent campaign and its two-regime treatment of
   significant and near-zero concentrations are documented in Sect. 3 and
   Appendix A.
+- Sect. 3 now reports the targeted shifted-exponential comparison before the
+  first inverse benchmark. Appendix A3 gives its numerical design, accuracy,
+  method-level work counts, repeated-evaluation timings, and limitations.
+- Appendix A4 reports the 41-case qualification across the 12 continuous LPM
+  families and identifies the distribution and parameter regimes in which a
+  fine conventional grid is costly.
 - Sect. 5.1 explains how the common forward operator supports controlled
   changes in the objective function and observational-error assumptions;
-  Sect. 5.2 distinguishes fit, convergence, and identifiability.
-- Appendix G explains why a common qualified calculation is useful across
+  it also explains why the operator must remain regular when optimization or
+  MCMC explores difficult parts of the declared parameter domain. Sect. 5.2
+  distinguishes fit, convergence, and identifiability.
+- Appendix F explains why a common qualified calculation is useful across
   contrasting model structures without asserting a general speed advantage.
-- No additional numerical campaign was required for this clarification.
 
 ## Reviewer 2 — Major comment 3: hydrogeologically defensible interpretation
 
@@ -936,8 +964,8 @@ not describe the published interpretations as ground truth, and do not infer a
 national applicability range or general sampler performance.
 If the completed campaign and scientific review support manuscript inclusion,
 the intended location is a concise Sect. 4.3, with interpretation in Sect. 5.3
-and technical detail in Appendix H. Appendix G should receive at most a short
-evidence update rather than the campaign results themselves.
+and technical detail in a new Appendix G. Appendix F should receive at most a
+short evidence update rather than the campaign results themselves.
 -->
 
 ## Reviewer 2 — Minor comments

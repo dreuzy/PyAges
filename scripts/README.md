@@ -148,6 +148,11 @@ result-manifest hashes, and qualified multi-chain status. See
 
 ### Complete article reproduction
 
+See the
+[article-simulation reference](https://pyage-gw.readthedocs.io/en/latest/reference/article-simulations.html)
+for the campaign runners, robustness experiments, post-processing tools, and
+audits.
+
 Use an output directory outside the repository:
 
 ```powershell
@@ -158,8 +163,9 @@ python -m scripts.article.reproduce_article validate --output ..\pyages-runs\art
 ```
 
 The workflow covers the independent forward cases, paired TracerLPM/Excel
-robustness campaign, shifted-exponential, Holten and Ploemeur campaigns,
-physical-IG conditioning, publication package, and hash-validated core archive.
+robustness campaign, the 1,138-case USGS/TracerLPM groundwater-age database,
+shifted-exponential, Holten and Ploemeur campaigns, physical-IG conditioning,
+publication package, and hash-validated core archive.
 The Holten--Dirichlet prior-sensitivity case is included as a distinct robustness
 stage. `resume` reuses validated stages and individual chain/shard
 outputs. `validate` checks the fresh campaign manifest, expected stage files,
@@ -216,7 +222,16 @@ must remain unchanged.
   adaptive quadrature, and fixed Simpson grids while varying
   shifted-exponential scale and position. It is the main benchmark, writes to
   `results/shifted_exponential_discretization/` by default, and produces a
-  reproducible report, CSV evidence, and publication-size figures.
+  reproducible report, CSV evidence, and publication-size figures. For release
+  evidence, pass a new external `--output` directory; the runner refuses a
+  non-empty target and publishes the completed directory atomically.
+  The executable module remains the compatibility facade; its implementation
+  is distributed under `scripts/qualification/shifted_discretization/` into
+  configuration, numerical primitives, experiment cases, timing and Simpson
+  convergence, plotting, reporting, and provenance modules. Its
+  [architecture, numerical conventions, configuration fields, table schemas,
+  and extension rules](https://github.com/dreuzy/PyAges/blob/main/scripts/qualification/shifted_discretization/README.md) are
+  documented beside the implementation.
 - `scripts.qualification.independent_shifted_exponential_grid`
   Small equation-level cross-check that deliberately imports no PyAges code.
   Its default output remains the retained reviewer-reserve evidence directory;
@@ -338,6 +353,8 @@ validate the installation with `pyages check`.
 - `scripts.qualification.benchmark_shifted_exponential_discretization`
   - Results under: `results/shifted_exponential_discretization/` by default.
   - `REPORT.md`, CSV/JSON evidence, a provenance manifest, and PDF/PNG figures.
+  - The output directory must be new or empty; use an external campaign path
+    for candidate evidence.
 
 ## Troubleshooting
 

@@ -2,7 +2,13 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Final five-chain Holten H4 production with a fixed pilot covariance."""
+"""Infer four groundwater age fractions for the seven Holten wells.
+
+H4 combines 3H, tritiogenic 3He, 85Kr and 39Ar.  Their contrasting atmospheric
+histories constrain the fractions recharged 0–20, 20–40, 40–60 and more than
+60 years before sampling.  Each well is sampled with five independent chains;
+pilot draws tune the proposal but are excluded from the reported posterior.
+"""
 
 # The repository root must be added before importing local example modules.
 # ruff: noqa: E402
@@ -62,7 +68,12 @@ from scripts.common.publication_plotting import (
 from scripts.common.reporting import markdown_table
 
 OUTPUT = ROOT / "results" / "final_article_simulations" / "holten_h4_final"
+# Hydrological convention used to turn recharge histories into four tracer
+# endmembers.  The two-year shift represents the retained recharge-age timing.
 CONVENTION = ForwardConvention("two_year_shift_and_decay", 2.0, True, 310.0)
+
+# Sampling protocol.  Values below are publication settings, not performance
+# defaults: changing them defines a different campaign.
 PILOT_STEPS = 4_000
 PRODUCTION_STEPS = 10_000
 EXTENDED_STEPS = 20_000
@@ -72,6 +83,9 @@ DIMENSION = 3
 PROPOSAL_MULTIPLIER = 2.38 / math.sqrt(DIMENSION)
 NCHAINS = 5
 MAX_ACF_LAG = 1_000
+
+# A well is reportable only when every latent coordinate and age fraction
+# passes these multi-chain convergence thresholds.
 MAX_RHAT = 1.01
 MIN_BULK_ESS = 300.0
 MIN_TAIL_ESS = 300.0
@@ -117,6 +131,13 @@ def _sample(
     covariance: np.ndarray | None,
     refresh_probability: float = 0.0,
 ) -> dict[str, Any]:
+    """Sample age-bin fractions in bounded stick-breaking coordinates.
+
+    The objective is the sum of squared tracer residuals normalized by their
+    observation errors.  Returned ``fractions`` are the hydrological quantities
+    of interest; ``z`` is the unconstrained numerical parameterization.
+    """
+
     rng = np.random.default_rng(seed)
     current = np.clip(np.asarray(initial, dtype=float), Z_BOUNDS[0], Z_BOUNDS[1])
     current_objective = _objective(matrix, values, errors, current)
@@ -198,12 +219,16 @@ def _load(path: Path) -> dict[str, Any]:
 
 
 def _scientific_inputs():
+    """Prepare Holten observations and tracer endmembers under one convention."""
+
     prepared = prepare_holten_inputs()
     endmembers = build_reproduction_endmembers(prepared, CONVENTION)
     return prepared, endmembers
 
 
 def run_pilots(output: Path) -> dict[str, np.ndarray]:
+    """Optimize each well and estimate, but do not report, a proposal covariance."""
+
     _guard_output(output / "pilots")
     prepared, endmembers = _scientific_inputs()
     covariances: dict[str, np.ndarray] = {}
@@ -236,6 +261,8 @@ def run_production(
     steps: int,
     selected_wells: set[str] | None = None,
 ) -> None:
+    """Run the five posterior chains requested for each selected Holten well."""
+
     _guard_output(output / "chains")
     covariances = run_pilots(output)
     prepared, endmembers = _scientific_inputs()
@@ -284,6 +311,13 @@ def _series(data: dict[str, Any], parameter: str) -> np.ndarray:
 def collect_diagnostics(
     output: Path, lengths: dict[str, int]
 ) -> dict[str, pd.DataFrame]:
+    """Summarize chains and decide whether each well is scientifically reportable.
+
+    Diagnostics cover both the numerical ``z`` coordinates and the four age
+    fractions so a stable parameterization cannot hide an unstable hydrological
+    result.
+    """
+
     prepared, _ = _scientific_inputs()
     parameters = ("z0", "z1", "z2", *BIN_ORDER)
     summary_rows: list[dict[str, Any]] = []
@@ -426,6 +460,8 @@ def _posterior_predictions(
     lengths: dict[str, int],
     convergence: pd.DataFrame,
 ) -> pd.DataFrame:
+    """Project converged age fractions back to observable tracer concentrations."""
+
     prepared, endmembers = _scientific_inputs()
     rows: list[dict[str, Any]] = []
     for well in prepared.context.selected_wells:
@@ -481,6 +517,8 @@ def _comparison(
     summaries: pd.DataFrame,
     output: Path,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compare PyAges age fractions with the published Visser et al. values."""
+
     prepared, _ = _scientific_inputs()
     paper = load_paper_4bin_fractions(prepared).set_index("well_id")
     rows = []
@@ -744,6 +782,8 @@ def _manifest(output: Path, lengths: dict[str, int]) -> None:
 
 
 def analyze_and_extend(output: Path) -> dict[str, pd.DataFrame]:
+    """Extend only non-converged wells, then write scientific products and hashes."""
+
     prepared, _ = _scientific_inputs()
     lengths = {well: PRODUCTION_STEPS for well in prepared.context.selected_wells}
     initial = collect_diagnostics(output, lengths)
@@ -803,14 +843,22 @@ def analyze_and_extend(output: Path) -> dict[str, pd.DataFrame]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run a chosen Holten phase or the complete pilot-to-analysis workflow."""
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "phase",
         choices=("pilot", "production", "analyze", "all"),
         default="all",
         nargs="?",
+        help="pilot proposal, posterior production, analysis, or all phases",
     )
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=OUTPUT,
+        help="campaign directory; existing validated chain files are reused",
+    )
     args = parser.parse_args(argv)
     output = _guard_output(args.output)
     if args.phase in {"pilot", "all"}:

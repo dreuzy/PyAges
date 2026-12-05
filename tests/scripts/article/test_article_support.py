@@ -248,6 +248,23 @@ def test_publication_package_records_pretag_identity_and_registered_components(
     assert "quatre contrats" in readme
 
 
+def test_shifted_discretization_component_packages_its_source_manifest(tmp_path):
+    artifacts = {
+        artifact.identifier: artifact
+        for artifact in package.registered_artifacts_for_campaign(
+            tmp_path, "publication-1.1"
+        )
+    }
+
+    manifest = artifacts["shifted_discretization_manifest"]
+    assert manifest.source == (
+        tmp_path / "reviewer/shifted_discretization/manifest.json"
+    )
+    assert manifest.destination == Path(
+        "provenance/source_manifests/shifted_exponential_discretization.json"
+    )
+
+
 def _write_completed_prior_campaigns(baseline, dirichlet):
     posterior_rows = []
     alternative_rows = []

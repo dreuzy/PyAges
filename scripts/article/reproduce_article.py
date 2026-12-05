@@ -2,7 +2,13 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Run, resume, validate, and compare article reproduction campaigns."""
+"""Orchestrate a traceable reproduction of the manuscript calculations.
+
+The profile registry defines which hydrological experiments belong to a
+campaign.  This module checks the source tree, Python environment and external
+evidence, then runs each experiment in its own output subtree.  It coordinates
+the calculations but contains no groundwater-age model itself.
+"""
 
 from __future__ import annotations
 
@@ -61,6 +67,8 @@ ALL_STAGES = LEGACY_STAGES
 
 @dataclass(frozen=True)
 class Stage:
+    """One restartable campaign step and the files that prove its completion."""
+
     name: str
     command: tuple[str, ...]
     expected: tuple[Path, ...]
@@ -125,6 +133,12 @@ def _stage_map(
     identity: str = "release-candidate",
     dream_archive: Path | None = None,
 ):
+    """Bind profile stages to commands and their minimum evidence files.
+
+    The returned graph separates numerical experiments (forward calculations
+    and posterior sampling) from post-processing, packaging, and validation.
+    """
+
     selected_profile = _profile(profile)
     if expected_tag is None:
         expected_tag = str(selected_profile.get("source_version", RELEASE_TAG))
@@ -764,6 +778,13 @@ def preflight(
     identity: str = "release-candidate",
     dream_archive: Path | None = None,
 ) -> dict[str, object]:
+    """Check that a campaign can be interpreted and reproduced before it runs.
+
+    In particular, this prevents a long hydrological calculation from starting
+    with missing observations, a mismatched environment, or an ambiguous source
+    revision.
+    """
+
     errors = []
     if not _outside_repository(output):
         errors.append(f"campaign output must be outside the Git repository: {output}")
@@ -1100,6 +1121,12 @@ def run_campaign(
     profile_name: str = "core-1.0.2",
     identity: str = "release-candidate",
 ) -> int:
+    """Run selected stages in order and persist a restart record after each one.
+
+    Resume mode reuses a stage only when its prior status is successful and all
+    declared evidence files still exist.
+    """
+
     output.mkdir(parents=True, exist_ok=True)
     manifest_path = output / "campaign_manifest.json"
     manifest = _load_manifest(
@@ -1182,6 +1209,8 @@ def _selected_stages(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Expose preflight, execution, validation, status, and comparison actions."""
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",

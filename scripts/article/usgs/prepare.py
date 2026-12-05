@@ -353,6 +353,13 @@ def prepare_campaign(  # noqa: C901
     source_archive: Path = DEFAULT_ARCHIVE,
     workbook_path: Path = DEFAULT_WORKBOOK,
 ) -> dict[str, Any]:
+    """Translate audited source rows into explicit, hashable calibration cases.
+
+    Each case separates observations, tracer histories, unsaturated-zone travel
+    times, saturated-flow model coordinates, fixed parameters and free bounds.
+    No parameter estimation occurs during this preparation step.
+    """
+
     """Create the immutable base inputs for one portable campaign root."""
     global TABLE2, TABLE4, WORKBOOK
     campaign = campaign.resolve()
@@ -487,6 +494,9 @@ def prepare_campaign(  # noqa: C901
                     "sigma": error,
                     "published_modeled": published,
                     "uz_years": uz_years,
+                    "uz_years_physical": uz_years,
+                    "uz_years_effective": uz_years,
+                    "uz_rounding_rule": "none",
                     "uz_treatment": uz_treatment,
                     "apply_uz": uz_treatment == "by UZ parm",
                     "input_step_years": step,
@@ -545,6 +555,7 @@ def prepare_campaign(  # noqa: C901
                 "sample_id": sample_id,
                 "source_lines": ";".join(str(line) for line, _ in group),
                 "row_count": len(group),
+                "reference_composite_non_replayable": len(group) > 1,
                 "study_unit": first[index["StudyUnit"]],
                 "study_area": first[index["StudyArea"]],
                 "age_category": age_category,
@@ -603,6 +614,7 @@ def prepare_campaign(  # noqa: C901
             "candidate_key": key,
             "sample_id": sample_id,
             "source_lines": [line for line, _ in group],
+            "reference_composite_non_replayable": len(group) > 1,
             "source_row_sha256": [
                 hashlib.sha256(raw_lines[line - 1]).hexdigest().upper()
                 for line, _ in group

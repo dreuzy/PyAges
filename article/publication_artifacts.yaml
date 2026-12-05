@@ -53,6 +53,11 @@ components:
         destination: reports/shifted_exponential_discretization.md
         category: report
         description: Discretization qualification report.
+      - id: shifted_discretization_manifest
+        source: reviewer/shifted_discretization/manifest.json
+        destination: provenance/source_manifests/shifted_exponential_discretization.json
+        category: provenance
+        description: Hash-qualified discretization benchmark manifest.
 
   ploemeur-uncertainty:
     artifacts:

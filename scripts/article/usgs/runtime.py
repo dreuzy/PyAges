@@ -29,6 +29,7 @@ import pandas as pd
 from pyages.calibration.problem import CalibrationProblem, resolve_observation_errors
 from pyages.concentrations import Concentrations
 from pyages.config.runtime import DisplayOptions
+from pyages.convolution.settings import ConvolutionSettings
 from pyages.data_io import lpm_params
 from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
 from pyages.lpm.core.lpm_base import LpmBase
@@ -42,7 +43,7 @@ from pyages.tracer.factory import build_tracer
 from .common import REPOSITORY_ROOT
 
 REPO_LPM_DATA = REPOSITORY_ROOT / "data_core" / "data_lpm"
-SIGNATURE_VERSION = 1
+SIGNATURE_VERSION = 2
 
 
 def _parameter_document(name: str, root: str | Path) -> dict[str, Any]:
@@ -339,6 +340,8 @@ class TracerSource(Protocol):
 
 
 class CampaignTracer:
+    """Tracer history plus decay, production and unsaturated-zone semantics."""
+
     """Traceable ordinary, UZ-delayed, daughter, or radiogenic response."""
 
     def __init__(
@@ -350,6 +353,9 @@ class CampaignTracer:
         source: TracerSource | None = None,
         source_sha256: str | None = None,
         uz_years: float = 0.0,
+        uz_years_physical: float | None = None,
+        uz_years_effective: float | None = None,
+        uz_rounding_rule: str = "none",
         apply_uz: bool = False,
         half_life_years: float | None = None,
         production_rate: float | None = None,
@@ -358,7 +364,14 @@ class CampaignTracer:
         self._unit = str(unit)
         self.kind = str(kind)
         self.source = source
-        self.uz_years = float(uz_years)
+        effective = uz_years if uz_years_effective is None else uz_years_effective
+        physical = uz_years if uz_years_physical is None else uz_years_physical
+        self.uz_years_physical = float(physical)
+        self.uz_years_effective = float(effective)
+        # Retain the historical attribute for campaign scripts while making its
+        # meaning explicit in new signatures and exports.
+        self.uz_years = self.uz_years_effective
+        self.uz_rounding_rule = str(uz_rounding_rule)
         self.apply_uz = bool(apply_uz)
         self.half_life_years = (
             None if half_life_years is None else float(half_life_years)
@@ -366,8 +379,10 @@ class CampaignTracer:
         self.production_rate = (
             None if production_rate is None else float(production_rate)
         )
-        if self.uz_years < 0.0:
-            raise ValueError("UZ time must be non-negative")
+        if self.uz_years_physical < 0.0 or self.uz_years_effective < 0.0:
+            raise ValueError("physical and effective UZ times must be non-negative")
+        if not self.uz_rounding_rule:
+            raise ValueError("UZ rounding rule must be a non-empty label")
         if self.kind in {"ordinary", "carbon14", "daughter"} and source is None:
             raise ValueError(f"{self.kind} tracer requires a source")
         if self.kind == "daughter" and (
@@ -427,6 +442,13 @@ class CampaignTracer:
             return 8
         return int(self._required_source().convolution_initial_bins)
 
+    @property
+    def extends_oldest(self) -> bool:
+        """Whether the wrapped source explicitly continues its oldest value."""
+        if self.kind == "helium4":
+            return False
+        return bool(getattr(self._required_source(), "extends_oldest", False))
+
     def get_concentration(self, date, time):
         date_array = np.asarray(date, dtype=float)
         time_array = np.asarray(time, dtype=float)
@@ -472,6 +494,9 @@ class CampaignTracer:
                 "kind": self.kind,
                 "source_sha256": self._source_sha256,
                 "uz_years": self.uz_years,
+                "uz_years_physical": self.uz_years_physical,
+                "uz_years_effective": self.uz_years_effective,
+                "uz_rounding_rule": self.uz_rounding_rule,
                 "apply_uz": self.apply_uz,
                 "half_life_years": self.half_life_years,
                 "production_rate": self.production_rate,
@@ -484,6 +509,8 @@ class CampaignTracer:
 
 
 class TracerLpmCalibrationProblem(CalibrationProblem):
+    """PyAges problem preserving the published TracerLPM coordinate contract."""
+
     """Calibration problem applying TracerLPM's DIC weighting to binary 14C."""
 
     def initialize(self) -> None:
@@ -506,6 +533,7 @@ class TracerLpmCalibrationProblem(CalibrationProblem):
             tracer_data_directory=self.tracer_data_directory,
             tracer_objects=self.tracer_objects,
             missing_error_relative_fraction=self.missing_error_relative_fraction,
+            convolution_settings=self.convolution_settings,
         )
         tracers.prepare(lpm)
 
@@ -533,6 +561,7 @@ class TracerLpmCalibrationProblem(CalibrationProblem):
             explore_objective=self.explore_objective,
             explore_reachable=self.explore_reachable,
             fixed_parameters=self.fixed_parameters,
+            convolution_settings=self.convolution_settings,
         )
         clone.lpm = deepcopy(self.lpm)
         clone.tracers = self.tracers.clone_prepared()
@@ -598,10 +627,32 @@ def build_problem(
     case: Mapping[str, Any],
     runtime: Path,
 ) -> TracerLpmCalibrationProblem:
+    """Reconstruct one case from explicit observations and LPM metadata.
+
+    Compatibility options affect numerical replay semantics such as history
+    sampling and the effective UZ delay; they do not rewrite the physical values
+    retained in the prepared case.
+    """
+
     observations = Concentrations.from_file(campaign / str(case["observation_file"]))
     hashes = history_hashes(campaign)
     tracer_objects = []
     histories_root = campaign / "inputs" / "histories"
+    compatibility = dict(case.get("tracerlpm_compatibility", {}))
+    compatibility_enabled = bool(compatibility.get("enabled", False))
+    sampling = str(compatibility.get("sampling", "left_cell"))
+    outside_oldest = str(compatibility.get("outside_oldest", "extend_oldest"))
+    backend = str(compatibility.get("integration_backend", "legacy_tracerlpm_dm"))
+    uz_value = str(compatibility.get("uz_value", "physical"))
+    if uz_value not in {"physical", "effective"}:
+        raise ValueError(
+            "tracerlpm_compatibility.uz_value must be 'physical' or 'effective'"
+        )
+    convolution_settings = (
+        ConvolutionSettings(integration_backend=backend)
+        if compatibility_enabled
+        else None
+    )
     for item in case["observations"]:
         tracer = str(item["tracer"])
         if tracer == "4He":
@@ -616,7 +667,15 @@ def build_problem(
             continue
         history_name = str(item["history_name"])
         source = cast(
-            TracerSource, build_tracer(history_name, directory=histories_root)
+            TracerSource,
+            build_tracer(
+                history_name,
+                directory=histories_root,
+                sampling=cast(Any, sampling) if compatibility_enabled else None,
+                outside_oldest=(
+                    cast(Any, outside_oldest) if compatibility_enabled else None
+                ),
+            ),
         )
         kind = (
             "daughter"
@@ -625,6 +684,18 @@ def build_problem(
             if tracer == "14C"
             else "ordinary"
         )
+        physical_uz = float(item.get("uz_years_physical", item["uz_years"]))
+        archived_effective_uz = float(item.get("uz_years_effective", item["uz_years"]))
+        selected_effective_uz = (
+            physical_uz
+            if compatibility_enabled and uz_value == "physical"
+            else archived_effective_uz
+        )
+        selected_rounding_rule = (
+            "physical_value"
+            if compatibility_enabled and uz_value == "physical"
+            else str(item.get("uz_rounding_rule", "none"))
+        )
         tracer_objects.append(
             CampaignTracer(
                 name=str(item["element"]),
@@ -632,7 +703,10 @@ def build_problem(
                 kind=kind,
                 source=source,
                 source_sha256=hashes[history_name],
-                uz_years=float(item["uz_years"]),
+                uz_years=selected_effective_uz,
+                uz_years_physical=physical_uz,
+                uz_years_effective=selected_effective_uz,
+                uz_rounding_rule=selected_rounding_rule,
                 apply_uz=bool(item["apply_uz"]),
                 half_life_years=12.32 if kind == "daughter" else None,
             )
@@ -651,6 +725,7 @@ def build_problem(
             str(name): float(value)
             for name, value in case["model"]["fixed_parameters"].items()
         },
+        convolution_settings=convolution_settings,
         explore_objective=False,
         explore_reachable=False,
     )
