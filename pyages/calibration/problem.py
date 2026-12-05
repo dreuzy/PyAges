@@ -455,6 +455,15 @@ class CalibrationProblem:
         lpm.set_param_from_array(parameters)
         return self.tracers.convolve(lpm)
 
+    def _predict_for_current_lpm_prepared(self, lpm: LpmBase) -> list[float]:
+        """Run the prepared forward model after a caller has set the LPM.
+
+        Posterior sampling uses this narrower hot path after atomically checking
+        calibration bounds and applying a proposal to its private LPM copy.
+        """
+        assert self.tracers is not None
+        return self.tracers.convolve(lpm)
+
     def objective_function_for_lpm(
         self,
         lpm: LpmBase,

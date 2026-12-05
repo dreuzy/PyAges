@@ -86,15 +86,15 @@ class LognormalLpm(LpmScipy):
         """Return exact cumulative mass and age-weighted cumulative mass."""
         shape, median_scale = self._log_parameters()
         values = np.asarray(t, dtype=float)
-        cdf = np.asarray(self.cdf(values), dtype=float)
+        cdf = np.zeros_like(values, dtype=float)
         first_moment = np.zeros_like(values, dtype=float)
         positive = values > 0.0
         if np.any(positive):
             with np.errstate(divide="ignore", invalid="ignore"):
-                standardized = (
-                    np.log(values[positive] / median_scale) - shape**2
-                ) / shape
-            first_moment[positive] = float(self.p["mu"]) * ndtr(standardized)
+                standardized = np.log(values[positive] / median_scale) / shape
+            cdf[positive] = ndtr(standardized)
+            first_moment[positive] = float(self.p["mu"]) * ndtr(standardized - shape)
+        cdf[np.isnan(values)] = np.nan
         if values.ndim == 0:
             return float(cdf), float(first_moment)
         return cdf, first_moment

@@ -65,7 +65,7 @@ class UniformLpm(LpmScipy):
             raise ValueError(f"Uniform width must be positive and finite, got {width}")
 
         values = np.asarray(t, dtype=float)
-        cdf = np.asarray(self.cdf(values), dtype=float)
+        cdf = np.clip((values - lower) / width, 0.0, 1.0)
         clipped = np.clip(values, lower, lower + width)
         first_moment = np.where(
             values > lower,

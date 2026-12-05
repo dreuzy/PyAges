@@ -304,11 +304,21 @@ class MetropolisHastings:
         """
         if self._target is None:
             raise RuntimeError("MH target must be prepared before evaluation")
-        evaluation = (
-            self._target.evaluate_prepared(params)
-            if self.config.likelihood and self._target.has_prepared_likelihood
-            else self._target.evaluate(params, data_conc, data_error)
-        )
+        if self.config.likelihood and self._target.has_prepared_likelihood:
+            summary = self._target.evaluate_sampler_prepared(params)
+            if not summary.within_calibration_ranges:
+                return summary.log_posterior, math.inf, []
+            if summary.deviance is None:
+                raise RuntimeError(
+                    "MH result storage requires a likelihood deviance diagnostic"
+                )
+            return (
+                summary.log_posterior,
+                summary.deviance,
+                list(summary.concentrations),
+            )
+
+        evaluation = self._target.evaluate(params, data_conc, data_error)
         if not evaluation.within_calibration_ranges:
             return evaluation.log_posterior, math.inf, []
         if evaluation.likelihood is None:

@@ -42,6 +42,9 @@ class LikelihoodEvaluation:
 
 
 type PreparedLikelihoodEvaluator = Callable[[npt.ArrayLike], LikelihoodEvaluation]
+type PreparedLikelihoodTargetEvaluator = Callable[
+    [npt.ArrayLike], tuple[float, float | None]
+]
 
 
 @runtime_checkable
@@ -140,6 +143,39 @@ def _gaussian_evaluation(
     )
 
 
+def _prepare_gaussian_observations(
+    observed: npt.ArrayLike,
+    errors: npt.ArrayLike,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Validate, detach, and freeze fixed Gaussian observation arrays."""
+    observed_array, _modeled, error_array = _validated_observation_arrays(
+        observed,
+        observed,
+        errors,
+    )
+    observed_array = np.array(observed_array, dtype=float, copy=True)
+    error_array = np.array(error_array, dtype=float, copy=True)
+    observed_array.setflags(write=False)
+    error_array.setflags(write=False)
+    return observed_array, error_array
+
+
+def _validate_prepared_modeled(
+    modeled: npt.ArrayLike,
+    observation_shape: tuple[int, ...],
+) -> np.ndarray:
+    """Validate modeled values against one prepared observation shape."""
+    modeled_array = np.asarray(modeled, dtype=float)
+    if modeled_array.shape != observation_shape:
+        raise ValueError(
+            "modeled values must match the prepared observation shape "
+            f"{observation_shape} (got {modeled_array.shape})"
+        )
+    if not np.all(np.isfinite(modeled_array)):
+        raise ValueError("Likelihood inputs must contain only finite values")
+    return modeled_array
+
+
 def prepare_likelihood_evaluator(
     likelihood: LikelihoodSpec,
     observed: npt.ArrayLike,
@@ -218,32 +254,48 @@ class GaussianIndependent:
         errors: npt.ArrayLike,
     ) -> PreparedLikelihoodEvaluator:
         """Bind observations, errors, and normalization for a target loop."""
-        observed_array, _modeled, error_array = _validated_observation_arrays(
-            observed,
+        observed_array, error_array = _prepare_gaussian_observations(
             observed,
             errors,
         )
-        observed_array = np.array(observed_array, dtype=float, copy=True)
-        error_array = np.array(error_array, dtype=float, copy=True)
         normalization = -np.log(error_array) - 0.5 * math.log(2.0 * math.pi)
-        for values in (observed_array, error_array, normalization):
-            values.setflags(write=False)
+        normalization.setflags(write=False)
 
         def evaluate(modeled: npt.ArrayLike) -> LikelihoodEvaluation:
-            modeled_array = np.asarray(modeled, dtype=float)
-            if modeled_array.shape != observed_array.shape:
-                raise ValueError(
-                    "modeled values must match the prepared observation shape "
-                    f"{observed_array.shape} (got {modeled_array.shape})"
-                )
-            if not np.all(np.isfinite(modeled_array)):
-                raise ValueError("Likelihood inputs must contain only finite values")
+            modeled_array = _validate_prepared_modeled(
+                modeled,
+                observed_array.shape,
+            )
             return _gaussian_evaluation(
                 observed_array,
                 modeled_array,
                 error_array,
                 normalization,
             )
+
+        return evaluate
+
+    def prepare_target(
+        self,
+        observed: npt.ArrayLike,
+        errors: npt.ArrayLike,
+    ) -> PreparedLikelihoodTargetEvaluator:
+        """Bind only the Gaussian target and deviance needed by a sampler."""
+        observed_array, error_array = _prepare_gaussian_observations(
+            observed,
+            errors,
+        )
+
+        def evaluate(modeled: npt.ArrayLike) -> tuple[float, float]:
+            modeled_array = _validate_prepared_modeled(
+                modeled,
+                observed_array.shape,
+            )
+            squared_standardized = np.square(
+                (modeled_array - observed_array) / error_array
+            )
+            chi_square = float(np.sum(squared_standardized))
+            return -0.5 * chi_square, chi_square
 
         return evaluate
 
