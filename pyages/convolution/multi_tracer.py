@@ -213,7 +213,7 @@ class ConvolutionTracers:
             display_method(display_options)
 
     def write_name(self, file: TextIO) -> None:
-        """Write one tab-separated ``tracers`` header in collection order.
+        r"""Write one tab-separated ``tracers`` header in collection order.
 
         Names ``cfc11`` and ``sf6`` produce ``tracers\tcfc11\tsf6`` followed by
         a newline.

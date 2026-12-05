@@ -97,7 +97,7 @@ def run(
     data_file: Path | None,
     verbose: bool,
 ):
-    """Run PyAges simulation from a YAML configuration file.
+    r"""Run PyAges simulation from a YAML configuration file.
 
     CONFIG is the path to the YAML parameters file.
 

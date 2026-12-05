@@ -69,7 +69,6 @@ def _check_python() -> CheckResult:
 
 def _active_runtime_requirements() -> list[Requirement]:
     """Return the installed distribution's active non-extra requirements."""
-
     try:
         declared = metadata.requires("pyages")
     except metadata.PackageNotFoundError:
@@ -210,7 +209,7 @@ def _run_checks(verbose: bool) -> CheckResult:
 @click.option("--verbose", "-v", is_flag=True, help="Show detailed check results")
 @click.pass_context
 def check(context: click.Context, verbose: bool) -> None:
-    """Check PyAges installation and system health.
+    r"""Check PyAges installation and system health.
 
     \b
     Verifies:

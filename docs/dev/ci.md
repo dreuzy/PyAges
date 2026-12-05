@@ -30,7 +30,7 @@ gate:
 
 | Job | Main checks | Result or artifact |
 |---|---|---|
-| `Ruff` | `ruff check`, `ruff format --check`, maintained-surface Pyright, scoped qualified-surface docstrings, licensing, architecture boundaries, generated test inventory | Lint, formatting, package/example/validation/helper type contracts, API prose, dependency direction, metadata, and test documentation must be current |
+| `Ruff` | `ruff check`, `ruff format --check`, maintained-surface Pyright, package-wide and qualified research docstrings, licensing, architecture boundaries, generated test inventory | Lint, formatting, package/example/validation/helper type contracts, API prose, dependency direction, metadata, and test documentation must be current |
 | `Dependency audit` | Exact direct-pin verification, `pip check`, `pip-audit` | Declared, qualified, and installed dependencies agree; the installed graph is consistent; no published advisory is known |
 | `Conda environment` | Create `install/environment.yml`, install PyAges without dependency replacement, exercise CLI discovery | Conda environment and packaged entry points are usable |
 | `Tests (Python …)` | Standard pytest suite on Python 3.12, 3.13, and 3.14 | Supported-version compatibility |
@@ -212,12 +212,12 @@ packaging-tool pins rather than only accepted compatibility ranges. Its final
 review but does not make a qualified environment fail automatically. See
 {doc}`dependencies` for the meaning and limits of these checks.
 
-The docstring command intentionally covers more than the installed package.
-In addition to the qualified calibration and workflow API, it checks the
-shared provenance, MCMC, and reporting helpers, the multichain archive
-implementation, the extracted Holten/Ploemeur diagnostics, and the maintained HYP-26-0172
-run/product modules.  Historical one-off scripts remain under normal Ruff
-checks until their responsibilities are similarly isolated.
+The docstring command checks the complete installed package and intentionally
+covers more than that package. It also checks the shared provenance, MCMC, and
+reporting helpers, the multichain archive implementation, the extracted
+Holten/Ploemeur diagnostics, and the maintained HYP-26-0172 run/product
+modules. Historical one-off scripts remain under normal Ruff checks until
+their responsibilities are similarly isolated.
 
 The HTML build keeps `-W`: every warning produced from our own documentation is
 therefore an error to correct. The external-link build deliberately omits

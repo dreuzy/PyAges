@@ -215,7 +215,6 @@ class Concentrations:
         preserved. Any invalid condition raises before the normalized frame is
         assigned, leaving the previous ``frame`` object in place.
         """
-
         # Establish the table schema before attempting value conversions. This
         # avoids ambiguous selection when pandas permits duplicate column names.
         duplicate_columns = self.frame.columns[self.frame.columns.duplicated()].tolist()
@@ -407,7 +406,8 @@ class Concentrations:
             element  concentration  error  unit  date
             cfc11    0.0            1.0    pptv  1990
 
-        Returns:
+        Returns
+        -------
             DataFrame with element replaced by element-date keys.
         """
         keyed = self.frame.copy()

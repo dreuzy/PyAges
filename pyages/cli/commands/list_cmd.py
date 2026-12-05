@@ -55,7 +55,7 @@ def list_group():
 @list_group.command(name="lpms")
 @click.option("--verbose", "-v", is_flag=True, help="Show detailed information")
 def list_lpms(verbose: bool):
-    """List conflict-free built-in and installed external LPM names.
+    r"""List conflict-free built-in and installed external LPM names.
 
     Normal output reads external entry-point metadata without importing plugin
     targets. Verbose output shows provider distribution and target for external
@@ -110,7 +110,7 @@ def list_lpms(verbose: bool):
     help="Include definitions not recommended for age inference.",
 )
 def list_tracers(verbose: bool, show_all: bool):
-    """List recommended built-in and installed external tracer names.
+    r"""List recommended built-in and installed external tracer names.
 
     Built-in definitions explicitly marked as unsuitable for ordinary age
     inference are hidden unless ``--all`` is supplied. They remain selectable

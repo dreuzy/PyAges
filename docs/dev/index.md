@@ -37,6 +37,7 @@ precise.
 | Add a calibration method or workflow | {doc}`extending-calibration-workflows` |
 | Add an LPM or tracer through a supported extension | {doc}`../user-guide/extending` and its linked procedures |
 | Change tests, automation, or documentation policy | {doc}`testing`, {doc}`ci`, and {doc}`documentation-scope` |
+| Change a compatibility alias or historical calculation | {doc}`legacy-compatibility`, {doc}`../reference/public-api`, and the relevant migration guide |
 | Maintain or release the project | {doc}`maintainership`, {doc}`releasing`, and {doc}`versioning-citation` |
 
 ## Detailed technical record is retained
@@ -62,6 +63,7 @@ contributing
 ci
 test-inventory
 documentation-scope
+legacy-compatibility
 maintainership
 github-migration
 releasing
