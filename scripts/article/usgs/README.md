@@ -79,6 +79,23 @@ corrected historical-compatibility cases. It is not exposed by the stable
 `python -m scripts.article.usgs` interface and is not a stage of
 `publication-1.1`.
 
+## Consolidated deterministic comparison
+
+The article-level deterministic comparison combines the 705 directly
+replayable cases with the 195 cases replayed under explicit historical
+TracerLPM compatibility conventions. Once both source analyses exist, build
+the auditable 900-case tables, figures and report with:
+
+```console
+python -m scripts.article.usgs.summarize_direct_900 AUDIT_ROOT OUTPUT_DIRECTORY REPORT.md
+```
+
+`AUDIT_ROOT` must contain the direct analysis tables and root-cause
+classification. By default, the command selects the newest completed
+`deterministic_legacy_compatibility_195_optimized_*` directory below that
+root; use `--legacy-run` to pin a specific run. The command refuses incomplete
+or duplicate populations instead of publishing a partial comparison.
+
 ## Verification without another complete rerun
 
 The historical reference campaign has already been calculated in full.

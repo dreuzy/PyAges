@@ -26,9 +26,9 @@ EXPECTED_COUNTS = {
 }
 EXPECTED_BLOCKERS = {"published_bmm_4he_output_semantics_unresolved": 141}
 EXPECTED_BASE_INPUTS = {
-    "semantic_sha256": "BD980EF39CA3B2BD0B9EFBFCF4291DDC07A03102591EEFEE965B2215524A79BB",
+    "semantic_sha256": "9E4C82D194DC9A6F4267B603955CE2C4504A5570BDEC09BB904D6920EB98CAF1",
     "file_count": 3906,
-    "size_bytes": 86860042,
+    "size_bytes": 87052041,
 }
 KNOWN_HISTORICAL_FAILURE = "CVALPAS1-05__L1085"
 ABSOLUTE_WINDOWS_PATH = re.compile(r"(?i)(?:^|[\"'\s,:])(?:[a-z]:[\\/]|\\\\)")

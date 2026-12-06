@@ -62,16 +62,22 @@ def _optimizer_summary(
     payload: Mapping[str, Any],
     prefix: str,
 ) -> dict[str, Any]:
+    def numeric(value: Any) -> float:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return math.nan
+
     values: dict[str, float] = {}
     successes: dict[str, bool] = {}
     evaluations: dict[str, float] = {}
     runtimes: dict[str, float] = {}
     for item in payload.get("optimizers", []):
         name = str(item.get("optimizer", "unknown"))
-        values[name] = float(item.get("objective_value", math.nan))
+        values[name] = numeric(item.get("objective_value"))
         successes[name] = bool(item.get("success", False))
-        evaluations[name] = float(item.get("evaluations", math.nan))
-        runtimes[name] = float(item.get("runtime_seconds", math.nan))
+        evaluations[name] = numeric(item.get("evaluations"))
+        runtimes[name] = numeric(item.get("runtime_seconds"))
     finite = [value for value in values.values() if math.isfinite(value)]
     if len(finite) >= 2:
         best = min(finite)
@@ -372,9 +378,9 @@ def _plots(frame: pd.DataFrame, figures: Path) -> None:
     axis.axhline(0.25, color="#777777", linestyle=":")
     axis.set_xscale("log")
     axis.set_yscale("log")
-    axis.set_xlabel("RMS σ au point publié")
-    axis.set_ylabel("RMS σ au minimum déterministe")
-    axis.set_title("Ajustement des concentrations avant et après optimisation")
+    axis.set_xlabel("RMS σ modèle-observations au point publié")
+    axis.set_ylabel("RMS σ modèle-observations au minimum déterministe")
+    axis.set_title("Ajustement aux observations avant et après optimisation")
     axis.legend()
     fig.tight_layout()
     fig.savefig(figures / "concentration_rms_before_after.png", dpi=180)
@@ -413,10 +419,22 @@ def _markdown_table(frame: pd.DataFrame, columns: list[str]) -> list[str]:
         values = cast(pd.Series, view[column])
         if pd.api.types.is_float_dtype(values):
             view[column] = values.map(_format_float)
-    markdown = view.to_markdown(index=False)
-    if markdown is None:
-        raise RuntimeError("pandas did not render the requested Markdown table")
-    return markdown.splitlines()
+
+    def cell(value: Any) -> str:
+        if pd.isna(value):
+            return ""
+        return str(value).replace("|", "\\|").replace("\n", " ")
+
+    headers = [cell(column) for column in view.columns]
+    lines = [
+        "| " + " | ".join(headers) + " |",
+        "| " + " | ".join("---" for _ in headers) + " |",
+    ]
+    lines.extend(
+        "| " + " | ".join(cell(value) for value in row) + " |"
+        for row in view.itertuples(index=False, name=None)
+    )
+    return lines
 
 
 def _report(
@@ -443,6 +461,13 @@ def _report(
     )
     objective_agreement = int((frame["l1_distance_to_chi"] <= DISTANCE_CLOSE).sum())
     class_a = int((frame["deterministic_class"] == "A").sum())
+    published_fit = int((frame["published_rms_sigma"] <= 0.25).sum())
+    l1_fit = int((frame["l1_optimum_rms_sigma"] <= 0.25).sum())
+    chi_fit = int((frame["chi_optimum_rms_sigma"] <= 0.25).sum())
+    large_shift = int(frame["large_parameter_shift"].sum())
+    objective_divergent = int(frame["objective_divergent"].sum())
+    boundary_contact = int(frame["any_boundary_contact"].sum())
+    optimizer_disagreement = int(frame["optimizer_disagreement"].sum())
     lines = [
         "# Optimisation déterministe des 195 cas corrigés",
         "",
@@ -474,11 +499,15 @@ def _report(
         f"- Paramètres L1 et χ² tous deux à moins de 1 % du publié, indépendamment de leur accord mutuel : **{both_1}/{total}** ({_pct(both_1, total)}).",
         f"- Paramètres L1 et χ² tous deux à moins de 5 % du publié : **{both_5}/{total}** ({_pct(both_5, total)}).",
         f"- Minima L1 et χ² eux-mêmes distants de moins de 1 % : **{objective_agreement}/{total}** ({_pct(objective_agreement, total)}).",
-        f"- Cas signalés pour revue (déplacement >5 %, objectifs divergents, bord de plage ou désaccord d'optimiseurs) : **{int(frame['needs_review'].sum())}/{total}** ({_pct(int(frame['needs_review'].sum()), total)}).",
+        f"- Déplacement paramétrique supérieur à 5 % pour au moins un objectif : **{large_shift}/{total}** ({_pct(large_shift, total)}).",
+        f"- Minima L1 et χ² séparés de plus de 1 % : **{objective_divergent}/{total}** ({_pct(objective_divergent, total)}).",
+        f"- Contact d'au moins un minimum avec le voisinage d'une borne : **{boundary_contact}/{total}** ({_pct(boundary_contact, total)}).",
+        f"- L-BFGS-B et Powell ne convergent pas vers la même valeur d'objectif selon le critère numérique strict : **{optimizer_disagreement}/{total}** ({_pct(optimizer_disagreement, total)}). Ce dernier compteur est un diagnostic de minima locaux, pas un nombre de cas faux.",
+        f"- L'union de ces indicateurs de triage contient **{int(frame['needs_review'].sum())}/{total}** cas ; elle ne doit pas être interprétée comme {int(frame['needs_review'].sum())} échecs.",
         "",
-        "![Classes déterministes](deterministic_legacy_compatibility_195/analysis/figures/deterministic_classes.png)",
+        f"![Classes déterministes]({run_directory.name}/analysis/figures/deterministic_classes.png)",
         "",
-        "![Distances des paramètres](deterministic_legacy_compatibility_195/analysis/figures/parameter_distance_scatter.png)",
+        f"![Distances des paramètres]({run_directory.name}/analysis/figures/parameter_distance_scatter.png)",
         "",
         "## Résultats par origine de la correction",
         "",
@@ -491,7 +520,7 @@ def _report(
             "both_within_1pct_n": "deux objectifs <1 %",
             "both_within_5pct_n": "deux objectifs <5 %",
             "objectives_agree_1pct_n": "L1~χ² <1 %",
-            "needs_review_n": "à revoir",
+            "needs_review_n": "triage numérique",
         }
     )
     lines.extend(
@@ -504,7 +533,7 @@ def _report(
                 "deux objectifs <1 %",
                 "deux objectifs <5 %",
                 "L1~χ² <1 %",
-                "à revoir",
+                "triage numérique",
             ],
         )
     )
@@ -513,14 +542,17 @@ def _report(
             "",
             "## Concentrations : contrôle distinct des paramètres",
             "",
-            "Le fait que les paramètres se déplacent ne signifie pas automatiquement que les concentrations deviennent mauvaises. Le graphe ci-dessous compare l'écart RMS exprimé en σ au point publié et aux deux minima.",
+            "Il faut distinguer deux comparaisons qui n'ont pas la même cible :",
             "",
-            f"- minimum L1 sous 0,25 σ RMS : {int((frame['l1_optimum_rms_sigma'] <= 0.25).sum())}/{total} ;",
-            f"- minimum χ² sous 0,25 σ RMS : {int((frame['chi_optimum_rms_sigma'] <= 0.25).sum())}/{total} ;",
+            f"- reproduction du forward TracerLPM : PyAges et la concentration archivée sont sous 0,25 σ RMS dans **{int((frame['direct_rms_sigma'] <= 0.25).sum())}/{total}** cas au même point publié ;",
+            f"- ajustement aux observations : le point publié est sous 0,25 σ RMS dans **{published_fit}/{total}** cas, le minimum L1 dans **{l1_fit}/{total}**, et le minimum χ² dans **{chi_fit}/{total}**.",
+            "",
+            "Il n'y a pas de contradiction entre 195/195 pour la première comparaison et 122/195 au point publié pour la seconde : TracerLPM peut être reproduit exactement tout en ayant lui-même un résidu non nul par rapport aux observations. De plus, la L1 relative ne minimise pas le RMS en σ ; elle peut donc améliorer son propre critère sans augmenter le nombre de cas sous 0,25 σ.",
+            "",
             "- une grande distance paramétrique associée à des concentrations presque identiques signale surtout une non-identifiabilité ou une vallée plate ;",
             "- une divergence simultanée des paramètres et des concentrations entre L1 et χ² signale une dépendance réelle au choix de fonction objectif.",
             "",
-            "![Concentrations avant et après](deterministic_legacy_compatibility_195/analysis/figures/concentration_rms_before_after.png)",
+            f"![Concentrations avant et après]({run_directory.name}/analysis/figures/concentration_rms_before_after.png)",
             "",
             "## Classes utilisées",
             "",
@@ -609,9 +641,9 @@ def _report(
         [
             "## Temps de calcul et contrôle numérique",
             "",
-            f"Le temps cumulé monoprocesseur est de {frame['wall_seconds_this_campaign'].sum() / 3600.0:.2f} h ; la médiane par cas est de {frame['wall_seconds_this_campaign'].median() / 60.0:.2f} min. Les calculs ont été distribués sur six processus.",
+            f"Le temps cumulé des cas est de {frame['wall_seconds_this_campaign'].sum() / 3600.0:.2f} h ; la médiane par cas est de {frame['wall_seconds_this_campaign'].median() / 60.0:.2f} min. Le premier passage a été distribué sur huit processus (4,14 h de temps écoulé), puis l'unique cas interrompu a été repris seul en 43 s.",
             "",
-            "![Temps par origine](deterministic_legacy_compatibility_195/analysis/figures/runtime_by_causal_class.png)",
+            f"![Temps par origine]({run_directory.name}/analysis/figures/runtime_by_causal_class.png)",
             "",
             "Un essai d'optimisation proche d'une dispersion nulle a initialement exposé une instabilité de l'inverse-CDF : une grille théorique de 421 Pio aurait été demandée. Le backend de compatibilité utilise désormais, dans cette limite quasi déterministe, l'horizon incrémental historique plutôt qu'un quantile numériquement instable. Un test de régression couvre ce cas.",
             "",
@@ -687,6 +719,18 @@ def main() -> None:
         "objectives_agree_within_1pct": int(
             (frame["l1_distance_to_chi"] <= DISTANCE_CLOSE).sum()
         ),
+        "forward_archive_under_0p25_sigma": int(
+            (frame["direct_rms_sigma"] <= 0.25).sum()
+        ),
+        "published_fit_under_0p25_sigma": int(
+            (frame["published_rms_sigma"] <= 0.25).sum()
+        ),
+        "l1_fit_under_0p25_sigma": int((frame["l1_optimum_rms_sigma"] <= 0.25).sum()),
+        "chi_fit_under_0p25_sigma": int((frame["chi_optimum_rms_sigma"] <= 0.25).sum()),
+        "large_parameter_shift": int(frame["large_parameter_shift"].sum()),
+        "objective_divergent": int(frame["objective_divergent"].sum()),
+        "boundary_contact": int(frame["any_boundary_contact"].sum()),
+        "optimizer_disagreement": int(frame["optimizer_disagreement"].sum()),
         "needs_review": int(frame["needs_review"].sum()),
         "total_case_runtime_seconds": float(frame["wall_seconds_this_campaign"].sum()),
         "median_case_runtime_seconds": float(

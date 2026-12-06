@@ -186,6 +186,41 @@ complete serialized configuration. The targeted PASS rule requires the tested
 regular Simpson comparison to expose a maximum CFC relative error above `0.1`
 and the PyAges CFC maximum to remain below `2e-4`.
 
+## Publication result summary
+
+The PyAges 1.1 manuscript reports the following rounded results from the
+publication evidence. They are interpretive summaries; the full-precision CSV
+tables and manifest remain authoritative.
+
+- For a shifted exponential with `mu = 0.1 yr`, the prepared
+  CDF--partial-first-moment calculation took about `0.33 ms` per
+  tracer-specific convolution. Relative to it, adaptive quadrature took about
+  1.7--2.1 times longer, while fixed-grid Simpson took about 6, 70, and 570
+  times longer at maximum-error targets near 1%, 0.1%, and 0.01%.
+- An illustrative four-chain Metropolis--Hastings workload with 250,000
+  proposals per chain gives 1,000,000 forward-model evaluations. With four
+  tracers evaluated once per proposal, the corresponding 4,000,000
+  tracer-specific convolutions project to about 22 min for the prepared
+  CDF--partial-first-moment calculation, 46 min for adaptive quadrature, 26 h
+  for fixed-grid Simpson at the 0.1% target, and 8.6 d for fixed-grid Simpson
+  at the 0.01% target.
+- Across 41 parameter sets from all 12 continuous built-in LPM families, four
+  accuracy-matched cases exceeded a tenfold fixed-grid/CDF computation-time
+  ratio: gamma with shape 0.5 (about 186), a narrow shifted exponential (82),
+  a narrow PEM distribution (41), and a narrow moving uniform distribution
+  (23). Three endpoint-singular or broad cases did not reach the 0.1% target
+  with 500,000 cells; their ratios of about 107, 97, and 57 are lower bounds,
+  not accuracy-matched speedups.
+- Narrow inverse-Gaussian and lognormal cases with smooth internal peaks
+  reached the 0.1% target with 500 cells and were less expensive with the
+  tested prepared grid. Narrowness alone therefore does not imply a benefit.
+
+These timings depend on the implementation, hardware, requested accuracy, and
+workload. The workload projection isolates the forward operator and excludes
+likelihood evaluation, sampler management, input/output, diagnostics, and
+additional sampling dates. The results identify difficult distribution
+regimes; they do not establish a universal ranking of integration methods.
+
 ## Figures, report, and manifest
 
 `plotting.py` writes every figure as PDF and PNG beneath `figures/`. Composite

@@ -27,6 +27,7 @@ import psutil
 CHAINS_PER_STAGE = 6
 PILOT_STEPS = 1_500
 PRODUCTION_STEPS = 5_000
+ETA_HISTORY_WEIGHT_SECONDS = 30 * 60
 LOCAL_TIMEZONE = ZoneInfo("Europe/Paris")
 
 
@@ -192,11 +193,52 @@ def _progress_payload(
     supervisor_pid: int | None,
 ) -> tuple[dict[str, Any], bool]:
     now = datetime.now(timezone.utc)
+    previous = _read_json(campaign / "progress_monitor.json") or {}
     rows = _selection(campaign)
     cases = [_case_progress(campaign, row) for row in rows]
     manifest = _read_json(campaign / "run_manifest.started.json") or {}
-    started = _parse_utc(manifest.get("started_utc"))
-    elapsed_seconds = (now - started).total_seconds() if started else None
+    session_started = _parse_utc(manifest.get("started_utc"))
+    session_elapsed_seconds = (
+        max(0.0, (now - session_started).total_seconds())
+        if session_started
+        else None
+    )
+
+    previous_session_started = _parse_utc(
+        previous.get("session_started_utc", previous.get("started_utc"))
+    )
+    same_session = bool(
+        session_started
+        and previous_session_started
+        and abs((session_started - previous_session_started).total_seconds()) < 1.0
+    )
+    if same_session:
+        active_elapsed_before_session = float(
+            previous.get("active_elapsed_before_session_seconds", 0.0) or 0.0
+        )
+        weighted_fraction_at_session_start = float(
+            previous.get("weighted_fraction_at_session_start", 0.0) or 0.0
+        )
+    else:
+        active_elapsed_before_session = float(
+            previous.get(
+                "active_elapsed_seconds",
+                previous.get("elapsed_seconds", 0.0),
+            )
+            or 0.0
+        )
+        previous_summary = previous.get("summary", {})
+        weighted_fraction_at_session_start = float(
+            previous_summary.get("chain_step_weighted_fraction", 0.0)
+            if isinstance(previous_summary, dict)
+            else 0.0
+        )
+
+    active_elapsed_seconds = (
+        active_elapsed_before_session + session_elapsed_seconds
+        if session_elapsed_seconds is not None
+        else active_elapsed_before_session or None
+    )
 
     completed = sum(case.status == "completed" for case in cases)
     failed = sum(case.status == "failed" for case in cases)
@@ -211,9 +253,42 @@ def _progress_payload(
 
     remaining_seconds = None
     estimated_completion = None
-    if elapsed_seconds is not None and weighted_fraction > 0:
-        total_seconds = elapsed_seconds / weighted_fraction
-        remaining_seconds = max(0.0, total_seconds - elapsed_seconds)
+    estimate_basis = None
+    session_weighted_delta = max(
+        0.0, weighted_fraction - weighted_fraction_at_session_start
+    )
+    historical_weighted_rate = (
+        weighted_fraction_at_session_start / active_elapsed_before_session
+        if active_elapsed_before_session > 0
+        and weighted_fraction_at_session_start > 0
+        else None
+    )
+    if (
+        session_elapsed_seconds is not None
+        and session_elapsed_seconds > 0
+        and session_weighted_delta > 0
+    ):
+        if historical_weighted_rate is not None:
+            history_weight = min(
+                active_elapsed_before_session, ETA_HISTORY_WEIGHT_SECONDS
+            )
+            weighted_rate = (
+                historical_weighted_rate * history_weight
+                + session_weighted_delta
+            ) / (history_weight + session_elapsed_seconds)
+            estimate_basis = (
+                "blended_historical_and_current_session_weighted_rate"
+            )
+        else:
+            weighted_rate = session_weighted_delta / session_elapsed_seconds
+            estimate_basis = "current_session_weighted_rate"
+        remaining_seconds = max(0.0, (1.0 - weighted_fraction) / weighted_rate)
+    elif historical_weighted_rate is not None:
+        remaining_seconds = max(
+            0.0, (1.0 - weighted_fraction) / historical_weighted_rate
+        )
+        estimate_basis = "cumulative_active_weighted_rate"
+    if remaining_seconds is not None:
         estimated_completion = now + timedelta(seconds=remaining_seconds)
 
     state, should_stop = _campaign_state(campaign, cases, supervisor_pid)
@@ -225,8 +300,8 @@ def _progress_payload(
             )
 
     throughput = None
-    if elapsed_seconds and elapsed_seconds > 0:
-        throughput = completed / (elapsed_seconds / 3_600)
+    if active_elapsed_seconds and active_elapsed_seconds > 0:
+        throughput = completed / (active_elapsed_seconds / 3_600)
 
     payload: dict[str, Any] = {
         "schema_version": 1,
@@ -234,8 +309,15 @@ def _progress_payload(
         "state": state,
         "supervisor_pid": supervisor_pid,
         "updated_utc": now.isoformat(),
-        "started_utc": started.isoformat() if started else None,
-        "elapsed_seconds": elapsed_seconds,
+        "started_utc": session_started.isoformat() if session_started else None,
+        "session_started_utc": (
+            session_started.isoformat() if session_started else None
+        ),
+        "session_elapsed_seconds": session_elapsed_seconds,
+        "active_elapsed_before_session_seconds": active_elapsed_before_session,
+        "active_elapsed_seconds": active_elapsed_seconds,
+        "elapsed_seconds": active_elapsed_seconds,
+        "weighted_fraction_at_session_start": weighted_fraction_at_session_start,
         "summary": {
             "total_cases": len(cases),
             "completed_cases": completed,
@@ -248,6 +330,7 @@ def _progress_payload(
             "chain_step_weighted_fraction": weighted_fraction,
             "throughput_completed_cases_per_hour": throughput,
             "estimated_remaining_seconds": remaining_seconds,
+            "estimate_basis": estimate_basis,
             "estimated_completion_utc": (
                 estimated_completion.isoformat()
                 if estimated_completion is not None

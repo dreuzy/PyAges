@@ -481,8 +481,9 @@ represents and whether it is dimensionless.
 </div>
 
 The Abstract now states that the comparison concerns 28 dimensionless age
-fractions, that 0.02 is equivalent to two percentage points, and that the
-maximum absolute difference is 0.018.
+fractions and reports the maximum absolute difference directly as 1.8
+percentage points. Section 4.1 also gives the equivalent dimensionless value,
+0.018.
 
 ### Minor comment 2 — official name of mesas.py
 
@@ -798,9 +799,10 @@ forward operator.
 - The 270-case independent campaign and its two-regime treatment of
   significant and near-zero concentrations are documented in Sect. 3 and
   Appendix A.
-- Sect. 3 now reports the targeted shifted-exponential comparison before the
-  first inverse benchmark. Appendix A3 gives its numerical design, accuracy,
-  method-level work counts, repeated-evaluation timings, and limitations.
+- Sect. 3 now distinguishes independent forward verification from the
+  targeted numerical-regularity and repeated-evaluation analyses before the
+  first inverse benchmark. Appendix A3 gives the shifted-exponential design,
+  relative timings, an illustrative MCMC cost projection, and limitations.
 - Appendix A4 reports the 41-case qualification across the 12 continuous LPM
   families and identifies the distribution and parameter regimes in which a
   fine conventional grid is costly.
