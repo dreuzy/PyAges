@@ -1,6 +1,9 @@
 # Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
+# Pyright's pandas stubs cannot express the dynamic index and itertuples schema
+# used by this offline reconstruction report; retain all other diagnostics.
+# pyright: reportArgumentType=false, reportAttributeAccessIssue=false
 
 """Reconstruct complete two-dimensional USGS objective surfaces."""
 
