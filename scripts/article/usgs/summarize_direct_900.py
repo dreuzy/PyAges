@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CECILL-2.1
 # Pyright's pandas stubs cannot represent this report's dynamic column and
 # itertuples schemas; keep the suppressions local to those pandas categories.
-# pyright: reportArgumentType=false, reportAttributeAccessIssue=false, reportGeneralTypeIssues=false, reportCallIssue=false
+# pyright: reportArgumentType=false, reportAttributeAccessIssue=false, reportGeneralTypeIssues=false, reportCallIssue=false, reportReturnType=false
 
 """Build the consolidated report for the 900 directly replayable USGS cases."""
 

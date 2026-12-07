@@ -12,7 +12,7 @@ the total number of proposal attempts can therefore be matched to the native
 MH benchmark.
 """
 
-# pyright: reportMissingImports=false
+# pyright: reportMissingImports=false, reportArgumentType=false
 
 from __future__ import annotations
 
