@@ -17,12 +17,14 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import replace
+from threading import Lock
 from time import perf_counter
 from typing import Any
 from weakref import WeakSet
 
 import numpy as np
 import pandas as pd
+from packaging.version import InvalidVersion, Version
 
 import pyages.calibration.likelihood as likelihoods
 from pyages.calibration.methods.mh.config import MHConfig
@@ -53,6 +55,9 @@ from pyages.lpm.samples import LpmSampleTable
 
 _ProblemFactory = Callable[[str, int], CalibrationProblem]
 _UINT32_MODULUS = 2**32
+_PYPESTO_MIN_VERSION = Version("0.8")
+_PYPESTO_MAX_VERSION = Version("0.9")
+_LEGACY_NUMPY_RNG_LOCK = Lock()
 
 
 class _FailureBudget:
@@ -115,7 +120,59 @@ def _load_pypesto() -> tuple[Any, Any]:
             "Install the optional backend with `pip install 'pyages[tempering]'`. "
             "The failed ordinary MH result remains preserved."
         ) from error
+    _validate_pypesto_backend(pypesto, sample)
     return pypesto, sample
+
+
+def _validate_pypesto_backend(pypesto: Any, sample: Any) -> None:
+    """Reject an unqualified pyPESTO version or incompatible private API."""
+    raw_version = getattr(pypesto, "__version__", None)
+    try:
+        version = Version(str(raw_version))
+    except InvalidVersion as error:
+        raise TemperedFallbackUnavailableError(
+            "The installed pyPESTO backend has no valid version metadata. "
+            "Install the qualified backend with `pip install "
+            "'pyages[tempering]'`. The failed ordinary MH result remains "
+            "preserved."
+        ) from error
+    if not _PYPESTO_MIN_VERSION <= version < _PYPESTO_MAX_VERSION:
+        raise TemperedFallbackUnavailableError(
+            "The tempered fallback requires pyPESTO>=0.8,<0.9, but found "
+            f"{version}. Install the qualified backend with `pip install "
+            "'pyages[tempering]'`. The failed ordinary MH result remains "
+            "preserved."
+        )
+
+    missing: list[str] = []
+    for name in ("Objective", "Problem"):
+        if not callable(getattr(pypesto, name, None)):
+            missing.append(f"pypesto.{name}")
+    sampler_contracts = {
+        "AdaptiveMetropolisSampler": ("_perform_step",),
+        "AdaptiveParallelTemperingSampler": (
+            "initialize",
+            "sample",
+            "get_samples",
+            "swap_samples",
+            "adjust_betas",
+        ),
+    }
+    for class_name, methods in sampler_contracts.items():
+        sampler_class = getattr(sample, class_name, None)
+        if not isinstance(sampler_class, type):
+            missing.append(f"pypesto.sample.{class_name}")
+            continue
+        for method in methods:
+            if not callable(getattr(sampler_class, method, None)):
+                missing.append(f"pypesto.sample.{class_name}.{method}")
+    if missing:
+        raise TemperedFallbackUnavailableError(
+            "The installed pyPESTO backend is incompatible with the qualified "
+            "tempered-fallback API; missing "
+            f"{', '.join(missing)}. Reinstall `pyages[tempering]`. The failed "
+            "ordinary MH result remains preserved."
+        )
 
 
 def _instrumented_sampler_classes(sample_module: Any) -> tuple[type[Any], type[Any]]:
@@ -224,6 +281,8 @@ def _json_vector(values: object) -> str:
     array = np.asarray(values)
     if array.ndim != 1:
         raise RuntimeError("tempering metadata vectors must be one-dimensional")
+    if not np.issubdtype(array.dtype, np.number):
+        raise RuntimeError("tempering metadata vectors must be numeric")
     if not np.all(np.isfinite(array.astype(float))):
         raise RuntimeError("tempering metadata vectors must contain finite values")
     return json.dumps(array.tolist(), separators=(",", ":"), allow_nan=False)
@@ -257,8 +316,10 @@ def _tempering_statistics(sampler: Any) -> dict[str, str | int | float]:
         [int(internal.proposal_acceptances) for internal in sampler.samplers],
         dtype=int,
     )
-    if np.any(proposal_attempts <= 0) or np.any(
-        proposal_acceptances > proposal_attempts
+    if (
+        np.any(proposal_attempts <= 0)
+        or np.any(proposal_acceptances < 0)
+        or np.any(proposal_acceptances > proposal_attempts)
     ):
         raise RuntimeError("pyPESTO returned invalid proposal counters")
     proposal_rates = proposal_acceptances / proposal_attempts
@@ -430,8 +491,12 @@ def _parameter_contract(
 def _retained_cold_trace(trace_x: np.ndarray, config: MHConfig) -> np.ndarray:
     """Drop pyPESTO's initial state and apply the native MH schedule."""
     trace = np.asarray(trace_x, dtype=float)
+    if trace.ndim != 3:
+        raise RuntimeError(
+            f"pyPESTO returned an unexpected tempered trace shape: {trace.shape!r}"
+        )
     expected_shape = (trace.shape[0], config.nsteps + 1, trace.shape[-1])
-    if trace.ndim != 3 or trace.shape != expected_shape:
+    if trace.shape[0] < 1 or trace.shape != expected_shape:
         raise RuntimeError(
             f"pyPESTO returned an unexpected tempered trace shape: {trace.shape!r}"
         )
@@ -531,14 +596,15 @@ def _run_ensemble(
     )
     initial = [np.array(start_array, copy=True) for _ in range(fallback.temperatures)]
     legacy_seed = seed % _UINT32_MODULUS
-    random_state = np.random.get_state()
     started = perf_counter()
-    try:
-        np.random.seed(legacy_seed)
-        sampler.initialize(pesto_problem, initial)
-        sampler.sample(fallback.samples)
-    finally:
-        np.random.set_state(random_state)
+    with _LEGACY_NUMPY_RNG_LOCK:
+        random_state = np.random.get_state()
+        try:
+            np.random.seed(legacy_seed)
+            sampler.initialize(pesto_problem, initial)
+            sampler.sample(fallback.samples)
+        finally:
+            np.random.set_state(random_state)
     runtime_seconds = perf_counter() - started
 
     result = sampler.get_samples()

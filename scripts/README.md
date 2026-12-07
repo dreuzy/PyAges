@@ -146,6 +146,63 @@ checks the ZIP sidecar, `CHECKSUMS.sha256`, complete member inventory, nested
 result-manifest hashes, and qualified multi-chain status. See
 `docs/dev/releasing.md` for the full commands and archive contract.
 
+### USGS adaptive-tempering qualification
+
+The USGS tempering scripts are release-qualification tools, not an implicit
+runtime path. Install the optional backend in an isolated environment before
+using them; the qualified constraint selects pyPESTO 0.8.0:
+
+```powershell
+python -m venv ..\pyages-runs\venv-tempering
+..\pyages-runs\venv-tempering\Scripts\python -m pip install --upgrade -r install\bootstrap-constraints.txt
+..\pyages-runs\venv-tempering\Scripts\python -m pip install -c install\constraints.txt -e ".[dev,tempering]"
+```
+
+`scripts.qualification.run_usgs_tempered_campaign` creates the full,
+restartable qualification campaign. Monitor it with
+`scripts.qualification.monitor_usgs_tempered_campaign`; pass `--recover` only
+when a documented recovery of interrupted work is intended. The supervisor is
+available for a separately configured detached launch.
+
+After the full campaign, `run_usgs_tempered_ess_extension` can extend selected
+cases in stages and stops a case as soon as it passes the USGS gates. Its
+default `ess_extension` plan contains the original seven difficult cases;
+`--plan-set priority_a` selects the separately recorded 16-case priority set.
+The plan is an explicit CLI choice and is frozen in the output protocol. A
+portable Windows launcher is provided:
+
+```powershell
+.\scripts\qualification\launch_usgs_tempered_ess_extension.ps1 `
+  -Python ..\pyages-runs\venv-tempering\Scripts\python.exe `
+  -Campaign ..\pyages-runs\usgs-tempered-full `
+  -Source ..\pyages-runs\usgs-prepared-source `
+  -Output ..\pyages-runs\usgs-tempered-extension `
+  -Workers 8 `
+  -PlanSet ess_extension
+```
+
+The `launch_usgs_tempered_priority_a.ps1` wrapper fixes `priority_a` and uses
+six workers by default. Both launchers require all paths as arguments and write
+their PID and log locations to `launcher.json`; they contain no machine-local
+paths.
+
+The post-processing tools each write a deterministic Markdown analysis beside
+the campaign evidence:
+
+- `python -m scripts.qualification.analyze_usgs_tempering_effect --campaign
+  <full-campaign>` compares tempered diagnostics with the recorded ordinary-MH
+  baseline.
+- `python -m scripts.qualification.analyze_usgs_rerun_candidates --campaign
+  <full-campaign> --extension <extension>` prioritizes unresolved cases before
+  any further computation.
+- `python -m scripts.qualification.analyze_usgs_tempered_ess_extension
+  --original <full-campaign> --extension <extension>` compares the staged
+  extensions with their original results.
+
+These campaign scripts are distinct from the library fallback documented in
+`docs/user-guide/mcmc-strategies.md`: the fallback remains disabled unless the
+user explicitly sets `tempered_fallback.enabled: true`.
+
 ### Complete article reproduction
 
 See the

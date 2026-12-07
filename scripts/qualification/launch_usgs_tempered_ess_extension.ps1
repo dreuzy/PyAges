@@ -2,39 +2,102 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$Python,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Campaign,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Source,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Output,
+
+    [ValidateRange(6, 9)]
+    [int]$Workers = 8,
+
+    [ValidateSet("ess_extension", "priority_a", "recovery_likely", "recovery_pilot")]
+    [string]$PlanSet = "ess_extension",
+
+    [switch]$PrepareOnly
+)
+
+Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$python = "C:\pyages-runs\_venv_pypesto_0_8_0\Scripts\python.exe"
-$script = "C:\codes\pyages\scripts\qualification\run_usgs_tempered_ess_extension.py"
-$campaign = "C:\pyages-runs\usgs_tempered_full_233_20261207T004743"
-$source = "C:\pyages-runs\_usgs_portability_prepare_smoke_20261203"
-$output = "C:\pyages-runs\usgs_tempered_ess_extension_20261207"
-$stdout = Join-Path $output "logs\campaign.stdout.log"
-$stderr = Join-Path $output "logs\campaign.stderr.log"
+function Resolve-RequiredPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
 
-New-Item -ItemType Directory -Force -Path (Split-Path $stdout) | Out-Null
+        [Parameter(Mandatory = $true)]
+        [string]$Description,
+
+        [switch]$Leaf
+    )
+
+    $resolved = Resolve-Path -LiteralPath $Path -ErrorAction Stop
+    if ($Leaf -and -not (Test-Path -LiteralPath $resolved.Path -PathType Leaf)) {
+        throw "$Description must be a file: $Path"
+    }
+    if (-not $Leaf -and -not (Test-Path -LiteralPath $resolved.Path -PathType Container)) {
+        throw "$Description must be a directory: $Path"
+    }
+    return $resolved.Path
+}
+
+function Format-NativeArgument {
+    param([Parameter(Mandatory = $true)][string]$Value)
+
+    return '"' + $Value.Replace('"', '\"') + '"'
+}
+
+$pythonPath = Resolve-RequiredPath -Path $Python -Description "Python executable" -Leaf
+$campaignPath = Resolve-RequiredPath -Path $Campaign -Description "source campaign"
+$sourcePath = Resolve-RequiredPath -Path $Source -Description "prepared USGS source"
+$repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\..")).Path
+$runnerPath = Join-Path $PSScriptRoot "run_usgs_tempered_ess_extension.py"
+$outputPath = [System.IO.Path]::GetFullPath($Output)
+$logDirectory = Join-Path $outputPath "logs"
+$stdoutPath = Join-Path $logDirectory "campaign.stdout.log"
+$stderrPath = Join-Path $logDirectory "campaign.stderr.log"
+
+if (-not (Test-Path -LiteralPath $runnerPath -PathType Leaf)) {
+    throw "Tempered ESS runner not found: $runnerPath"
+}
+
+New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
 $arguments = @(
-    $script,
-    "--campaign", $campaign,
-    "--source", $source,
-    "--output", $output,
-    "--workers", "8"
+    (Format-NativeArgument $runnerPath),
+    "--campaign", (Format-NativeArgument $campaignPath),
+    "--source", (Format-NativeArgument $sourcePath),
+    "--output", (Format-NativeArgument $outputPath),
+    "--workers", $Workers.ToString(),
+    "--plan-set", $PlanSet
 )
+if ($PrepareOnly) {
+    $arguments += "--prepare-only"
+}
 $process = Start-Process `
-    -FilePath $python `
+    -FilePath $pythonPath `
     -ArgumentList $arguments `
-    -WorkingDirectory "C:\codes\pyages" `
-    -RedirectStandardOutput $stdout `
-    -RedirectStandardError $stderr `
+    -WorkingDirectory $repositoryRoot `
+    -RedirectStandardOutput $stdoutPath `
+    -RedirectStandardError $stderrPath `
     -WindowStyle Hidden `
     -PassThru
 
 @{
     launched_at = (Get-Date).ToString("o")
     pid = $process.Id
-    output = $output
-    stdout = $stdout
-    stderr = $stderr
-} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $output "launcher.json")
+    output = $outputPath
+    workers = $Workers
+    plan_set = $PlanSet
+    stdout = $stdoutPath
+    stderr = $stderrPath
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputPath "launcher.json") -Encoding UTF8
 
 Write-Output $process.Id

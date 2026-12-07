@@ -2,9 +2,13 @@
 
 ## Statut
 
-- Plan éditorial uniquement : aucun texte de manuscrit n’est rédigé ici.
-- Résultats stabilisés : analyse déterministe consolidée de 900 cas.
-- Résultats non stabilisés : campagne MCMC encore en cours ; aucun résultat provisoire ne doit être cité.
+- Plan éditorial accompagné d’un brouillon actualisé dans
+  `article/reports/usgs_section_4_3_draft_1.1.md`.
+- Résultats stabilisés : analyse déterministe consolidée de 900 cas et analyse
+  MCMC consolidée des 705 cas standard-replay.
+- Résultat MCMC principal : 470/705 qualifiés par MH ordinaire, puis 642/705
+  après rescue tempered au budget commun. Résultat secondaire : 663/705 après
+  prolongations ciblées de 22 cas non résolus.
 - Objectif éditorial : concentrer l’ajout dans la section 4.3, avec une seule figure principale et une documentation exhaustive hors du corps de l’article.
 
 ## 1. Décision éditoriale révisée
@@ -34,7 +38,10 @@ Cette solution est défendable parce que :
 
 ### Ne pas modifier immédiatement l’Abstract et la Conclusion
 
-Pour garder l’article compact, ne pas prévoir d’ajout autonome dans l’Abstract ou la Conclusion à ce stade. Une mention très courte pourra être décidée seulement après la fin du MCMC et l’arbitrage final sur l’importance de cette validation.
+Pour garder l’article compact, ne pas prévoir d’ajout autonome dans l’Abstract
+ou la Conclusion à ce stade. Une mention très courte pourra être décidée après
+l’arbitrage final sur l’importance de cette validation et sur le statut des
+prolongations ciblées.
 
 ## 2. Présenter un corpus unique de 900 cas
 
@@ -101,9 +108,23 @@ Employer **concordance avec les paramètres publiés**, et non **récupération 
 
 ### Mouvement 2 — apport du MCMC à la compréhension des contraintes
 
-### Paragraphe 4 — ce que mesure le MCMC
+### Paragraphe 4 — qualification numérique et apport du tempering
 
-Expliquer que l’optimisation localise des minima mais ne mesure pas à elle seule ce que les données contraignent. Le MCMC doit permettre d’examiner :
+Présenter les trois étapes sans les confondre :
+
+- MH ordinaire : 470/705 qualifiés (66,7 %) ;
+- rescue par tempering au budget commun : 170/233 cas scientifiques et les deux
+  contrôles positifs récupérés parmi les 235 échecs MH, soit 642/705 qualifiés
+  (91,1 %) ;
+- prolongations ciblées, sélectionnées après diagnostic : 21/22 récupérés,
+  soit un bilan consolidé de 663/705 (94,0 %).
+
+Le bilan dimensionnel final est 464/464 en dimension 1, 188/223 en dimension 2
+et 11/18 en dimension 3. Les 42 cas encore non qualifiés sont tous
+multidimensionnels.
+
+Expliquer ensuite que l’optimisation localise des minima mais ne mesure pas à
+elle seule ce que les données contraignent. Le MCMC permet d’examiner :
 
 - la largeur des intervalles postérieurs relativement aux bornes ou au domaine a priori ;
 - la contraction entre domaine a priori et domaine postérieur ;
@@ -112,19 +133,33 @@ Expliquer que l’optimisation localise des minima mais ne mesure pas à elle se
 - la présence éventuelle de plusieurs régions postérieures ;
 - la contrainte sur les quantités dérivées, notamment les âges moyens ou temps de transit, comparée à celle sur les paramètres élémentaires.
 
-Seuls les postérieurs satisfaisant les critères diagnostiques prédéfinis peuvent être interprétés quantitativement. Les cas non qualifiés doivent rester comptabilisés et décrits comme limites de l’information ou de l’exploration numérique.
+Seuls les postérieurs satisfaisant les critères diagnostiques prédéfinis peuvent
+être interprétés quantitativement. Les cas non qualifiés doivent rester
+comptabilisés. Le texte doit préciser que les protocoles MH et tempered n’ont
+pas le même coût, et que les 22 prolongations ont été sélectionnées après
+inspection : ni 642/705 ni 663/705 ne constitue une comparaison d’efficacité à
+coût égal.
 
-### Paragraphe 5 — résultat d’identifiabilité et articulation avec les minima directs
+### Paragraphe 5 — séparer optimum, géométrie et précision Monte-Carlo
 
-Après la fin de la campagne, organiser le résultat autour de trois questions :
+Organiser le résultat autour de trois verdicts distincts :
 
-1. les cas déterministes concordants présentent-ils aussi des postérieurs concentrés ?
-2. les cas dont les concentrations sont proches malgré des paramètres différents montrent-ils des crêtes ou corrélations d’équifinalité ?
-3. quelles quantités sont mieux identifiées que les paramètres individuels ?
+1. **optimisation** : une bonne vallée et un bon minimum ont-ils été trouvés ?
+2. **géométrie / identifiabilité** : le posterior est-il étroit, large, corrélé,
+   au contact d’une borne ou réparti entre plusieurs branches ?
+3. **précision Monte-Carlo** : les chaînes fournissent-elles assez de tirages
+   effectivement indépendants pour décrire le centre et les queues ?
 
-Comparer la position des minima directs aux régions de forte densité postérieure, sans attendre leur coïncidence exacte puisque L1, χ² et vraisemblance MCMC ne définissent pas nécessairement le même critère.
+Sur les neuf surfaces objectives 2D reconstruites, le meilleur des deux minima
+directs a un objectif relatif L1 exact inférieur au meilleur tirage tempered
+dans 9/9 cas. Le MCMC ne doit donc pas être présenté comme un optimiseur
+supplémentaire, mais comme une analyse de l’incertitude et de la géométrie après
+localisation du minimum. Les longues vallées expliquent qu’un cas puisse avoir
+trouvé la bonne solution tout en restant insuffisant en ESS.
 
-Message final de la section : le premier mouvement qualifie la reproductibilité et la concordance des solutions ; le second détermine si cette concordance correspond à une information réellement contraignante ou seulement à l’existence d’un minimum parmi de nombreuses solutions compatibles.
+Message final de la section : le premier mouvement qualifie la reproductibilité
+et la concordance des solutions ; le second sépare la contrainte scientifique
+de la capacité numérique à échantillonner une région compatible.
 
 ## 4. Une seule figure dans la section 4.3
 
@@ -143,16 +178,28 @@ Nuage ou matrice montrant simultanément :
 
 Si un nuage de points reste lisible, distinguer les 69 cas hors concordance large et colorer les cas selon l’accord ou le désaccord L1–χ². Sinon, conserver la matrice des quatre quadrants et renvoyer les 69 cas à l’annexe.
 
-#### Panneau B — contrainte et identifiabilité MCMC
+#### Panneau B — qualification MCMC et complexité
 
-Après post-traitement, représenter pour les postérieurs qualifiés :
+Représenter par dimension la transition :
+
+- qualifié par MH ordinaire ;
+- récupéré au budget tempered commun ;
+- récupéré par prolongation ciblée ;
+- encore non qualifié.
+
+Les effectifs finaux sont 464/464, 188/223 et 11/18 pour les dimensions 1, 2
+et 3. Les informations de contrainte doivent rester complémentaires :
 
 - la largeur postérieure normalisée par l’étendue a priori ou les bornes ;
 - la contraction postérieure par paramètre ou quantité dérivée ;
 - les contacts avec les bornes et les corrélations fortes ;
 - la couverture des cas qualifiés et non qualifiés.
 
-Le format privilégié est une carte d’identifiabilité ou un forest plot regroupé par LPM et type de paramètre. Le panneau ne doit pas réduire l’identifiabilité à la seule convergence des chaînes : une chaîne convergée peut décrire un posterior large ou fortement corrélé.
+Le panneau ne doit pas réduire l’identifiabilité à la seule convergence des
+chaînes : une chaîne convergée peut décrire un posterior large ou fortement
+corrélé. Une carte d’identifiabilité détaillée peut rester en annexe ; le corps
+de l’article doit rendre immédiatement visible le gain numérique et les 42 cas
+multidimensionnels encore non qualifiés.
 
 ### Pas de tableau principal supplémentaire
 
@@ -175,7 +222,12 @@ Il n’est pas nécessaire de reprendre tous ces éléments dans une longue nouv
 
 ### Ce que la Discussion doit apporter
 
-Le MCMC étant maintenant un résultat propre de 4.3, la Discussion ne doit pas le redécrire. Elle peut se limiter à un bref paragraphe transversal : l’accord déterministe entre logiciels ne garantit pas que les données identifient séparément tous les paramètres, et les quantités dérivées peuvent être mieux contraintes que la paramétrisation détaillée. Ce paragraphe ne sera rédigé qu’après post-traitement complet.
+Le MCMC étant maintenant un résultat propre de 4.3, la Discussion ne doit pas
+le redécrire. Elle peut se limiter à un bref paragraphe transversal : l’accord
+déterministe entre logiciels ne garantit ni l’identification séparée de tous
+les paramètres ni l’efficacité d’un protocole MCMC donné. Le tempering réduit
+fortement les échecs numériques, mais les comparaisons de protocoles à budgets
+différents ne démontrent pas un gain causal à coût égal.
 
 ## 6. Annexe supplémentaire proposée
 
@@ -294,12 +346,14 @@ Cette organisation sépare clairement :
 
 1. conserver l’analyse déterministe des 900 cas comme référence unique ;
 2. préparer la structure et les tableaux de l’Appendix H ;
-3. terminer et post-traiter le MCMC ;
-4. définir la métrique de contraction et la classification d’identifiabilité ;
+3. conserver 642/705 comme endpoint tempered commun et 663/705 comme bilan
+   secondaire après prolongations ciblées ;
+4. finaliser la métrique de contraction et la classification d’identifiabilité ;
 5. concevoir la figure déterministe/MCMC à deux panneaux ;
 6. créer la page Read the Docs et les liens vers l’inventaire machine-readable ;
-7. rédiger seulement ensuite les deux mouvements de la section 4.3 ;
-8. rédiger en dernier la brève implication en Discussion et la réponse au reviewer.
+7. intégrer le brouillon actualisé de la section 4.3 ;
+8. synchroniser en dernier l’Abstract, la Discussion, la Conclusion et la
+   réponse au reviewer.
 
 ## 10. Volume éditorial cible
 

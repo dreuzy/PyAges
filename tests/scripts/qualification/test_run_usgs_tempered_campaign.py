@@ -7,7 +7,9 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
+from scripts.qualification import run_usgs_tempered_ess_extension as extension
 from scripts.qualification.run_usgs_tempered_campaign import (
     _analysis_markdown,
     build_campaign_order,
@@ -81,3 +83,79 @@ def test_analysis_report_keeps_an_incomplete_campaign_provisional() -> None:
 
     assert "conclusions restent provisoires tant que les 2 cas" in report
     assert "Campagne complète" not in report
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        ([], extension.ESS_EXTENSION_PLANS),
+        (["--plan-set", "priority_a"], extension.PRIORITY_A_PLANS),
+        (
+            ["--plan-set", "recovery_likely"],
+            extension.RECOVERY_LIKELY_PLANS,
+        ),
+        (
+            ["--plan-set", "recovery_pilot"],
+            extension.RECOVERY_PILOT_PLANS,
+        ),
+    ],
+)
+def test_ess_extension_cli_passes_the_explicit_plan_without_global_state(
+    tmp_path, monkeypatch, arguments, expected
+) -> None:
+    calls = []
+
+    def fake_run(**kwargs):
+        calls.append(kwargs)
+        return 0
+
+    monkeypatch.setattr(extension, "run", fake_run)
+    common = [
+        "--campaign",
+        str(tmp_path / "campaign"),
+        "--source",
+        str(tmp_path / "source"),
+        "--output",
+        str(tmp_path / "output"),
+    ]
+
+    assert extension.main([*common, *arguments]) == 0
+    assert calls[0]["plans"] == expected
+
+
+def test_ess_extension_rejects_empty_or_duplicate_plans(tmp_path) -> None:
+    arguments = {
+        "campaign": tmp_path / "campaign",
+        "source": tmp_path / "source",
+        "output": tmp_path / "output",
+        "workers": 8,
+        "prepare_only": True,
+    }
+    with pytest.raises(ValueError, match="at least one"):
+        extension.run(**arguments, plans=())
+
+    plan = extension.CasePlan("duplicate", (10,))
+    with pytest.raises(ValueError, match="unique"):
+        extension.run(**arguments, plans=(plan, plan))
+
+
+def test_remaining_recovery_plans_cover_all_42_cases_once() -> None:
+    plans = (
+        *extension.RECOVERY_LIKELY_PLANS,
+        *extension.RECOVERY_PILOT_PLANS,
+    )
+    keys = [plan.key for plan in plans]
+
+    assert len(keys) == 42
+    assert len(set(keys)) == 42
+    assert len(extension.RECOVERY_LIKELY_PLANS) == 19
+    assert len(extension.RECOVERY_PILOT_PLANS) == 23
+    assert all(plan.strategy == "valley_aligned" for plan in plans)
+    assert all(plan.qualification_required for plan in extension.RECOVERY_LIKELY_PLANS)
+    assert not any(
+        plan.qualification_required for plan in extension.RECOVERY_PILOT_PLANS
+    )
+    assert all(plan.temperatures == 8 for plan in extension.RECOVERY_PILOT_PLANS)
+    assert all(
+        plan.max_temperature == 1_000.0 for plan in extension.RECOVERY_PILOT_PLANS
+    )

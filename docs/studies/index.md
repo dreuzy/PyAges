@@ -7,10 +7,12 @@ general example: an example teaches how to run PyAges, whereas a field-site
 application explains why particular data and assumptions were used at one
 location.
 
-Only Ploemeur currently has this additional study layer. Most readers looking
-for a runnable calculation should start with {doc}`../user-guide/running-examples`
-instead. The material here is useful when reviewing the site data, reproducing
-article figures, or extending the long-term Ploemeur analysis.
+Ploemeur has a narrative field-study page. The USGS--TracerLPM application has
+an additional case catalogue because its article evaluation covers hundreds
+of heterogeneous inversions. Most readers looking for a runnable calculation
+should start with {doc}`../user-guide/running-examples` instead. The material
+here is useful when reviewing field data, auditing case-level results,
+reproducing article figures, or extending an application analysis.
 
 The study files are part of the source repository and are not installed in the PyAges
 package. Clone or download the repository before running a command whose path
@@ -20,4 +22,5 @@ starts with `sites/`.
 :maxdepth: 1
 
 ploemeur
+usgs-tracerlpm/index
 ```

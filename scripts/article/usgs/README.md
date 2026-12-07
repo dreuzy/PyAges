@@ -143,3 +143,28 @@ MCMC terminal records, the retained chains and the UZ forward validation. If
 no such raw campaign exists for the exact release commit, run the complete
 campaign once after code freeze; repeated full development runs add cost but
 do not strengthen the release identity.
+
+## Reader-facing case catalogue
+
+The article's 900-case deterministic comparison and staged 705-case posterior
+analysis can be materialized as a self-contained Read the Docs catalogue. The
+generator writes one Markdown identity card per evaluated case, a compact CSV
+table, a complete JSON Lines record, source hashes and the selected objective-
+surface figures. It does not copy raw chains into the documentation tree;
+those belong in the versioned Zenodo reproduction archive.
+
+```console
+python -m scripts.article.usgs.build_case_catalog \
+  --direct-csv /path/to/analysis_directe_complete_900/case_analysis_900.csv \
+  --mcmc-audit-csv /path/to/audit/case_analysis_complete.csv \
+  --tempered-root /path/to/usgs_tempered_full_233 \
+  --ess-root /path/to/usgs_tempered_ess_extension \
+  --priority-root /path/to/usgs_tempered_priority_a_16 \
+  --output docs/studies/usgs-tracerlpm \
+  --generated-on 2026-12-07
+```
+
+The command checks the publication counts before writing: 900 deterministic
+cases, 705 standard posterior cases, 663 qualified posteriors and 42 cases not
+qualified at the largest tested budget. A changed scientific campaign must
+update these registered expectations and the manuscript together.

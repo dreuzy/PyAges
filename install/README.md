@@ -69,6 +69,11 @@ For a complete dependency audit, request every group with
 `constraints.txt`; its own dependencies remain resolver-selected transitive
 packages, consistent with the constraint-file policy below.
 
+The optional-backend CI job installs that pin and runs the real integration
+contract on Python 3.12, 3.13, and 3.14 on Linux plus Python 3.12 on Windows.
+At runtime, PyAges also rejects pyPESTO versions outside the compatible 0.8
+series or a backend missing the qualified sampler hooks before sampling starts.
+
 Omit `-c install/constraints.txt` only when deliberately testing newer direct
 dependencies against the compatibility ranges declared in `pyproject.toml`.
 The constraints qualify direct dependencies; they are not a bit-for-bit lock

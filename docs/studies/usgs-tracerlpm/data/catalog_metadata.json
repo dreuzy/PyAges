@@ -1,0 +1,25 @@
+{
+  "counts": {
+    "case_cards_with_figures": 4,
+    "deterministic_cases": 900,
+    "historical_compatibility_without_standard_mcmc": 195,
+    "missing_final_chain_sets": 0,
+    "not_qualified": 42,
+    "qualified": 663,
+    "standard_mcmc_cases": 705,
+    "unavailable_individual_targets": 238
+  },
+  "generated_on": "2026-12-07",
+  "missing_final_chain_cases": [],
+  "schema_version": 1,
+  "sources": {
+    "direct_csv_sha256": "66EFBB3ED05F9F62FE96F2D707ADC16F42D91232DC6F0952E2B0CF1BAF1C465E",
+    "ess_protocol_sha256": "E8A9286CD26190DAA6F546628C9C5FA8F92E93E243B5FBA3BC13308D70565B05",
+    "mcmc_audit_csv_sha256": "B96BF5E09B5DCCACC5F2487A3F5F2E254A9EC706DA0DC7DAC6103C6EFD5B0295",
+    "parameter_analysis_csv_sha256": "C1CDCF3342330EE0C6464C384F30361574E9F1F505333B513786280F10D16C0D",
+    "priority_protocol_sha256": "376ADFF5D27F53F05A52A205CCA96D4FC17100436F4E8F386D4665BA35933134",
+    "tempered_protocol_sha256": "17EB6EA8B7A2A6CE15AC74BBADB59289FE03BEC54BB6C11C78C278E2B6D28C1A",
+    "tracer_fit_csv_sha256": "F646835568B10214C3999E5F45300748E79940D2280FE56688381FB480167D89",
+    "unavailable_cases_csv_sha256": "83B9DA3DD1C1B7AD8893EE1240F3A4BDA99AB597869352639AF8462EA0413B84"
+  }
+}

@@ -44,8 +44,11 @@ commit `af0c839c4441662b1e6ffb36be2d3b93a2faeeab`.
 - Hardened the tempered fallback release contract: every ensemble now verifies
   the resolved likelihood and prior fingerprint from ordinary MH, relaunches
   remove stale managed fallback namespaces, deterministic replay preserves the
-  caller's NumPy random state, and release-candidate wheels exercise the
-  optional `tempering` extra on every supported Python version.
+  caller's NumPy random state through a process-local serialization lock, and
+  release-candidate CI exercises the optional `tempering` extra on every
+  supported Python version plus Windows. Runtime compatibility checks reject
+  unsupported pyPESTO versions or missing instrumented sampler hooks before an
+  ensemble starts.
 - Renamed the user-facing MH YAML block from the ambiguous `pilot` to
   `proposal_tuning`. Stable contributor objects and result-file labels retain
   `pilot` as an explicitly documented technical compatibility term.

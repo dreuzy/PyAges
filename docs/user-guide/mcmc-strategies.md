@@ -158,7 +158,10 @@ python -m pip install -c install/constraints.txt -e ".[dev,tempering]"
 The normal PyAges installation has no pyPESTO dependency. Importing PyAges and
 running successful ordinary MH therefore do not load the optional backend. If
 the fallback is reached without it, the workflow fails with an installation
-instruction and keeps the failed ordinary result.
+instruction and keeps the failed ordinary result. The same preservation rule
+applies when the installed backend is outside the qualified pyPESTO 0.8 series
+or no longer exposes the sampler hooks used for the recorded transport
+diagnostics; PyAges checks both before starting an ensemble.
 
 ## Understand exactly when it runs
 
@@ -295,6 +298,11 @@ serialized result. It also replays the same seed exactly, checks restoration of
 NumPy's global random state, and rejects a changed empirical-prior fingerprint
 before sampling. It tests that the integration works; its 20 transitions are
 deliberately too short to constitute scientific convergence evidence.
+
+CI repeats this real-backend contract on Python 3.12, 3.13, and 3.14 on Linux,
+and on Python 3.12 on Windows. The backend still uses NumPy's legacy global
+random stream internally; PyAges serializes that small seeded region within a
+process and restores the caller's state afterwards.
 
 For a publishable case, rerun the case-specific qualification with a realistic
 budget and archive both successful and unsuccessful comparisons. The small CI

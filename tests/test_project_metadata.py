@@ -191,6 +191,8 @@ def test_ci_covers_windows_filesystem_contracts_and_extensive_inputs():
 
     assert "windows-filesystem:" in ci
     assert "runs-on: windows-latest" in ci
+    assert "tempering-compatibility:" in ci
+    assert 'python-version: "3.14"' in ci
     assert "tests/cli/test_atomic_writes.py" in ci
     assert "tests/test_result_manifest.py" in ci
     assert ".[dev,docs,examples,tempering]" in ci
@@ -272,6 +274,9 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "_archive_contract.py",
             "_archive_evidence.py",
             "_archive_verification.py",
+            "analyze_usgs_rerun_candidates.py",
+            "analyze_usgs_tempered_ess_extension.py",
+            "analyze_usgs_tempering_effect.py",
             "benchmark_lpm_integration_regimes.py",
             "benchmark_mh_multiscale.py",
             "benchmark_usgs_mh_proposals.py",
@@ -331,6 +336,17 @@ def test_article_scripts_do_not_embed_developer_absolute_paths():
     assert offenders == []
 
     assert not list((ROOT / "article").rglob("*.py"))
+
+
+def test_qualification_launchers_do_not_embed_developer_absolute_paths():
+    launchers = ROOT / "scripts" / "qualification"
+    forbidden = ("C:\\codes\\", "C:\\pyages-runs\\", "C:\\Users\\")
+    offenders = []
+    for path in sorted(launchers.glob("launch_*.ps1")):
+        text = path.read_text(encoding="utf-8")
+        if any(pattern in text for pattern in forbidden):
+            offenders.append(path.relative_to(ROOT).as_posix())
+    assert offenders == []
 
 
 def test_script_tests_mirror_entrypoint_families():

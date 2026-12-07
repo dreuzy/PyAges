@@ -1,0 +1,85 @@
+:orphan:
+
+# CLOWPAS1-04__L271
+
+[Back to the 900-case catalogue](../cases.md)
+
+**Final posterior status:** qualified.
+
+## Identity
+
+| Field | Value |
+|---|---|
+| Study area | CLOWPAS1 |
+| LPM | DM |
+| Fit type | standard_fit |
+| Input variant | frozen_source |
+| Tracers | 4He |
+| Observations | 1 |
+| Free parameters | 1 |
+| Deterministic cohort | 705 initiaux |
+| Compatibility class | Équivalence directe initiale |
+
+## Parameter solutions and posterior intervals
+
+| Parameter | Allowed range | Published | L1 optimum | Chi-square optimum | Posterior median | Central 75% interval | Relative half-width |
+|---|---|---|---|---|---|---|---|
+| mean_age | [0.01, 2.409e+05] | 80301 | 80293 | 80293 | 80334 | [78183, 82591] | 0.02743 |
+
+The relative half-width is $\Delta\theta_j^{75}/|\widetilde{\theta}_j|$, where $\Delta\theta_j^{75}$ is half the width of the central 75% posterior interval.
+
+## Tracer-level fit
+
+| Tracer | Observed | Sigma | Archived modeled | Published reconstructed | L1 optimum | Chi-square optimum | L1 residual (sigma) |
+|---|---|---|---|---|---|---|---|
+| 4He | 7.2041e-06 | 7.7222e-08 | 7.205e-06 | 7.2047e-06 | 7.2041e-06 | 7.2041e-06 | 0 |
+
+## Deterministic objectives
+
+| Quantity | Value |
+|---|---|
+| Published relative L1 (%) | 0.00936 |
+| Relative L1 at L1 optimum (%) | 0 |
+| Relative L1 at chi-square optimum (%) | 0 |
+| Published chi-square | 7.6199e-05 |
+| Chi-square at L1 optimum | 0 |
+| Chi-square at chi-square optimum | 0 |
+| L1 optimum distance from published point | 3.1187e-05 |
+| Chi-square optimum distance from published point | 3.1187e-05 |
+| Distance between deterministic optima | 0 |
+| Classification | point publié proche du minimum commun |
+
+## Posterior diagnostics
+
+| Quantity | Value |
+|---|---|
+| Final sampling stage | ordinary multi-chain Metropolis–Hastings |
+| Algorithm | adaptive multi-chain Metropolis–Hastings |
+| Samples per ensemble | 4794 |
+| Retained draws represented here | 4794 |
+| Maximum R-hat | 1.00208 |
+| Minimum bulk ESS | 1127.16571 |
+| Minimum tail ESS | 1381.57941 |
+| Mean acceptance rate | 0.72807 |
+| Minimum sampled relative L1 (%) | 0.00027661 |
+| Maximum absolute parameter correlation | — |
+| Boundary contact | False |
+
+## Derived travel-time quantities
+
+| Quantity | Median | Central 75% interval | Relative half-width |
+|---|---|---|---|
+| mean | 80334 | [78183, 82591] | 0.02743 |
+| std | 11361 | [11057, 11680] | 0.02743 |
+| p10 | 66405 | [64627, 68271] | 0.02743 |
+| p25 | 72325 | [70388, 74356] | 0.02743 |
+| p50 | 79540 | [77411, 81775] | 0.02743 |
+| p75 | 87478 | [85136, 89936] | 0.02743 |
+| p90 | 95284 | [92732, 97960] | 0.02743 |
+
+## Interpretation boundary
+
+The published parameters are conditional reference interpretations, not
+independent measurements of groundwater age. Numerical qualification
+concerns the retained Monte Carlo sample; it does not demonstrate unique
+physical identification of every parameter.

@@ -1,12 +1,14 @@
 # Response to reviewers — PyAges 1.1
 
-Date: 6 December 2026
+Date: 7 December 2026
 
 <!-- Internal working note, not for submission:
 RC2-M4 is addressed in the current manuscript; final author approval remains
-required for the submission-facing interpretation of the 705-case completed
-MCMC subset and the explicit exclusion of the 195-case historical-compatibility
-campaign at the analysis cutoff. Current manuscript bases are tracked revision
+required for the submission-facing hierarchy between the 642/705 common-budget
+tempered endpoint and the 663/705 consolidated endpoint after selected
+extensions. The posterior analysis remains restricted to the 705 standard-
+replay cases and does not pool the 195 cases requiring historical-compatibility
+settings. Current manuscript bases are tracked revision
 r081 (`PyAges_GMD_revision_1.1_tracked_r081_section31_consolidated.docx`;
 SHA-256 `0E56B4B565DF6BBE3412D8F90406D2D3FEB610C6F1C3C2BE215DFC76ECB774E4`)
 and clean revision r081
@@ -726,27 +728,43 @@ the forward calculations agreed in all cases, the increasing displacement with
 model dimension indicates flat or alternative minima and parameter
 compensation rather than disagreement between the forward implementations.
 
-MCMC was used separately to characterize the extent and geometry of the
-compatible parameter regions. The reported posterior summary is restricted to
-the completed 705-case standard-replay subset; the separate 195-case
-historical-compatibility campaign was still running at the analysis cutoff and
-is not included. Among the one-parameter inversions, 441 of 464 met the
-predefined diagnostic criteria, with a median 95% interval width of 3.6% of the
-allowed parameter range. Only 29 of 223 two-parameter inversions qualified; in
-that subset, the median largest parameter-wise interval width was 65%, 14 cases
-had an absolute posterior correlation of at least 0.90, and 22 contacted a
-parameter bound. None of the 18 three-parameter inversions met the diagnostic
-criteria. These results show that agreement between forward implementations
-does not imply that the observations separately identify every model
-parameter.
+MCMC was used separately to characterize the extent and geometry of compatible
+parameter regions in the 705 standard-replay cases. Ordinary multi-chain
+Metropolis–Hastings met the predefined USGS criteria in 470 cases (66.7%): 441
+of 464 one-parameter cases, 29 of 223 two-parameter cases, and none of the 18
+three-parameter cases. Adaptive parallel tempering was then applied to a
+233-case science cohort drawn from the 235 ordinary-MH failures; the other two
+eligible failures were retained as positive controls. At the common tempering
+budget, 170 of 233 science cases (73.0%) and both controls qualified, increasing
+the qualified total to 642 of 705 (91.1%).
+
+We subsequently ran longer, targeted extensions for 22 unresolved cases
+selected from the common-budget diagnostics. Twenty-one qualified, giving a
+consolidated total of 663 of 705 (94.0%): 464 of 464 one-parameter, 188 of 223
+two-parameter, and 11 of 18 three-parameter cases. The 42 remaining
+non-qualified cases were all multidimensional. Because these extensions were
+selected after inspection and the ordinary and tempered protocols used
+different computational budgets, the result is not presented as an equal-cost
+sampler comparison.
+
+Qualification was interpreted as evidence of sufficient numerical precision,
+not of a narrow or unique posterior. Detailed objective-surface reconstructions
+showed long, curved or boundary-following valleys, and the best direct
+optimization had a lower exact relative-L1 objective than the best tempered
+draw in all nine mapped cases. We therefore separate optimization quality,
+posterior geometry, and Monte Carlo convergence. The results show that forward
+agreement and a reproducible minimum do not imply that the observations
+separately identify every model parameter.
 
 ### Manuscript changes and evidence
 
 - The Abstract now identifies the 900-case USGS–TracerLPM evaluation and its
   principal distinction between forward reproduction and identifiability.
 - Sect. 4.3 documents the eligibility boundary, the 900 forward calculations,
-  the two-objective deterministic analysis, and the completed 705-case MCMC
-  subset, including non-qualified and boundary cases.
+  the two-objective deterministic analysis, and the 705-case posterior study.
+  It reports ordinary MH, the common-budget tempered rescue, and the selected
+  longer extensions as distinct stages, including non-qualified and boundary
+  cases.
 - The Discussion and Conclusion distinguish numerical reproducibility from
   observational identifiability and avoid treating the published
   interpretations as independent ground truth.
@@ -757,13 +775,14 @@ parameter.
   retained in the reproducibility records.
 
 <!-- Internal decision required before submission:
-RC2-M4 is addressed in tracked revision r081. Authors must approve the final
-705/195 analysis-cutoff boundary and the submission-facing interpretation.
-Do not describe the published interpretations as ground truth, infer a national
-applicability range, or generalize sampler performance. Revision r081 does not
-yet add the previously proposed synthesis figure or a dedicated USGS appendix;
-decide whether the archived case-level evidence is sufficient or whether one
-of those additions is required before final pagination.
+RC2-M4 is addressed in tracked revision r081, but the manuscript text must be
+updated from the ordinary-MH-only endpoint to the completed tempered analysis.
+Authors must approve the distinction between the 642/705 common-budget endpoint
+and the 663/705 consolidated endpoint after selected extensions. Do not describe
+the published interpretations as ground truth, infer a national applicability
+range, or claim equal-cost sampler superiority. Revision r081 does not yet add
+the previously proposed synthesis figure or a dedicated USGS appendix; decide
+whether the archived case-level evidence is sufficient before final pagination.
 -->
 
 ## Reviewer 2 — Minor comments
