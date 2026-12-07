@@ -28,7 +28,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from scripts.qualification import benchmark_usgs_pypesto_tempering as pt
+from scripts.qualification import benchmark_usgs_pypesto_tempering as pt  # noqa: E402
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,9 +104,7 @@ def _original_frames(campaign: Path, key: str) -> list[pd.DataFrame]:
     ]
 
 
-def _positive_definite_covariance(
-    values: np.ndarray, ranges: np.ndarray
-) -> np.ndarray:
+def _positive_definite_covariance(values: np.ndarray, ranges: np.ndarray) -> np.ndarray:
     covariance = np.atleast_2d(np.cov(values, rowvar=False))
     minimum_variance = np.square(np.maximum(ranges * 1.0e-5, 1.0e-10))
     covariance += np.diag(minimum_variance)
@@ -128,9 +126,7 @@ def _prepare_reference(campaign: Path, output: Path, plan: CasePlan) -> Path:
     source_marker = (
         source_reference / "runs" / plan.key / "pilot" / "pilot_complete.json"
     )
-    destination_marker = (
-        reference / "runs" / plan.key / "pilot" / "pilot_complete.json"
-    )
+    destination_marker = reference / "runs" / plan.key / "pilot" / "pilot_complete.json"
     payload = json.loads(source_marker.read_text(encoding="utf-8"))
     if plan.strategy == "valley_aligned":
         names = [str(name) for name in payload["free_parameters"]]
@@ -142,7 +138,9 @@ def _prepare_reference(campaign: Path, output: Path, plan: CasePlan) -> Path:
         minimum = float(pooled["relative_l1_percent"].min())
         competitive = pooled.loc[pooled["relative_l1_percent"] <= minimum + 8.0]
         if len(competitive) < 100:
-            competitive = pooled.nsmallest(min(1_000, len(pooled)), "relative_l1_percent")
+            competitive = pooled.nsmallest(
+                min(1_000, len(pooled)), "relative_l1_percent"
+            )
         covariance = _positive_definite_covariance(
             competitive.loc[:, names].to_numpy(dtype=float), ranges
         )
@@ -306,7 +304,9 @@ def _run_tasks(
             break
         failed: list[Mapping[str, Any]] = []
         with ProcessPoolExecutor(max_workers=workers) as executor:
-            futures = {executor.submit(_ensemble_worker, task): task for task in pending}
+            futures = {
+                executor.submit(_ensemble_worker, task): task for task in pending
+            }
             for future in as_completed(futures):
                 task = futures[future]
                 key = str(task["key"])
@@ -367,8 +367,7 @@ def _run_tasks(
         pending = failed
     if pending:
         identities = [
-            f"{task['key']}/ensemble_{int(task['ensemble_id']):03d}"
-            for task in pending
+            f"{task['key']}/ensemble_{int(task['ensemble_id']):03d}" for task in pending
         ]
         raise RuntimeError(f"ensembles failed after retries: {identities}")
     return summaries, completed_work
@@ -424,7 +423,7 @@ def _final_report(state: Mapping[str, Mapping[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def run(
+def run(  # noqa: C901 - transactional campaign extension has explicit gates
     *, campaign: Path, source: Path, output: Path, workers: int, prepare_only: bool
 ) -> int:
     output.mkdir(parents=True, exist_ok=True)
@@ -450,8 +449,12 @@ def run(
     protocol_path = output / "protocol.json"
     if protocol_path.is_file():
         existing = json.loads(protocol_path.read_text(encoding="utf-8"))
-        comparable = {key: value for key, value in existing.items() if key != "created_at_utc"}
-        expected = {key: value for key, value in protocol.items() if key != "created_at_utc"}
+        comparable = {
+            key: value for key, value in existing.items() if key != "created_at_utc"
+        }
+        expected = {
+            key: value for key, value in protocol.items() if key != "created_at_utc"
+        }
         if comparable != expected:
             raise ValueError(f"incompatible existing protocol: {protocol_path}")
     else:
@@ -470,9 +473,7 @@ def run(
         for plan in PLANS
     }
     maximum_work = sum(
-        samples * TEMPERATURES * ENSEMBLES
-        for plan in PLANS
-        for samples in plan.stages
+        samples * TEMPERATURES * ENSEMBLES for plan in PLANS for samples in plan.stages
     )
     started = time.monotonic()
     completed_work = 0
@@ -521,9 +522,7 @@ def run(
             maximum_work=maximum_work,
         )
         for plan, stage_index in scheduled:
-            summary = _evaluate_stage(
-                output, references[plan.key], plan, stage_index
-            )
+            summary = _evaluate_stage(output, references[plan.key], plan, stage_index)
             qualified = bool(summary["qualified_usgs"])
             state[plan.key].update(
                 {

@@ -24,6 +24,7 @@ files on 7 December 2026. The dependency declarations in `pyproject.toml`,
 | `pydantic` | `2.14.4` | MIT |
 | `packaging` | `26.3` | Apache-2.0 OR BSD-2-Clause |
 | `build` | `1.6.1` | MIT |
+| `psutil` | `7.2.2` | BSD-3-Clause |
 | `pip-audit` | `2.10.1` | Apache-2.0 |
 | `pytest` | `9.2.0` | MIT |
 | `pytest-cov` | `7.1.0` | MIT |

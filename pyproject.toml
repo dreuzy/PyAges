@@ -42,7 +42,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "build>=1.5,<2",
+    "openpyxl>=3.1,<4",
     "pip-audit>=2.10,<3",
+    "psutil>=7,<8",
     "pytest>=9.0.3,<10",
     "pytest-cov>=7,<8",
     "pyright>=1.1.411,<2",

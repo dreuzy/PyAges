@@ -30,6 +30,7 @@ sphinxcontrib-mermaid==2.1.1
 sphinx-rtd-theme==3.1.0
 
 openpyxl==3.1.5
+psutil==7.2.2
 ipython==9.17.1
 jupyterlab==4.6.6
 

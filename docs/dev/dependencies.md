@@ -94,6 +94,11 @@ The second command installs PyAges and its direct dependencies:
   Python edits are visible immediately;
 - `[dev]` requests the optional tools used for testing and code checks.
 
+The `dev` group also includes `openpyxl` and `psutil` because the complete test
+suite imports the spreadsheet-preparation and process-supervision helpers used
+by the maintained article workflows. A clean `.[dev]` installation is therefore
+sufficient to collect and run the complete default test suite.
+
 Add `docs` for documentation work, `examples` for notebooks or spreadsheets,
 and `tempering` only for the optional adaptive parallel-tempering backend:
 

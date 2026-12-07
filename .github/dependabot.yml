@@ -22,6 +22,7 @@ updates:
       developer-tooling:
         patterns:
           - build
+          - psutil
           - pip-audit
           - pytest
           - pytest-cov

@@ -286,7 +286,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "run_calibration_benchmark.py",
             "run_system_check.py",
             "run_usgs_tempered_campaign.py",
-                "run_usgs_tempered_ess_extension.py",
+            "run_usgs_tempered_ess_extension.py",
             "supervise_usgs_tempered_campaign.py",
         },
         "release": {
