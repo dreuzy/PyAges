@@ -19,7 +19,7 @@ Use this guide by task:
   reproducibility.
 - {doc}`mcmc-strategies` is the practical decision guide for proposal tuning,
   transformed coordinates, multiple move sizes, longer runs, and the optional
-  automatic tempered fallback.
+  explicitly enabled tempered fallback.
 - {doc}`multichain-mh` gives the end-to-end multi-chain MH procedure, including
   qualification, failure handling, and trace inspection; its
   {ref}`in-memory run map <multichain-mh-in-memory-record>` shows where

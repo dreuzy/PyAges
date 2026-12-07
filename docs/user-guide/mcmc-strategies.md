@@ -2,9 +2,9 @@
 
 This page is the operational decision guide for PyAges MCMC. It explains which
 control to change for a particular symptom, in which order to change it, and
-what the optional automatic fallback does. The complete YAML field reference
-is in {ref}`one-to-many-chain-mh-configuration`; equations and diagnostic
-definitions are in {doc}`../science/inference`.
+what the optional, explicitly enabled fallback does. The complete YAML field
+reference is in {ref}`one-to-many-chain-mh-configuration`; equations and
+diagnostic definitions are in {doc}`../science/inference`.
 
 The central rule is: change a sampler control only after identifying the
 failure it is intended to address. A longer run, a different proposal, and
@@ -98,9 +98,13 @@ a sampler tuning operation. Changing R-hat or ESS thresholds changes the
 qualification decision and is not a convergence improvement. Treat either as
 a separately justified sensitivity analysis and keep the original result.
 
-## Configure the automatic tempered fallback
+## Explicitly enable the tempered fallback
 
 (mcmc-tempered-fallback-example)=
+Installing pyPESTO does not activate this path. Set
+`tempered_fallback.enabled: true` explicitly to opt in. Once enabled, only the
+transition from a failed ordinary MH run to the fallback is automatic.
+
 The following complete MH block keeps ordinary MH as the primary calculation
 and enables one fallback attempt:
 
