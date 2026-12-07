@@ -60,6 +60,9 @@ examples = [
     "ipython>=9.16,<10",
     "jupyterlab>=4.6.6,<5",
 ]
+tempering = [
+    "pypesto>=0.8,<0.9",
+]
 
 [project.urls]
 Homepage = "https://github.com/dreuzy/PyAges"

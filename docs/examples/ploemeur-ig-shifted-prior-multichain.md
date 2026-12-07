@@ -68,7 +68,7 @@ coordinates.
 | Required gates | R-hat `< 1.01`; bulk and tail ESS `>= 300` |
 | Additional test acceptance range | `0.20` to `0.40` per production chain |
 
-This is 25,000 pilot and 75,000 production transitions, currently executed
+This is 25,000 proposal-tuning and 75,000 production transitions, currently executed
 sequentially. Fixed-seed `prior_sample` review runs took about 4 to 7 minutes
 under different concurrent machine loads; a bounds-stratified comparison took
 about 2.6 minutes. Time in the wide inverse-Gaussian parameter region is also

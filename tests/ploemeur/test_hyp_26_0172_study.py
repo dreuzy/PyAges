@@ -44,8 +44,8 @@ def test_study_configs_enable_managed_multichain_convergence():
         mh = params["calibration"]["metropolis_hastings"]
         assert mh["nsteps"] == 40_000
         assert mh["chains"] == 4
-        assert mh["pilot"]["enabled"] is True
-        assert mh["pilot"]["nsteps"] == 2_000
+        assert mh["proposal_tuning"]["enabled"] is True
+        assert mh["proposal_tuning"]["nsteps"] == 2_000
         assert mh["diagnostics"] == {
             "max_rhat": 1.01,
             "min_bulk_ess": 300,
@@ -79,7 +79,7 @@ def test_smoke_profile_keeps_diagnostics_but_allows_exploratory_pooling(
     assert mh["nsteps"] == 100
     assert mh["thinning"] == 1
     assert mh["chains"] == 4
-    assert mh["pilot"]["nsteps"] == 100
+    assert mh["proposal_tuning"]["nsteps"] == 100
     assert mh["diagnostics"]["require_convergence"] is False
     assert manifest["nsteps"] == 100
     assert manifest["chains"] == 4

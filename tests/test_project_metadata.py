@@ -43,8 +43,8 @@ def test_installed_dependency_check_covers_requested_extras(monkeypatch):
         check_project_metadata.importlib.metadata, "version", fake_version
     )
 
-    assert installed_dependency_errors(("dev", "docs", "examples")) == []
-    assert {"ruff", "sphinx", "jupyterlab"} <= set(requested)
+    assert installed_dependency_errors(("dev", "docs", "examples", "tempering")) == []
+    assert {"ruff", "sphinx", "jupyterlab", "pypesto"} <= set(requested)
 
 
 def test_installed_dependency_check_reports_missing_package(monkeypatch):
@@ -118,7 +118,7 @@ def test_scheduled_dependency_audit_checks_exact_pins_and_freshness():
 
     assert 'cron: "23 4 * * 2"' in workflow
     assert "install/bootstrap-constraints.txt" in workflow
-    assert "--extra dev --extra docs --extra examples" in workflow
+    assert "--extra dev --extra docs --extra examples --extra tempering" in workflow
     assert "--require-qualified-versions" in workflow
     assert "python -m pip check" in workflow
     assert "python -m pip_audit --local --skip-editable" in workflow
@@ -193,6 +193,11 @@ def test_ci_covers_windows_filesystem_contracts_and_extensive_inputs():
     assert "runs-on: windows-latest" in ci
     assert "tests/cli/test_atomic_writes.py" in ci
     assert "tests/test_result_manifest.py" in ci
+    assert ".[dev,docs,examples,tempering]" in ci
+    assert (
+        "test_mh_tempered.py::test_tempered_fallback_runs_cold_chains_with_optional_backend"
+        in ci
+    )
     assert "--cov-fail-under=85" in ci
     for path in (
         '"pyproject.toml"',
@@ -268,13 +273,21 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "_archive_evidence.py",
             "_archive_verification.py",
             "benchmark_lpm_integration_regimes.py",
+            "benchmark_mh_multiscale.py",
+            "benchmark_usgs_mh_proposals.py",
+            "benchmark_usgs_pypesto_tempering.py",
             "benchmark_shifted_exponential_discretization.py",
             "build_ci_multichain_archive.py",
             "build_multichain_archive.py",
             "independent_shifted_exponential_grid.py",
+            "monitor_usgs_tempered_campaign.py",
             "qualify_mh_proposals.py",
+            "reconstruct_usgs_objective_surfaces.py",
             "run_calibration_benchmark.py",
             "run_system_check.py",
+            "run_usgs_tempered_campaign.py",
+                "run_usgs_tempered_ess_extension.py",
+            "supervise_usgs_tempered_campaign.py",
         },
         "release": {
             "build_article_package.py",
@@ -344,11 +357,14 @@ def test_script_tests_mirror_entrypoint_families():
         },
         "qualification": {
             "test_benchmark_lpm_integration_regimes.py",
+            "test_benchmark_mh_multiscale.py",
+            "test_benchmark_usgs_mh_proposals.py",
             "test_benchmark_shifted_exponential_discretization.py",
             "test_ci_multichain_archive.py",
             "test_multichain_archive.py",
             "test_qualify_mh_proposals.py",
             "test_run_calibration_benchmark.py",
+            "test_run_usgs_tempered_campaign.py",
         },
         "release": {
             "test_campaign_promotion.py",

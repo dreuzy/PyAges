@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Mapping
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
@@ -29,6 +30,7 @@ import pandas as pd
 from pyages.calibration.methods.mh.results import (
     NOT_APPLICABLE,
     QUALIFIED,
+    MHPilotResult,
     MHRunRecord,
 )
 from pyages.calibration.outputs import write_key_values
@@ -73,9 +75,11 @@ def _chain_parameters_payload(
     run_config = record.run_config
     initialization = run_config.initialization
     pilot = run_config.pilot
+    proposal = run_config.proposal
     diagnostics = run_config.diagnostics
+    fallback = run_config.tempered_fallback
     proposal_kind = (
-        "correlated" if record.pilot is not None else chain_config.proposal_kind
+        proposal.kernel_kind if record.pilot is not None else chain_config.proposal_kind
     )
     proposal_multiplier = (
         record.pilot.proposal_multiplier
@@ -83,7 +87,7 @@ def _chain_parameters_payload(
         else chain_config.proposal_multiplier
     )
     payload = {
-        "method": "Metropolis_Hastings",
+        "method": record.method,
         "nsteps": chain_config.nsteps,
         "burn_in": chain_config.burn_in,
         "thinning": chain_config.thinning,
@@ -96,7 +100,25 @@ def _chain_parameters_payload(
         "prior_file": chain_config.prior_file,
         "likelihood_option": chain_config.likelihood,
         "proposal_kind": proposal_kind,
+        "proposal_strategy": (
+            proposal.strategy if record.pilot is not None else "single_step_size"
+        ),
         "proposal_multiplier": proposal_multiplier,
+        "proposal_coordinates": (
+            proposal.coordinates
+            if record.pilot is not None
+            else chain_config.proposal_coordinates
+        ),
+        "step_size_multipliers": _json(
+            proposal.step_size_multipliers
+            if record.pilot is not None and proposal.strategy == "multiple_step_sizes"
+            else chain_config.step_size_multipliers
+        ),
+        "step_size_probabilities": _json(
+            proposal.step_size_probabilities
+            if record.pilot is not None and proposal.strategy == "multiple_step_sizes"
+            else chain_config.step_size_probabilities
+        ),
         "componentwise_source": chain_config.componentwise_source,
         "componentwise_fraction": chain_config.componentwise_fraction,
         "proposal_scales": _json(chain_config.proposal_scales),
@@ -129,6 +151,12 @@ def _chain_parameters_payload(
         "diagnostics_min_bulk_ess": diagnostics.min_bulk_ess,
         "diagnostics_min_tail_ess": diagnostics.min_tail_ess,
         "diagnostics_require_convergence": diagnostics.require_convergence,
+        "tempered_fallback_enabled": fallback.enabled,
+        "tempered_fallback_temperatures": fallback.temperatures,
+        "tempered_fallback_samples": fallback.samples,
+        "tempered_fallback_burn_in": fallback.burn_in,
+        "tempered_fallback_thinning": fallback.thinning,
+        "tempered_fallback_max_temperature": fallback.max_temperature,
     }
     payload.update(record.resolved_metadata)
     return payload
@@ -141,7 +169,7 @@ def _provenance_payload(
     seed_plan = record.seed_plan
     payload: dict[str, Any] = {
         "format_version": 2,
-        "method": "Metropolis_Hastings",
+        "method": record.method,
         "qualification_status": record.qualification_status,
         "diagnostics_message": record.diagnostics_message or "",
         "chain_count": len(record.chains),
@@ -194,7 +222,7 @@ def _results_payload(
         and record.pilot.convolution_error_rejections is not None
         else 0
     )
-    return {
+    payload: dict[str, Any] = {
         "qualification_status": record.qualification_status,
         "diagnostics_message": record.diagnostics_message or "",
         "chain_count": len(record.chains),
@@ -220,6 +248,38 @@ def _results_payload(
         "failed_diagnostic_count": failed,
         "informational_failed_diagnostic_count": informational_failed,
     }
+    production_evaluations = [chain.target_evaluations for chain in record.chains]
+    if all(value is not None for value in production_evaluations):
+        production_total = sum(
+            value for value in production_evaluations if value is not None
+        )
+        pilot_total = (
+            sum(record.pilot.target_evaluations)
+            if record.pilot is not None and record.pilot.target_evaluations is not None
+            else 0
+        )
+        payload["production_target_evaluations"] = production_total
+        payload["pilot_target_evaluations"] = pilot_total
+        payload["total_target_evaluations"] = production_total + pilot_total
+    if all(
+        "minimum_swap_acceptance_rate" in chain.proposal_statistics
+        and "round_trips_total" in chain.proposal_statistics
+        for chain in record.chains
+    ):
+        swap_rates = [
+            float(chain.proposal_statistics["minimum_swap_acceptance_rate"])
+            for chain in record.chains
+        ]
+        round_trips = [
+            int(chain.proposal_statistics["round_trips_total"])
+            for chain in record.chains
+        ]
+        payload["tempering_minimum_swap_acceptance_rate"] = min(swap_rates)
+        payload["tempering_round_trips_total"] = sum(round_trips)
+        payload["tempering_ensembles_without_round_trip"] = sum(
+            count == 0 for count in round_trips
+        )
+    return payload
 
 
 def _write_chains(record: MHRunRecord, output_directory: Path) -> None:
@@ -238,6 +298,9 @@ def _write_chains(record: MHRunRecord, output_directory: Path) -> None:
             "runtime_seconds": chain.runtime_seconds,
             "convolution_error_rejections": (chain.convolution_error_rejections),
         }
+        if chain.target_evaluations is not None:
+            metadata["target_evaluations"] = chain.target_evaluations
+        metadata.update(chain.proposal_statistics)
         metadata.update(
             {f"initial_{name}": value for name, value in chain.initial_params.items()}
         )
@@ -278,6 +341,38 @@ def _write_diagnostics(record: MHRunRecord, output_directory: Path) -> None:
     write_frame(frame, output_directory / "mcmc_diagnostics.tsv", index=False)
 
 
+def _pilot_chain_metadata(
+    pilot: MHPilotResult,
+    index: int,
+    state: Mapping[str, float],
+    rate: float,
+    retained_count: int,
+) -> dict[str, Any]:
+    """Return scalar metadata for one pilot chain."""
+    prefix = f"chain_{index:03d}"
+    metadata: dict[str, Any] = {
+        f"{prefix}_acceptance_rate": rate,
+        f"{prefix}_retained_sample_count": retained_count,
+    }
+    if pilot.convolution_error_rejections is not None:
+        metadata[f"{prefix}_convolution_error_rejections"] = (
+            pilot.convolution_error_rejections[index - 1]
+        )
+    if pilot.runtime_seconds is not None:
+        metadata[f"{prefix}_runtime_seconds"] = pilot.runtime_seconds[index - 1]
+    if pilot.target_evaluations is not None:
+        metadata[f"{prefix}_target_evaluations"] = pilot.target_evaluations[index - 1]
+    if pilot.initial_states is not None:
+        metadata.update(
+            {
+                f"{prefix}_initial_{name}": value
+                for name, value in pilot.initial_states[index - 1].items()
+            }
+        )
+    metadata.update({f"{prefix}_final_{name}": value for name, value in state.items()})
+    return metadata
+
+
 def _write_pilot(record: MHRunRecord, output_directory: Path) -> None:
     """Write learned covariance and optional retained pilot matrices."""
     pilot = record.pilot
@@ -309,21 +404,9 @@ def _write_pilot(record: MHRunRecord, output_directory: Path) -> None:
         ),
         start=1,
     ):
-        metadata[f"chain_{index:03d}_acceptance_rate"] = rate
-        metadata[f"chain_{index:03d}_retained_sample_count"] = retained_count
-        if pilot.convolution_error_rejections is not None:
-            metadata[f"chain_{index:03d}_convolution_error_rejections"] = (
-                pilot.convolution_error_rejections[index - 1]
-            )
-        if pilot.runtime_seconds is not None:
-            metadata[f"chain_{index:03d}_runtime_seconds"] = pilot.runtime_seconds[
-                index - 1
-            ]
-        if pilot.initial_states is not None:
-            for name, value in pilot.initial_states[index - 1].items():
-                metadata[f"chain_{index:03d}_initial_{name}"] = value
-        for name, value in state.items():
-            metadata[f"chain_{index:03d}_final_{name}"] = value
+        metadata.update(
+            _pilot_chain_metadata(pilot, index, state, rate, retained_count)
+        )
     _write_key_values_atomic(
         output_directory / "pilot" / "pilot_metadata.txt",
         metadata,
@@ -367,6 +450,17 @@ def clear_mh_run_artifacts(output_directory: str | Path) -> None:
         "proposal_covariance.tsv",
     ):
         (destination / filename).unlink(missing_ok=True)
+
+
+def clear_mh_fallback_artifacts(output_directory: str | Path) -> None:
+    """Remove namespaces owned exclusively by a previous fallback attempt."""
+    destination = Path(output_directory)
+    for directory_name in ("ordinary_mh_failed", "tempered_fallback"):
+        directory = destination / directory_name
+        if directory.is_symlink() or directory.is_file():
+            directory.unlink()
+        elif directory.is_dir():
+            shutil.rmtree(directory)
 
 
 def _clear_previous_run_artifacts(output_directory: Path) -> None:

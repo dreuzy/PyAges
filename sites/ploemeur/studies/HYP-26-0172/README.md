@@ -76,7 +76,7 @@ calibration:
     chains: 4
     seed: 12345
     initialization: {strategy: bounds_stratified, max_attempts: 100}
-    pilot: {enabled: true, nsteps: 2000, burn_in: 0.5}
+    proposal_tuning: {enabled: true, nsteps: 2000, burn_in: 0.5}
     diagnostics:
       max_rhat: 1.01
       min_bulk_ess: 300
@@ -84,8 +84,8 @@ calibration:
       require_convergence: true
 ```
 
-The complete pilot settings, including covariance regularization and automatic
-proposal scaling, are explicit in every file. The `init_F11_young` and
+The complete proposal-tuning settings, including covariance regularization and
+automatic proposal scaling, are explicit in every file. The `init_F11_young` and
 `init_F11_old` experiments replace bounds-stratified initialization with four
 explicit copies of the declared young or old state; the derived phase and
 chain seeds still give independent random streams. Files below `archive/` keep
@@ -111,7 +111,7 @@ python -m sites.ploemeur.studies.HYP-26-0172.scripts.run_all `
 
 The command stops at the first failed stage. Add `--resume` when intentionally
 reusing existing run directories. The `smoke` profile still runs four chains
-and computes convergence diagnostics, but uses 100 pilot and 100 production
+and computes convergence diagnostics, but uses 100 tuning and 100 production
 steps per chain, thinning 1, and non-blocking diagnostic gates. Its pooled
 outputs test the software path only and must not be interpreted scientifically.
 
@@ -165,7 +165,7 @@ python -m sites.ploemeur.studies.HYP-26-0172.postprocessing.build_products --pro
 
 Launch all enabled production experiments with two concurrent six-process
 workflows. Each individual calibration runs four sequential 40,000-transition
-chains after four sequential 2,000-transition pilot chains inside its worker:
+chains after four sequential 2,000-transition proposal-tuning chains inside its worker:
 
 ```powershell
 python -m sites.ploemeur.studies.HYP-26-0172.scripts.supervise_runs --max-workers 2

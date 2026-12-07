@@ -13,6 +13,23 @@ commit `af0c839c4441662b1e6ffb36be2d3b93a2faeeab`.
 
 ### Added
 
+- Added a disabled-by-default adaptive parallel-tempering fallback backed by
+  the optional `pyages[tempering]` / pyPESTO dependency. Ordinary multi-chain
+  MH always runs first; only a required convergence failure launches
+  independent tempered ensembles, diagnoses their cold chains, and preserves
+  the rejected ordinary result separately. Each ensemble also records its
+  adapted temperature ladder, edge-wise exchange rates, proposal acceptance,
+  replica visits, complete round trips, and target-evaluation distribution.
+- Added opt-in `bounded_logit` coordinates and the `multiple_step_sizes`
+  Metropolis--Hastings proposal strategy under a dedicated YAML `proposal`
+  block. The physical posterior is preserved by an
+  exact Jacobian Hastings correction, proposal covariance can be learned during
+  the dedicated `proposal_tuning` phase in the selected coordinates,
+  unrepresentable transformed draws are rejected without boundary clipping,
+  and per-step-size attempts, acceptances, and exact tuning versus production
+  target-evaluation costs are audited.
+  For tuning-enabled runs, one step size in physical coordinates remains the
+  default while the new modes await representative-case qualification.
 - Added a portable `publication-1.1` article profile that composes the frozen
   `core-1.0.2` campaign, reviewer analyses, USGS evidence, and external DREAM
   validation without rewriting historical manifests.
@@ -24,6 +41,14 @@ commit `af0c839c4441662b1e6ffb36be2d3b93a2faeeab`.
 
 ### Changed
 
+- Hardened the tempered fallback release contract: every ensemble now verifies
+  the resolved likelihood and prior fingerprint from ordinary MH, relaunches
+  remove stale managed fallback namespaces, deterministic replay preserves the
+  caller's NumPy random state, and release-candidate wheels exercise the
+  optional `tempering` extra on every supported Python version.
+- Renamed the user-facing MH YAML block from the ambiguous `pilot` to
+  `proposal_tuning`. Stable contributor objects and result-file labels retain
+  `pilot` as an explicitly documented technical compatibility term.
 - Qualification bundles now distinguish non-publishable pretag candidates from
   tagged release candidates with explicit `candidate_id`, `target_release`,
   source commit, and normalized environment evidence.

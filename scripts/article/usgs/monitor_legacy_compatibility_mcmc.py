@@ -199,9 +199,7 @@ def _progress_payload(
     manifest = _read_json(campaign / "run_manifest.started.json") or {}
     session_started = _parse_utc(manifest.get("started_utc"))
     session_elapsed_seconds = (
-        max(0.0, (now - session_started).total_seconds())
-        if session_started
-        else None
+        max(0.0, (now - session_started).total_seconds()) if session_started else None
     )
 
     previous_session_started = _parse_utc(
@@ -259,8 +257,7 @@ def _progress_payload(
     )
     historical_weighted_rate = (
         weighted_fraction_at_session_start / active_elapsed_before_session
-        if active_elapsed_before_session > 0
-        and weighted_fraction_at_session_start > 0
+        if active_elapsed_before_session > 0 and weighted_fraction_at_session_start > 0
         else None
     )
     if (
@@ -273,12 +270,9 @@ def _progress_payload(
                 active_elapsed_before_session, ETA_HISTORY_WEIGHT_SECONDS
             )
             weighted_rate = (
-                historical_weighted_rate * history_weight
-                + session_weighted_delta
+                historical_weighted_rate * history_weight + session_weighted_delta
             ) / (history_weight + session_elapsed_seconds)
-            estimate_basis = (
-                "blended_historical_and_current_session_weighted_rate"
-            )
+            estimate_basis = "blended_historical_and_current_session_weighted_rate"
         else:
             weighted_rate = session_weighted_delta / session_elapsed_seconds
             estimate_basis = "current_session_weighted_rate"

@@ -12,6 +12,7 @@ updates:
           - scipy
           - pandas
           - matplotlib
+          - pypesto
       application-runtime:
         patterns:
           - pyyaml

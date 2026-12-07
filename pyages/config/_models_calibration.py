@@ -12,6 +12,13 @@ from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
+from pyages.config._mh_proposal_controls import (
+    BOUNDED_LOGIT_COORDINATES,
+    MULTIPLE_STEP_SIZES,
+    PHYSICAL_COORDINATES,
+    SINGLE_STEP_SIZE,
+    normalize_proposal_controls,
+)
 from pyages.config._models_base import BaseConfigModel
 from pyages.config._models_base import (
     reject_boolean_number as _reject_boolean_number,
@@ -20,6 +27,7 @@ from pyages.config._models_base import resolve_path as _resolve_path
 from pyages.config.sampling_schedule import (
     maximum_split_ess,
     strict_retained_sample_count,
+    validate_tempered_fallback_schedule,
 )
 
 
@@ -105,13 +113,13 @@ class MHInitializationCfg(BaseConfigModel):
         return self
 
 
-class MHPilotCfg(BaseConfigModel):
-    """Pilot controls used to derive one fixed production proposal.
+class MHProposalTuningCfg(BaseConfigModel):
+    """Pre-production tuning used to derive one fixed proposal.
 
-    Retained, unthinned pilot draws estimate a covariance after separate
-    within-chain centering. ``relative_ridge`` regularizes that covariance and
-    ``proposal_multiplier='auto'`` selects ``2.38 / sqrt(dimension)``. Pilot
-    draws are excluded from the posterior and saved only when requested.
+    Short preliminary chains estimate a covariance after separate within-chain
+    centering. ``relative_ridge`` regularizes that covariance and
+    ``proposal_multiplier='auto'`` selects ``2.38 / sqrt(dimension)``. These
+    tuning draws are excluded from the posterior and saved only when requested.
     """
 
     enabled: bool = False
@@ -136,9 +144,11 @@ class MHPilotCfg(BaseConfigModel):
         if value == "auto":
             return value
         if isinstance(value, bool):
-            raise ValueError("pilot.proposal_multiplier must not be boolean")
+            raise ValueError("proposal_tuning.proposal_multiplier must not be boolean")
         if not math.isfinite(value) or value <= 0.0:
-            raise ValueError("pilot.proposal_multiplier must be positive or 'auto'")
+            raise ValueError(
+                "proposal_tuning.proposal_multiplier must be positive or 'auto'"
+            )
         return value
 
     @model_validator(mode="after")
@@ -148,9 +158,63 @@ class MHPilotCfg(BaseConfigModel):
             and strict_retained_sample_count(self.nsteps, self.burn_in, 1) < 2
         ):
             raise ValueError(
-                "pilot nsteps and burn_in must retain at least two covariance draws"
+                "proposal_tuning nsteps and burn_in must retain at least two "
+                "covariance draws"
             )
         return self
+
+
+class MHProposalCfg(BaseConfigModel):
+    """User-facing controls for production-chain proposal moves.
+
+    The preliminary tuning phase learns the direction, correlation, and
+    reference amplitude of the moves. This block chooses whether production
+    uses one or several move amplitudes and whether it works in physical or
+    bounded-logit coordinates.
+    """
+
+    strategy: Literal["single_step_size", "multiple_step_sizes"] = SINGLE_STEP_SIZE
+    coordinates: Literal["physical", "bounded_logit"] = PHYSICAL_COORDINATES
+    step_size_multipliers: tuple[float, ...] | None = None
+    step_size_probabilities: tuple[float, ...] | None = None
+
+    @field_validator(
+        "step_size_multipliers",
+        "step_size_probabilities",
+        mode="before",
+    )
+    @classmethod
+    def _reject_boolean_step_size_values(cls, value: object) -> object:
+        """Reject YAML booleans before Pydantic coerces them to floats."""
+        if value is None or isinstance(value, (str, bytes)):
+            return value
+        try:
+            values = tuple(value)  # type: ignore[arg-type]
+        except TypeError:
+            return value
+        if any(isinstance(item, bool) for item in values):
+            raise ValueError("proposal step-size vectors must not contain booleans")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_proposal_controls(self) -> Self:
+        multipliers, probabilities = normalize_proposal_controls(
+            strategy=self.strategy,
+            coordinates=self.coordinates,
+            step_size_multipliers=self.step_size_multipliers,
+            step_size_probabilities=self.step_size_probabilities,
+        )
+        self.step_size_multipliers = multipliers
+        self.step_size_probabilities = probabilities
+        return self
+
+    @property
+    def requires_tuning(self) -> bool:
+        """Return whether the selected behavior needs a learned covariance."""
+        return (
+            self.strategy == MULTIPLE_STEP_SIZES
+            or self.coordinates == BOUNDED_LOGIT_COORDINATES
+        )
 
 
 class MHDiagnosticsCfg(BaseConfigModel):
@@ -175,6 +239,34 @@ class MHDiagnosticsCfg(BaseConfigModel):
     )(_reject_boolean_number)
 
 
+class MHTemperedFallbackCfg(BaseConfigModel):
+    """Optional pyPESTO rescue used only after ordinary MH fails diagnostics."""
+
+    enabled: bool = False
+    temperatures: int = Field(default=6, ge=2)
+    samples: int = Field(default=2_000, ge=1)
+    burn_in: float = Field(default=0.2, ge=0.0, lt=1.0, allow_inf_nan=False)
+    thinning: int = Field(default=1, ge=1)
+    max_temperature: float = Field(default=100.0, gt=1.0, allow_inf_nan=False)
+
+    _strict_numeric_controls = field_validator(
+        "temperatures",
+        "samples",
+        "burn_in",
+        "thinning",
+        "max_temperature",
+        mode="before",
+    )(_reject_boolean_number)
+
+    def retained_sample_count(self) -> int:
+        """Return the number of retained cold draws per ensemble."""
+        return strict_retained_sample_count(
+            self.samples,
+            self.burn_in,
+            self.thinning,
+        )
+
+
 class MetropolisHastingsCfg(BaseConfigModel):
     """Complete, unambiguous controls for a one-to-many-chain MH run.
 
@@ -193,8 +285,12 @@ class MetropolisHastingsCfg(BaseConfigModel):
     display_traj: bool = False
     max_convolution_error_rejections: int = Field(default=0, ge=0)
     initialization: MHInitializationCfg = Field(default_factory=MHInitializationCfg)
-    pilot: MHPilotCfg = Field(default_factory=MHPilotCfg)
+    proposal_tuning: MHProposalTuningCfg = Field(default_factory=MHProposalTuningCfg)
+    proposal: MHProposalCfg = Field(default_factory=MHProposalCfg)
     diagnostics: MHDiagnosticsCfg = Field(default_factory=MHDiagnosticsCfg)
+    tempered_fallback: MHTemperedFallbackCfg = Field(
+        default_factory=MHTemperedFallbackCfg
+    )
 
     _strict_numeric_controls = field_validator(
         "nsteps",
@@ -209,6 +305,10 @@ class MetropolisHastingsCfg(BaseConfigModel):
     @model_validator(mode="after")
     def _validate_run_schedule(self) -> Self:
         """Reject schedules that cannot provide the requested diagnostics."""
+        if self.proposal.requires_tuning and not self.proposal_tuning.enabled:
+            raise ValueError(
+                "non-default proposal controls require proposal_tuning.enabled=true"
+            )
         starts = self.initialization.explicit_starts
         if starts is not None and len(starts) != self.chains:
             raise ValueError(
@@ -236,9 +336,22 @@ class MetropolisHastingsCfg(BaseConfigModel):
                     f"{maximum_ess:.6g}; increase nsteps, reduce thinning, or "
                     "disable required convergence for an exploratory run"
                 )
+        self._validate_tempered_fallback()
         if self.initialization.strategy == "prior_sample" and not self.prior_option:
             raise ValueError("prior_sample initialization requires prior_option=true")
         return self
+
+    def _validate_tempered_fallback(self) -> None:
+        """Validate fallback requirements against the enclosing MH schedule."""
+        fallback = self.tempered_fallback
+        validate_tempered_fallback_schedule(
+            enabled=fallback.enabled,
+            chains=self.chains,
+            require_convergence=self.diagnostics.require_convergence,
+            retained_sample_count=fallback.retained_sample_count(),
+            min_bulk_ess=self.diagnostics.min_bulk_ess,
+            min_tail_ess=self.diagnostics.min_tail_ess,
+        )
 
 
 class SimplexCfg(BaseConfigModel):
@@ -271,7 +384,9 @@ __all__ = [
     "DeterministicInversionCfg",
     "MHDiagnosticsCfg",
     "MHInitializationCfg",
-    "MHPilotCfg",
+    "MHProposalTuningCfg",
+    "MHProposalCfg",
+    "MHTemperedFallbackCfg",
     "MetropolisHastingsCfg",
     "SimplexCfg",
     "TracerSourceCfg",

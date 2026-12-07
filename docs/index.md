@@ -11,6 +11,7 @@ Choose the smallest route that answers the current question:
 | --- | --- | --- |
 | Install and run a first case | {doc}`user-guide/tutorial` | {doc}`user-guide/configuration` and {doc}`reference/outputs` |
 | Apply PyAges to data | {doc}`user-guide/index` | {doc}`examples/index` and {doc}`science/forward-model` |
+| Diagnose or rescue MCMC | {doc}`user-guide/mcmc-strategies` | {doc}`user-guide/multichain-mh` and {doc}`science/inference` |
 | Choose and interpret a tracer | {doc}`user-guide/tracer-catalog` | {doc}`user-guide/convolution` and {doc}`science/validation` |
 | Audit equations and interpretation | {doc}`scientific-overview` | {doc}`scientific-methods`, {doc}`science/lpm-reference`, and {doc}`science/validation` |
 | Extend or call the API | {doc}`user-guide/extending` | {doc}`reference/public-api` and {doc}`api/index` |

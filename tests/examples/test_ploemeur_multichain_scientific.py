@@ -79,7 +79,7 @@ def _scientific_payload() -> dict:
         CHAIN_COUNT,
         20260831,
     )
-    assert mh["pilot"]["nsteps"] == 2_000
+    assert mh["proposal_tuning"]["nsteps"] == 2_000
     assert mh["diagnostics"] == {
         "max_rhat": MAX_RHAT,
         "min_bulk_ess": MIN_ESS,

@@ -139,7 +139,7 @@ calibration:
     display_traj: false
     initialization:
       strategy: bounds_stratified
-    pilot:
+    proposal_tuning:
       enabled: true
       nsteps: 2000
       burn_in: 0.5
@@ -151,20 +151,25 @@ Apply these rules:
 
 - without an enabled old `multichain` block, set `chains: 1` and keep the old
   top-level `seed`;
-- with an enabled old block, move its `chains`, `initialization`, `pilot`, and
-  `diagnostics` directly below `metropolis_hastings`;
+- with an enabled old block, move its `chains`, `initialization`, and
+  `diagnostics` directly below `metropolis_hastings`, and move its `pilot`
+  settings to `proposal_tuning`;
 - rename `multichain.master_seed` to `seed`. This was the effective seed of an
   old multi-chain run; the sibling one-chain seed was not used;
-- rename `pilot.nstep` to `pilot.nsteps`;
+- rename the old `pilot.nstep` to `proposal_tuning.nsteps`;
 - remove `multichain.enabled`. The positive `chains` value now states the whole
   choice;
 - remove `monitor`. `display_traj` requests a trajectory figure for each
   production chain; low-level in-memory recording is not a YAML workflow
   option;
 - if an old schema-2 multi-chain block relied on the pilot default, write
-  `pilot.enabled: true` explicitly. The current default is `false`;
+  `proposal_tuning.enabled: true` explicitly. The current default is `false`;
 - an old block with `multichain.enabled: false` was a one-chain run. Migrate it
   as `chains: 1` and discard the inactive nested multi-chain settings.
+
+The current `metropolis_hastings` schema deliberately does not accept `pilot`
+as an alias. Using only `proposal_tuning` prevents an obsolete block from being
+silently ignored and makes its numerical purpose visible in every new file.
 
 The only supported initialization strategies are `bounds_stratified`,
 `prior_sample`, and `explicit`. The default is `bounds_stratified` for every
@@ -316,7 +321,7 @@ deliberately changed stochastic execution contract.
 - The file starts with `schema_version: 3` and an explicit `workflow.kind`.
 - No old and new section names are mixed.
 - Every relative path resolves from the YAML directory.
-- `chains`, `seed`, initialization, pilot, and diagnostics are explicit enough
+- `chains`, `seed`, initialization, proposal tuning, and diagnostics are explicit enough
   for the study.
 - A temporal study explicitly states `prior_option`.
 - All LPM parameter files use `calibration_range`, not `bounds`.

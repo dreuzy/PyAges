@@ -17,7 +17,7 @@ from pyages.calibration.methods.simplex import SIMPLEX, Simplex
 from pyages.calibration.problem import CalibrationProblem
 from pyages.config.models import (
     MetropolisHastingsCfg,
-    MHPilotCfg,
+    MHProposalTuningCfg,
     SingleDateCalibrationCfg,
 )
 from pyages.convolution import ConvolutionTracers
@@ -161,7 +161,7 @@ def test_managed_mh_pilot_persists_fixed_parameter_provenance(
         burn_in=0.1,
         thinning=2,
         prior_option=True,
-        pilot=MHPilotCfg(enabled=True, nsteps=20, burn_in=0.2),
+        proposal_tuning=MHProposalTuningCfg(enabled=True, nsteps=20, burn_in=0.2),
     )
 
     samples = run_mh_calibration(

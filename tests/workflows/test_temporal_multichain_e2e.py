@@ -56,7 +56,7 @@ def test_temporal_workflow_runs_real_pilot_chains_diagnostics_and_pooling(
                 "seed": 20260831,
                 "prior_option": True,
                 "initialization": {"strategy": "bounds_stratified"},
-                "pilot": {
+                "proposal_tuning": {
                     "enabled": True,
                     "nsteps": 40,
                     "burn_in": 0.25,

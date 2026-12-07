@@ -94,10 +94,11 @@ The second command installs PyAges and its direct dependencies:
   Python edits are visible immediately;
 - `[dev]` requests the optional tools used for testing and code checks.
 
-Add `docs` for documentation work and `examples` for notebooks or spreadsheets:
+Add `docs` for documentation work, `examples` for notebooks or spreadsheets,
+and `tempering` only for the optional adaptive parallel-tempering backend:
 
 ```bash
-python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"
+python -m pip install -c install/constraints.txt -e ".[dev,docs,examples,tempering]"
 ```
 
 ## Check what is installed
@@ -126,7 +127,7 @@ the exact qualified versions:
 
 ```bash
 python -m scripts.maintenance.check_project_metadata \
-  --check-installed --extra dev --extra docs --extra examples \
+  --check-installed --extra dev --extra docs --extra examples --extra tempering \
   --require-qualified-versions
 python -m pip_audit --local --skip-editable
 ```

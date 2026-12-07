@@ -42,6 +42,18 @@ Current RC2-M2 note:
 
 - `rc2_m2_numerical_value_1.0.2.md`: separates numerical verification from
   demonstrated practical value and records the boundary on cost claims.
+- `r077_discretization_clarification_audit_1.1.md`: records the preceding
+  consolidation of the main-text explanation, Appendix A3, and Figure A1.
+- `r078_discretization_clarity_performance_audit_1.1.md`: records the current
+  wording, which retains “saw-tooth pattern”, clarifies the analytical and
+  numerical references, and shortens Appendix A4 around numerical performance.
+- `r080_structure_discussion_audit_1.1.md`: records the current Sect. 3.1
+  placement of the discretization result, the resulting Sect. 3.2–3.3 reference
+  updates, and the integrated USGS Discussion flow.
+- `r081_section31_consolidation_audit_1.1.md`: records the consolidation of the
+  moving-support experiment and its figure in Sect. 3.1, removal of Appendix
+  A3, figure renumbering, and the retained complementary roles of Appendices A2
+  and A4.
 
 Current RC2-M4 feasibility material:
 
@@ -50,9 +62,12 @@ Current RC2-M4 feasibility material:
   before any broader campaign can be proposed. The audit and staged
   deterministic study have been completed in an external versioned workspace;
   interpretation and representativeness still require author validation.
-- `rc2_m4_section_4_3_structure_1.1.md`: keeps the proposed manuscript
-  structure and evidence gates for a possible Sect. 4.3 in reserve until the
-  ongoing campaign and its scientific interpretation are stabilized.
+- `rc2_m4_section_4_3_structure_1.1.md`: preserves the original structure and
+  evidence gates used to design Sect. 4.3.
+- `r079_usgs_discretization_consolidation_audit_1.1.md`: records the tracked
+  integration of the USGS study with the current discretization and numerical-
+  performance wording, together with the remaining author decision on the
+  705/195 analysis-cutoff boundary.
 
 Current RC1-M2 note:
 
@@ -79,14 +94,14 @@ Current RC2-M3 note:
 | RC2-M1 | Closed | Compact version-specific Table G1 retained in r039; feature availability is separated from qualification, the PyTracerLab preprint status is stated, and the documented PyAges evidence base is made explicit without ranking future maintenance. |
 | RC2-M2 | Closed | The response claims numerical robustness and controlled reuse, not a general speed, cost, or superiority result. |
 | RC2-M3 | Closed | Holten is the primary hydrogeological demonstration, complemented by the Ploemeur observation-period contrast, within the stated limits. |
-| RC2-M4 | Open | Audit and staged deterministic study completed; validate the hydrogeological strata, preprocessing assumptions, and submission-facing interpretation before deciding whether to report the results or extend the campaign. |
+| RC2-M4 | Addressed — author review | Sect. 4.3 and the corresponding response are present in r080; approve the 705-case completed MCMC subset, the explicit exclusion of the 195-case historical-compatibility campaign at the analysis cutoff, and whether a synthesis figure or dedicated appendix is still required. |
 
-RC2-M4 is the only substantive comment that remains open. All other reviewer
-comments are closed or require only final wording, page/line references, and a
+All substantive comments now have manuscript text and a response. RC2-M4 still
+requires explicit author approval of the submission-facing interpretation;
+the remaining global work is final wording, page/line references, and a
 cross-check against the stabilized manuscript. PyAges 1.1 is the intended
-publication release, while the repository retains the 1.0.2 working identity
-during reviewer-response preparation. No release or tag is created before the
-response has been submitted.
+publication release. No release or tag is created before the response has been
+submitted.
 
 The submission-facing Markdown letter keeps internal decision notes inside
 HTML comments. They remain available to the authors but are not displayed with

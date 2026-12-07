@@ -1,7 +1,7 @@
 # Integrated manuscript text — discretization and parameter regimes
 
 This file preserves the extended technical source for the discretization
-results. Manuscript revision r066 uses a condensed Appendix A3--A4, while the
+results. Manuscript revision r078 uses a condensed Appendix A3--A4, while the
 design details, work counts, limitations, and evidence pointers remain here and
 in the [public reproducibility map](../../docs/science/reproducibility.md).
 Figure and table numbers below match the compact appendix.
@@ -13,10 +13,10 @@ formulation, after the interval-integration equations and the reference to
 Appendix A1.
 
 We additionally evaluated the numerical behavior of the continuous
-convolution operator for narrow shifted distributions. The comparison used an
-exact analytical result for a linear tracer response, fixed-grid Simpson
-integration, and an independent adaptive reference computed with SciPy's
-`quad` routine. Adaptive quadrature evaluates the product of the tracer
+convolution operator for narrow shifted distributions. The comparison used a
+closed-form analytical result for a linear tracer response, fixed-grid Simpson
+integration, and a high-accuracy independent adaptive reference computed with
+SciPy's `quad` routine. Adaptive quadrature evaluates the product of the tracer
 response and the transit-time density at selected ages, estimates the local
 integration error, and adds points where needed. Because the linearly
 interpolated CFC-11 history can change slope at each input-data date, the
@@ -33,29 +33,26 @@ Placement: after the independent qualification of the forward calculations
 and immediately before the first inverse benchmark. Keep the following bold
 run-in heading rather than creating a numbered subsection.
 
-**Numerical behavior for narrow shifted distributions.** A separate comparison
-examined numerical behavior for narrow shifted-exponential distributions.
-Across exponential scales from 0.02 to 2 yr, the
-CDF–partial-first-moment calculation remained within the tolerance of the
-analytical and adaptive references. For an exponential scale of 0.1 yr,
-Simpson integration on a fixed regular grid reached errors of several hundred
-percent with 200 intervals and about 50% with 1000 intervals as the minimum
-transit time moved between grid nodes. Keeping the largest error over the
-tested grid positions below approximately 1%, 0.1%, and 0.01% required tens of
-thousands, hundreds of thousands, and several million intervals, respectively
-(Fig. A1; Appendix A3).
+All 270 forward cases passed the independent accuracy criteria (Appendix A2).
+Additional discretization analyses show that the CDF–partial-first-moment
+formulation remains accurate and smooth when narrow or shifted distributions
+move relative to a fixed grid, whereas fixed-grid Simpson integration can
+develop artificial saw-tooth oscillations as the lower support limit crosses
+successive grid nodes (Appendix A3; Fig. A1). The formulation also avoids the
+slow pointwise convergence associated with sharp but integrable density peaks
+at distribution boundaries (Appendix A4). In these difficult regimes, it
+avoids severe and irregular grid refinement during repeated evaluations.
+Smooth distributions can instead be evaluated efficiently on a prepared grid,
+so these results demonstrate robust numerical performance across contrasting
+LPM shapes rather than a universal speed advantage.
 
 The broader qualification showed that distribution width alone did not
-determine the computational gain. At a 0.1% error target, four
-accuracy-matched cases were approximately 23 to 186 times faster with the
-CDF–partial-first-moment calculation than with the tested fixed-grid
-implementation. Three additional cases did not reach the target with 500,000
-grid cells, so their time ratios are only lower bounds. The largest fixed-grid
-costs occurred for a moving lower age limit with non-zero density or an
-integrable density singularity at an endpoint, whereas narrow smooth internal
-peaks could be resolved with much smaller grids (Fig. A2; Appendix A4). These
-implementation- and hardware-dependent timings are indicative of potential
-gains, not general speedup factors.
+determine numerical performance. At a 0.1% error target, 38 of 41 cases reached
+the requested accuracy with at most 500,000 cells. Very fine grids were mainly
+required when a lower support boundary moved while the density remained
+non-zero or when the density formed a sharp but integrable boundary peak.
+Narrow distributions with smooth internal peaks could instead be resolved with
+much smaller grids (Appendix A4).
 
 ## Discussion — controlled comparisons
 
@@ -72,53 +69,50 @@ should therefore remain reliable over the declared parameter domain of every
 supported LPM, rather than only near the final calibrated parameters. The
 shifted-exponential comparison in Appendix A3 demonstrates this requirement
 for one representative difficult case. The broader comparison in Appendix A4
-shows that the largest cost reductions are mainly associated with a moving
-lower age limit where the density remains non-zero, or with an integrable
-endpoint singularity; a narrow distribution with a smooth internal peak does
-not necessarily give the same gain.
+shows that the strongest grid sensitivity is mainly associated with a moving
+lower age limit where the density remains non-zero, or with a sharp but
+integrable density peak at a distribution boundary; a narrow distribution
+with a smooth internal peak does not necessarily present the same difficulty.
 
 ## Appendix A. Numerical implementation, verification, and discretization of the forward operator
 
-### A3. Numerical behavior of narrow shifted-exponential distributions
+### A3. Effects of grid resolution and distribution position
 
-The general verification in Appendix A2 assesses the forward operator across
-four classical LPM families. Here we address a different question: how the
-numerical calculation behaves when most of the probability is concentrated
-over a short age interval and the minimum transit time changes during
-calibration. We used shifted-exponential distributions with exponential scale
-\(\mu\) equal to 0.02, 0.05, 0.1, 0.25, 0.5, 1, or 2 yr and minimum transit
-time \(s\) between 20 and 25 yr. The two responses were a linear function of
-age, for which the convolution has an exact analytical result, and the CFC-11
-input history for an observation in 2010.
+The verification in Appendix A2 addresses agreement across classical LPMs.
+Here we examine what happens when a narrow age distribution moves relative to
+a fixed integration grid. Shifted-exponential distributions with scales
+\(\mu\) of 0.02--2 yr and minimum transit times \(t_0\) of 20--25 yr were
+tested. Two test responses were used. For a synthetic linear response, the
+convolution has a closed-form analytical result. For the interpolated 2010
+CFC-11 history, the independent reference was high-accuracy adaptive
+Gauss–Kronrod quadrature.
 
 The CFC-11 reference used adaptive Gauss–Kronrod quadrature through SciPy's
-`quad` routine after the change of variable \(x=(\tau-s)/\mu\). In these
+`quad` routine after the change of variable \(x=(\tau-t_0)/\mu\). In these
 coordinates the shifted-exponential density is \(\exp(-x)\). The ages
 corresponding to the CFC-11 input-data dates were supplied as mandatory
 interval limits because the interpolated response can change slope at these
 points. Relative and absolute quadrature tolerances were \(10^{-10}\), and the
 omitted exponential-tail probability was at most \(10^{-14}\). Composite
 Simpson integration used fixed regular age grids prepared once and not moved
-when \(s\) changed.
+when \(t_0\) changed.
 
-The fixed-grid result depended strongly on the position of \(s\) between two
-grid nodes. For \(\mu=0.1\) yr, the largest relative error over the tested
-positions was approximately 380% with 200 intervals and 55% with 1000
-intervals. The errors oscillated as \(s\) moved across the grid. The
-CDF–partial-first-moment result remained consistent with the analytical and
-adaptive references without refining the tracer-response grid around the
-narrow distribution (Fig. A1).
+For \(\mu=0.1\) yr, the largest absolute relative error over the tested minimum
+transit times was approximately 380% with 200 intervals and 55% with 1000
+intervals. The fixed-grid error followed a saw-tooth pattern as \(t_0\) passed
+successive grid nodes because the set of nodes sampling the non-zero density
+changed abruptly. The adaptive and CDF–partial-first-moment calculations
+remained smooth, and the latter remained consistent with both references
+without refining the tracer grid around the narrow distribution (Fig. A1).
 
 ![Numerical behavior of a narrow shifted-exponential distribution](../../results/shifted_exponential_discretization/figures/figure2_cfc11_prediction_regularity.png)
 
 **Figure A1. Numerical behavior of a narrow shifted-exponential distribution
-on fixed regular grids.** (a) Predicted CFC-11 concentration in 2010 for
-\(\mu=0.1\) yr as the minimum transit time varies. (b) Difference from the
-adaptive reference. (c) Largest relative error over the tested minimum transit
-times for each exponential scale. The adaptive and
-CDF–partial-first-moment curves overlap at the plotted scale. The Simpson grids
-contain 200 and 1000 intervals over the 70 yr integration window and are not
-adjusted as \(s\) changes.
+on fixed regular grids.** Panels show the CFC-11 prediction as the minimum
+transit time moves, its difference from the adaptive reference, and the largest
+absolute relative error across the tested minimum transit times. The fixed-grid
+difference follows a saw-tooth pattern, whereas the adaptive and
+CDF–partial-first-moment curves overlap at the plotted scale.
 
 To compare repeated-evaluation costs, all tracer histories, grids, and
 method-specific coefficients were prepared before timing. For \(\mu=0.1\) yr,
@@ -149,54 +143,33 @@ when a conventional grid would otherwise need to be very fine. They are not
 general speedup factors. The comparison concerns integration strategies and
 does not rank PyAges against other software packages.
 
-### A4. Parameter regimes across continuous LPM families
+### A4. Numerical performance across continuous LPM families
 
-We extended the analysis to 41 parameter sets from the 12 continuous built-in
-LPM families that provide cumulative probability and partial first moment. The
-cases included narrow and broad distributions, moving and fixed limits, smooth
-internal peaks, endpoint singularities, and heavy tails. The reference
-integrated the exact probability mass and first moment over each linear
-tracer-response segment. The comparison used a regular midpoint grid for a
-constant response, a linear response, and CFC-11. When a distribution could
-move relative to the grid, seven positions within one cell were tested and the
-largest error was retained.
+To assess whether the shifted-exponential behavior extended to other models,
+the analysis covered 41 parameter sets from all 12 continuous built-in LPM
+families with cumulative probability and partial first moment. The cases
+included moving and fixed boundaries, smooth internal peaks, heavy tails, and
+sharp but integrable density peaks at distribution boundaries. At a 0.1% error
+target, 38 cases reached the requested accuracy with at most 500,000 cells. A
+U-shaped beta distribution, a Weibull distribution with shape 0.5, and a broad
+generalized-gamma distribution did not reach the target at that resolution.
 
-At a 0.1% target, 38 of the 41 cases reached the requested accuracy with at
-most 500,000 cells. Four accuracy-matched cases had a fixed-grid to
-CDF–partial-first-moment time ratio above ten: a gamma distribution with shape
-0.5 (approximately 186), a narrow shifted exponential (82), a narrow PEM
-distribution (41), and a narrow moving uniform distribution (23). Three
-additional cases did not reach the target at 500,000 cells: a U-shaped beta
-distribution, a Weibull distribution with shape 0.5, and a broad generalized
-gamma distribution. Their measured ratios, approximately 107, 97, and 57, are
-lower bounds and not accuracy-matched speedups.
+Very fine regular grids were mainly required when changing a parameter moved a
+boundary where the density remained non-zero or when the density formed a
+sharp but integrable boundary peak. In these cases, pointwise sampling either
+changed abruptly with grid alignment or converged slowly. Conversely, narrow
+inverse-Gaussian and lognormal cases with smooth internal peaks reached the
+target with 500 cells. The CDF–partial-first-moment formulation therefore
+maintained controlled accuracy without distribution-specific grid refinement
+across these contrasting shapes; its benefit was greatest in the difficult
+regimes above rather than universal.
 
-Distribution width alone did not predict computational benefit. The largest
-fixed-grid requirements occurred when parameter changes moved a lower age
-limit at which the density remained non-zero, or when pointwise PDF sampling
-converged slowly near an integrable endpoint singularity. By contrast, the
-narrow inverse-Gaussian and lognormal cases had smooth internal peaks, reached
-the target with 500 cells, and were less expensive with the tested prepared
-fixed-grid implementation. The benefit is therefore specific to distributions
-and parameter regimes rather than a general ranking of integration methods
-(Fig. A2).
-
-![Dependence of repeated-evaluation cost on distribution family and parameters](../../results/lpm_integration_regimes/figures/figure3_gain_range_by_distribution.png)
-
-**Figure A2. Dependence of repeated-evaluation cost on distribution family and
-parameters at a 0.1% error target.** Each point is the time ratio between the
-tested regular midpoint-grid calculation and the prepared
-CDF–partial-first-moment calculation. Lines show the range across parameter
-sets within a family. Open triangles denote cases for which 500,000 cells did
-not reach the target, so the plotted ratios are lower bounds. Vertical lines
-mark ratios of 10 and 100.
-
-These cases do not exhaust every point in each parameter domain. The forward
-implementation must nevertheless remain reliable throughout the declared
-domain because an optimizer or MCMC sampler may visit difficult regimes even
-when the final calibrated distribution lies elsewhere. The timings isolate
-the prepared forward calculation and do not include input/output, diagnostics,
-or complete calibration-workflow costs.
+Together, Appendix A shows that the production grid follows an explicit
+tracer-response criterion, the forward values pass an independent 270-case
+contract, and the CDF–partial-first-moment formulation retains controlled
+accuracy when regular-grid calculations become highly sensitive to resolution
+or alignment. Detailed configurations and case-level outputs remain available
+in the public documentation and reproducibility archive.
 
 ## Evidence and reproducibility — not part of the manuscript
 

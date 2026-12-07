@@ -52,6 +52,8 @@ def test_portability_profile_requires_exact_full_environment() -> None:
         "docs",
         "--extra",
         "examples",
+        "--extra",
+        "tempering",
         "--require-qualified-versions",
     )
     assert any(step.label == "Standard tests" for step in portability)

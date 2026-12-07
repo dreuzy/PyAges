@@ -42,7 +42,9 @@ calibration:
     initialization:
       strategy: bounds_stratified
       max_attempts: 100
-    pilot:
+    # Preliminary draws learn the proposal geometry only; they are excluded
+    # from the posterior sample used for inference.
+    proposal_tuning:
       enabled: true
       nsteps: 2000
       burn_in: 0.5

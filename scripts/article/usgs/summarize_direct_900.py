@@ -39,9 +39,7 @@ CAUSE_LABELS = {
     "B_history_cells_and_oldest_boundary": (
         "Chronique : cellules constantes + bord ancien"
     ),
-    "C_uz_physical_value_and_history_cells": (
-        "UZ physique + cellules de chronique"
-    ),
+    "C_uz_physical_value_and_history_cells": ("UZ physique + cellules de chronique"),
     "D_dm_vba_internal_grid": "DM : grille interne et arrêt TracerLPM",
 }
 
@@ -69,9 +67,7 @@ def _arguments() -> argparse.Namespace:
 
 
 def _latest_legacy_run(root: Path) -> Path:
-    candidates = sorted(
-        root.glob("deterministic_legacy_compatibility_195_optimized_*")
-    )
+    candidates = sorted(root.glob("deterministic_legacy_compatibility_195_optimized_*"))
     if not candidates:
         raise FileNotFoundError("No optimized 195-case deterministic run found")
     return candidates[-1]
@@ -127,8 +123,8 @@ def _symmetric_relative_percent(left: pd.Series, right: pd.Series) -> np.ndarray
 
 
 def _load_cases(root: Path, legacy_run: Path) -> pd.DataFrame:
-    path_705 = root / "deterministic_equivalent_705" / (
-        "deterministic_705_case_analysis.csv"
+    path_705 = (
+        root / "deterministic_equivalent_705" / ("deterministic_705_case_analysis.csv")
     )
     path_195 = legacy_run / "analysis" / "case_analysis.csv"
     frame_705 = pd.read_csv(path_705)
@@ -147,23 +143,17 @@ def _load_cases(root: Path, legacy_run: Path) -> pd.DataFrame:
     if len(frame) != 900 or frame["candidate_key"].nunique() != 900:
         raise ValueError("The direct cohorts do not form 900 unique cases")
 
-    frame["deterministic_class_label"] = frame["deterministic_class"].map(
-        CLASS_LABELS
-    )
+    frame["deterministic_class_label"] = frame["deterministic_class"].map(CLASS_LABELS)
     frame["maximum_parameter_distance"] = frame[
         ["l1_distance_to_published", "chi_distance_to_published"]
     ].max(axis=1)
-    frame["parameter_band"] = frame["maximum_parameter_distance"].map(
-        _parameter_band
-    )
+    frame["parameter_band"] = frame["maximum_parameter_distance"].map(_parameter_band)
     frame["both_parameters_within_1pct"] = (
-        (frame["l1_distance_to_published"] <= DISTANCE_CLOSE)
-        & (frame["chi_distance_to_published"] <= DISTANCE_CLOSE)
-    )
+        frame["l1_distance_to_published"] <= DISTANCE_CLOSE
+    ) & (frame["chi_distance_to_published"] <= DISTANCE_CLOSE)
     frame["both_parameters_within_5pct"] = (
-        (frame["l1_distance_to_published"] <= DISTANCE_MODERATE)
-        & (frame["chi_distance_to_published"] <= DISTANCE_MODERATE)
-    )
+        frame["l1_distance_to_published"] <= DISTANCE_MODERATE
+    ) & (frame["chi_distance_to_published"] <= DISTANCE_MODERATE)
     frame["objectives_agree_within_1pct"] = (
         frame["l1_distance_to_chi"] <= DISTANCE_CLOSE
     )
@@ -196,9 +186,7 @@ def _load_cases(root: Path, legacy_run: Path) -> pd.DataFrame:
 
 def _load_tracer_fit(root: Path, legacy_run: Path) -> pd.DataFrame:
     paths_705 = sorted(
-        (root / "deterministic_equivalent_705" / "results").glob(
-            "*/tracer_fit.csv"
-        )
+        (root / "deterministic_equivalent_705" / "results").glob("*/tracer_fit.csv")
     )
     if len(paths_705) != 705:
         raise ValueError(f"Expected 705 tracer-fit files, found {len(paths_705)}")
@@ -220,11 +208,11 @@ def _load_tracer_fit(root: Path, legacy_run: Path) -> pd.DataFrame:
         "chi_archive": "chi_optimum_modeled",
     }
     for prefix, modeled in comparisons.items():
-        frame[f"{prefix}_sigma"] = (
-            frame[modeled] - frame["archived_modeled"]
-        ) / frame["sigma"]
-        frame[f"{prefix}_symmetric_relative_pct"] = (
-            _symmetric_relative_percent(frame[modeled], frame["archived_modeled"])
+        frame[f"{prefix}_sigma"] = (frame[modeled] - frame["archived_modeled"]) / frame[
+            "sigma"
+        ]
+        frame[f"{prefix}_symmetric_relative_pct"] = _symmetric_relative_percent(
+            frame[modeled], frame["archived_modeled"]
         )
     return frame
 
@@ -238,17 +226,13 @@ def _aggregate_tracer_metrics(tracer_fit: pd.DataFrame) -> pd.DataFrame:
         }
         for prefix in ("direct", "l1_archive", "chi_archive"):
             sigma = group[f"{prefix}_sigma"].to_numpy(float)
-            relative = group[
-                f"{prefix}_symmetric_relative_pct"
-            ].to_numpy(float)
+            relative = group[f"{prefix}_symmetric_relative_pct"].to_numpy(float)
             row[f"{prefix}_rms_sigma"] = float(np.sqrt(np.mean(sigma**2)))
             row[f"{prefix}_max_abs_sigma"] = float(np.max(np.abs(sigma)))
             row[f"{prefix}_rms_symmetric_relative_pct"] = float(
                 np.sqrt(np.mean(relative**2))
             )
-            row[f"{prefix}_max_symmetric_relative_pct"] = float(
-                np.max(relative)
-            )
+            row[f"{prefix}_max_symmetric_relative_pct"] = float(np.max(relative))
             row[f"{prefix}_grade"] = _metric_grade(
                 row[f"{prefix}_rms_sigma"],
                 row[f"{prefix}_max_abs_sigma"],
@@ -261,9 +245,7 @@ def _aggregate_tracer_metrics(tracer_fit: pd.DataFrame) -> pd.DataFrame:
 
 def _load_parameters(root: Path, legacy_run: Path) -> pd.DataFrame:
     cases_705 = pd.read_csv(
-        root
-        / "deterministic_equivalent_705"
-        / "deterministic_705_case_analysis.csv"
+        root / "deterministic_equivalent_705" / "deterministic_705_case_analysis.csv"
     )
     rows: list[dict[str, Any]] = []
     for case in cases_705.itertuples(index=False):
@@ -298,9 +280,7 @@ def _load_parameters(root: Path, legacy_run: Path) -> pd.DataFrame:
                     ),
                 }
             )
-    parameters_195 = pd.read_csv(
-        legacy_run / "analysis" / "parameter_analysis.csv"
-    )
+    parameters_195 = pd.read_csv(legacy_run / "analysis" / "parameter_analysis.csv")
     parameters_195["cohort"] = "195 corrigés"
     parameters = pd.concat(
         [pd.DataFrame(rows), parameters_195], ignore_index=True, sort=False
@@ -321,18 +301,11 @@ def _group_summary(frame: pd.DataFrame, column: str) -> pd.DataFrame:
                 "class_a_n": int((group["deterministic_class"] == "A").sum()),
                 "class_a_pct": 100.0
                 * float((group["deterministic_class"] == "A").mean()),
-                "both_within_1pct_n": int(
-                    group["both_parameters_within_1pct"].sum()
-                ),
-                "both_within_5pct_n": int(
-                    group["both_parameters_within_5pct"].sum()
-                ),
+                "both_within_1pct_n": int(group["both_parameters_within_1pct"].sum()),
+                "both_within_5pct_n": int(group["both_parameters_within_5pct"].sum()),
                 "large_shift_n": int(group["large_parameter_shift"].sum()),
-                "large_shift_pct": 100.0
-                * float(group["large_parameter_shift"].mean()),
-                "objective_divergent_n": int(
-                    group["objective_divergent"].sum()
-                ),
+                "large_shift_pct": 100.0 * float(group["large_parameter_shift"].mean()),
+                "objective_divergent_n": int(group["objective_divergent"].sum()),
                 "objective_divergent_pct": 100.0
                 * float(group["objective_divergent"].mean()),
                 "l1_concentrations_close_n": int(
@@ -352,9 +325,7 @@ def _group_summary(frame: pd.DataFrame, column: str) -> pd.DataFrame:
 
 
 def _tracer_presence_summary(frame: pd.DataFrame) -> pd.DataFrame:
-    exploded = frame.assign(tracer=frame["tracers"].str.split("+")).explode(
-        "tracer"
-    )
+    exploded = frame.assign(tracer=frame["tracers"].str.split("+")).explode("tracer")
     exploded = exploded.drop_duplicates(["candidate_key", "tracer"])
     return _group_summary(exploded, "tracer")
 
@@ -518,12 +489,8 @@ def _plot_quadrants(frame: pd.DataFrame, output: Path) -> None:
                 int((frame["quadrant"] == "Q3 — sensibilité élevée").sum()),
             ],
             [
-                int(
-                    (frame["quadrant"] == "Q2 — non-unicité probable").sum()
-                ),
-                int(
-                    (frame["quadrant"] == "Q4 — divergence substantielle").sum()
-                ),
+                int((frame["quadrant"] == "Q2 — non-unicité probable").sum()),
+                int((frame["quadrant"] == "Q4 — divergence substantielle").sum()),
             ],
         ]
     )
@@ -580,9 +547,13 @@ def _plot_runtime(frame: pd.DataFrame, output: Path) -> None:
         "χ² — L-BFGS-B": "chi_lbfgsb_runtime_seconds",
         "χ² — Powell": "chi_powell_runtime_seconds",
     }
-    values = [float(frame[column].fillna(0.0).sum()) / 3600.0 for column in columns.values()]
+    values = [
+        float(frame[column].fillna(0.0).sum()) / 3600.0 for column in columns.values()
+    ]
     fig, ax = plt.subplots(figsize=(9, 5.5))
-    bars = ax.bar(columns.keys(), values, color=["#4c78a8", "#72b7b2", "#e45756", "#f58518"])
+    bars = ax.bar(
+        columns.keys(), values, color=["#4c78a8", "#72b7b2", "#e45756", "#f58518"]
+    )
     ax.bar_label(bars, labels=[f"{v:.2f} h" for v in values], padding=3)
     ax.set_ylabel("Temps cumulé enregistré (heures)")
     ax.set_title("Répartition du temps des optimiseurs")
@@ -626,9 +597,13 @@ def _plot_archetype(
         ) / widths
     figure, axes = plt.subplots(1, 2, figsize=(13, 5.5))
     y = np.arange(len(case_parameters))
-    axes[0].scatter(case_parameters["published_normalized"], y, label="publié", marker="o")
+    axes[0].scatter(
+        case_parameters["published_normalized"], y, label="publié", marker="o"
+    )
     axes[0].scatter(case_parameters["l1_optimum_normalized"], y, label="L1", marker="s")
-    axes[0].scatter(case_parameters["chi_optimum_normalized"], y, label="χ²", marker="^")
+    axes[0].scatter(
+        case_parameters["chi_optimum_normalized"], y, label="χ²", marker="^"
+    )
     axes[0].set_yticks(y, case_parameters["parameter"])
     axes[0].set_xlim(-0.03, 1.03)
     axes[0].set_xlabel("Position dans la plage autorisée")
@@ -714,9 +689,7 @@ def _build_report(
         }
     )
     tracer_table = by_tracer.loc[by_tracer["n"] >= 20].copy()
-    tracer_table = tracer_table.sort_values(
-        "large_shift_pct", ascending=False
-    ).rename(
+    tracer_table = tracer_table.sort_values("large_shift_pct", ascending=False).rename(
         columns={
             "large_shift_pct": "> 5 % (%)",
             "objective_divergent_pct": "L1/χ² divergents (%)",
@@ -1136,6 +1109,7 @@ def _build_report(
 
 
 def main() -> None:
+    """Build the consolidated deterministic USGS comparison report."""
     args = _arguments()
     root = args.audit_root.resolve()
     legacy_run = (
@@ -1151,9 +1125,9 @@ def main() -> None:
     cases = _load_cases(root, legacy_run)
     tracer_fit = _load_tracer_fit(root, legacy_run)
     tracer_metrics = _aggregate_tracer_metrics(tracer_fit)
-    duplicated_metrics = (
-        set(cases.columns) & set(tracer_metrics.columns)
-    ) - {"candidate_key"}
+    duplicated_metrics = (set(cases.columns) & set(tracer_metrics.columns)) - {
+        "candidate_key"
+    }
     frame = cases.drop(columns=sorted(duplicated_metrics)).merge(
         tracer_metrics, on="candidate_key", how="left", validate="one_to_one"
     )
@@ -1200,9 +1174,7 @@ def main() -> None:
     _plot_risk_groups(by_lpm, by_tracer, figures)
     figure_names = []
     for _, row in archetypes.iterrows():
-        figure_names.append(
-            _plot_archetype(row, parameters, tracer_fit, figures)
-        )
+        figure_names.append(_plot_archetype(row, parameters, tracer_fit, figures))
     archetypes = archetypes.copy()
     archetypes["figure"] = figure_names
 
@@ -1259,12 +1231,8 @@ def main() -> None:
             .sort_index()
             .items()
         },
-        "both_objectives_within_1pct": int(
-            frame["both_parameters_within_1pct"].sum()
-        ),
-        "both_objectives_within_5pct": int(
-            frame["both_parameters_within_5pct"].sum()
-        ),
+        "both_objectives_within_1pct": int(frame["both_parameters_within_1pct"].sum()),
+        "both_objectives_within_5pct": int(frame["both_parameters_within_5pct"].sum()),
         "large_parameter_shift": int(frame["large_parameter_shift"].sum()),
         "objectives_agree_within_1pct": int(
             frame["objectives_agree_within_1pct"].sum()
@@ -1281,12 +1249,8 @@ def main() -> None:
         "published_fit_under_0p25_sigma": int(
             (frame["published_rms_sigma"] <= 0.25).sum()
         ),
-        "l1_fit_under_0p25_sigma": int(
-            (frame["l1_optimum_rms_sigma"] <= 0.25).sum()
-        ),
-        "chi_fit_under_0p25_sigma": int(
-            (frame["chi_optimum_rms_sigma"] <= 0.25).sum()
-        ),
+        "l1_fit_under_0p25_sigma": int((frame["l1_optimum_rms_sigma"] <= 0.25).sum()),
+        "chi_fit_under_0p25_sigma": int((frame["chi_optimum_rms_sigma"] <= 0.25).sum()),
         "quadrant_counts": {
             str(key): int(value)
             for key, value in frame["quadrant"].value_counts().items()

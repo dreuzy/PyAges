@@ -17,10 +17,13 @@ Use this guide by task:
   diagnostics, batches, and numerical controls.
 - {doc}`calibration` explains method choice, retention, diagnostics, and
   reproducibility.
+- {doc}`mcmc-strategies` is the practical decision guide for proposal tuning,
+  transformed coordinates, multiple move sizes, longer runs, and the optional
+  automatic tempered fallback.
 - {doc}`multichain-mh` gives the end-to-end multi-chain MH procedure, including
   qualification, failure handling, and trace inspection; its
   {ref}`in-memory run map <multichain-mh-in-memory-record>` shows where
-  pilot chains, production chains, diagnostic matrices, and pooled samples
+  proposal-tuning chains, production chains, diagnostic matrices, and pooled samples
   live.
 - {doc}`cli-flags` lists command-line overrides.
 - {doc}`running-examples` describes the maintained examples.
@@ -57,6 +60,7 @@ configuration-compatibility
 concentrations
 convolution
 calibration
+mcmc-strategies
 multichain-mh
 cli-flags
 extending

@@ -33,9 +33,7 @@ def test_multimetric_grades_separate_strict_partial_and_divergent_cases() -> Non
 
 
 def test_symmetric_relative_percent_handles_zero_denominator() -> None:
-    values = _symmetric_relative_percent(
-        pd.Series([0.0, 2.0]), pd.Series([0.0, 1.0])
-    )
+    values = _symmetric_relative_percent(pd.Series([0.0, 2.0]), pd.Series([0.0, 1.0]))
     assert values[0] == 0.0
     assert values[1] == pytest.approx(200.0 / 3.0)
 

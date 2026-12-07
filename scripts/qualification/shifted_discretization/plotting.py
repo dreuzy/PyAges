@@ -130,7 +130,7 @@ def plot_affine_case(
                 **style,
             )
         axes[0].set(
-            xlabel="Shift $s$ (yr)",
+            xlabel="Minimum transit time $t_0$ (yr)",
             ylabel="Predicted concentration",
             title=f"a  Affine response, $\\mu={focus_scale:g}$ yr",
         )
@@ -147,7 +147,7 @@ def plot_affine_case(
             )
         axes[1].axhline(0.0, color="#555555", linewidth=0.7)
         axes[1].set(
-            xlabel="Shift $s$ (yr)",
+            xlabel="Minimum transit time $t_0$ (yr)",
             ylabel="Relative error (%)",
             title="b  Grid phase",
         )
@@ -169,7 +169,7 @@ def plot_affine_case(
         _set_scale_ticks(axes[2], config.scales)
         axes[2].set(
             xlabel="Exponential scale $\\mu$ (yr)",
-            ylabel="Maximum absolute error (%)",
+            ylabel="Maximum absolute relative error (%)",
             title="c  Width sensitivity",
         )
         handles, labels = axes[0].get_legend_handles_labels()
@@ -229,7 +229,7 @@ def plot_cfc11_case(
                 **style,
             )
         axes[0].set(
-            xlabel="Shift $s$ (yr)",
+            xlabel="Minimum transit time $t_0$ (yr)",
             ylabel="CFC-11 (pptv)",
             title=f"a  CFC-11 in 2010, $\\mu={focus_scale:g}$ yr",
         )
@@ -246,7 +246,7 @@ def plot_cfc11_case(
             )
         axes[1].axhline(0.0, color="#555555", linewidth=0.7)
         axes[1].set(
-            xlabel="Shift $s$ (yr)",
+            xlabel="Minimum transit time $t_0$ (yr)",
             ylabel="Error versus adaptive reference (%)",
             title="b  Residual regularity",
         )
@@ -269,7 +269,7 @@ def plot_cfc11_case(
         _set_scale_ticks(axes[2], config.scales)
         axes[2].set(
             xlabel="Exponential scale $\\mu$ (yr)",
-            ylabel="Maximum absolute error (%)",
+            ylabel="Maximum absolute relative error (%)",
             title="c  Accuracy envelope",
         )
         handles, labels = axes[0].get_legend_handles_labels()
@@ -322,7 +322,7 @@ def plot_affine_panels(
                 **style,
             )
         axis.set(
-            xlabel="Shift $s$ (yr)",
+            xlabel="Minimum transit time $t_0$ (yr)",
             ylabel="Predicted concentration",
             title=f"Affine response, $\\mu={focus_scale:g}$ yr",
         )
@@ -357,7 +357,7 @@ def plot_affine_panels(
             )
         axis.axhline(0.0, color="#555555", linewidth=0.7)
         axis.set(
-            xlabel="Shift $s$ (yr)",
+            xlabel="Minimum transit time $t_0$ (yr)",
             ylabel="Relative error (%)",
             title="Regular-grid phase error",
         )
@@ -387,7 +387,7 @@ def plot_affine_panels(
         _set_scale_ticks(axis, config.scales)
         axis.set(
             xlabel="Exponential scale $\\mu$ (yr)",
-            ylabel="Maximum absolute error (%)",
+            ylabel="Maximum absolute relative error (%)",
             title="Width sensitivity",
         )
         axis.legend(frameon=False)
@@ -430,7 +430,7 @@ def plot_cfc11_panels(
                 **style,
             )
         axis.set(
-            xlabel="Shift $s$ (yr)",
+            xlabel="Minimum transit time $t_0$ (yr)",
             ylabel="CFC-11 (pptv)",
             title=f"CFC-11 in 2010, $\\mu={focus_scale:g}$ yr",
         )
@@ -465,7 +465,7 @@ def plot_cfc11_panels(
             )
         axis.axhline(0.0, color="#555555", linewidth=0.7)
         axis.set(
-            xlabel="Shift $s$ (yr)",
+            xlabel="Minimum transit time $t_0$ (yr)",
             ylabel="Error versus adaptive reference (%)",
             title="Prediction residuals",
         )
@@ -503,7 +503,7 @@ def plot_cfc11_panels(
         _set_scale_ticks(axis, config.scales)
         axis.set(
             xlabel="Exponential scale $\\mu$ (yr)",
-            ylabel="Maximum absolute error (%)",
+            ylabel="Maximum absolute relative error (%)",
             title="Accuracy envelope",
         )
         handles, labels = axis.get_legend_handles_labels()
@@ -739,7 +739,7 @@ def plot_cfc11_time_curve(
             title=(
                 "Forward CFC-11 curve, "
                 f"$\\mu={config.time_curve_scale:g}$ yr, "
-                f"$s={config.time_curve_shift:g}$ yr"
+                f"$t_0={config.time_curve_shift:g}$ yr"
             ),
         )
         handles, labels = axis.get_legend_handles_labels()

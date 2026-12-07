@@ -241,6 +241,7 @@ def test_pilot_result_defensively_copies_covariance_and_optional_samples() -> No
         samples=(saved,),
         initial_states=(initial_state,),
         convolution_error_rejections=(1,),
+        target_evaluations=(4,),
     )
 
     covariance[0, 0] = 99.0
@@ -255,6 +256,7 @@ def test_pilot_result_defensively_copies_covariance_and_optional_samples() -> No
     assert result.initial_states[0]["mu"] == 1.0
     assert result.final_states[0]["mu"] == 3.0
     assert result.convolution_error_rejections == (1,)
+    assert result.target_evaluations == (4,)
     assert not result.covariance.flags.writeable
     assert not result.samples[0].flags.writeable
     with pytest.raises(ValueError, match="cannot set WRITEABLE flag"):
@@ -301,6 +303,15 @@ def test_pilot_result_rejects_misaligned_metadata() -> None:
             acceptance_rates=(0.3, 0.4),
             retained_counts=(3, 3),
             convolution_error_rejections=(0,),
+        )
+    with pytest.raises(ValueError, match="one positive integer"):
+        MHPilotResult(
+            final_states=({"mu": 3.0}, {"mu": 4.0}),
+            covariance=np.array([[1.0]]),
+            proposal_multiplier=2.38,
+            acceptance_rates=(0.3, 0.4),
+            retained_counts=(3, 3),
+            target_evaluations=(4, 0),
         )
 
 
@@ -495,6 +506,16 @@ def test_chain_result_validates_rates_and_runtime() -> None:
             0.25,
             1.0,
             convolution_error_rejections=-1,
+        )
+    with pytest.raises(ValueError, match="target_evaluations"):
+        MHChainResult(
+            1,
+            101,
+            {"mu": 10.0},
+            table,
+            0.25,
+            1.0,
+            target_evaluations=0,
         )
 
 

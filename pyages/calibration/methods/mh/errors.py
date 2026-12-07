@@ -25,8 +25,13 @@ class MHProposalEvaluationError(RuntimeError):
     """The configured budget for failed proposal evaluations was exhausted."""
 
 
+class TemperedFallbackUnavailableError(ImportError):
+    """The optional pyPESTO backend required by the fallback is unavailable."""
+
+
 __all__ = [
     "MHConvergenceError",
     "MHDiagnosticsUnavailableError",
     "MHProposalEvaluationError",
+    "TemperedFallbackUnavailableError",
 ]

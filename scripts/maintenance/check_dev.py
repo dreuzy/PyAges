@@ -100,6 +100,8 @@ PORTABILITY_STEPS = (
             "docs",
             "--extra",
             "examples",
+            "--extra",
+            "tempering",
             "--require-qualified-versions",
         ),
     ),

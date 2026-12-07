@@ -82,7 +82,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 $env:PYTHONNOUSERSITE = "1"
 python -m pip install --upgrade -r install/bootstrap-constraints.txt
-python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"
+python -m pip install -c install/constraints.txt -e ".[dev,docs,examples,tempering]"
 python -m scripts.maintenance.check_dev portability
 ```
 
@@ -128,9 +128,11 @@ procedure depends on a path from the first computer.
    Install the qualified packaging tools with
    `python -m pip install --upgrade -r install/bootstrap-constraints.txt`, then
    install the qualified direct dependency set with
-   `python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"`.
+   `python -m pip install -c install/constraints.txt -e
+   ".[dev,docs,examples,tempering]"`.
    Run `python -m scripts.maintenance.check_project_metadata --check-installed
-   --extra dev --extra docs --extra examples --require-qualified-versions` to
+   --extra dev --extra docs --extra examples --extra tempering
+   --require-qualified-versions` to
    verify that declarations, pins, documentation installation, release
    identity, and installed versions agree. The article-reproduction
    environment is stricter in a different way: its direct versions must match
@@ -197,10 +199,13 @@ procedure depends on a path from the first computer.
    Confirm that `dist/` contains exactly one wheel and one source archive and
    that both filenames carry the intended release version.
 
-   Install that wheel in a clean environment outside the checkout, then verify
-   the installed-only first-run contract:
+   Install that wheel with its optional tempered backend in a clean environment
+   outside the checkout, then verify both the lazy backend import and the
+   installed-only first-run contract:
 
    ```bash
+   python -m pip install "pyages[tempering] @ file:///absolute/path/to/dist/pyages-<version>-py3-none-any.whl"
+   python -c "from pyages.calibration.methods.mh.tempered import _load_pypesto; _load_pypesto()"
    pyages check
    pyages new config quickstart
    pyages run quickstart/pyages.yaml

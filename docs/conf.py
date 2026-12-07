@@ -146,6 +146,8 @@ linkcheck_ignore = [
     r"https://doi\.org/10\.17632/p32bmw6rgs\.1",
     r"https://doi\.org/10\.3133/tm4F3",
     r"https://doi\.org/10\.1111/j\.1745-6584\.2008\.00437\.x",
+    r"https://doi\.org/10\.1093/mnras/stv2422",
+    r"https://doi\.org/10\.1093/bioinformatics/btad711",
     r"https://hplus\.ore\.fr/en/ploemeur/",
     r"https://www\.usgs\.gov/software/tracerlpm",
     r"https://pubs\.usgs\.gov/publication/tm4F3",

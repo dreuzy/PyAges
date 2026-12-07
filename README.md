@@ -150,8 +150,8 @@ for validation rules and output details.
 
 ## Multi-chain MH qualification
 
-PyAges 1.0.2 includes opt-in multi-chain Metropolis--Hastings with
-dispersed starts, a separate pilot that learns one fixed proposal covariance,
+PyAges includes opt-in multi-chain Metropolis--Hastings with
+dispersed starts, a separate proposal-tuning phase that learns one fixed covariance,
 independent production streams, rank-normalized convergence diagnostics, and
 qualification-gated pooling.
 
@@ -172,10 +172,18 @@ python run_tests.py extensive
 ```
 
 See the
+[MCMC strategy and fallback guide](docs/user-guide/mcmc-strategies.md),
 [multi-chain guide](docs/user-guide/multichain-mh.md),
 [configuration reference](docs/user-guide/configuration.md),
 [output contract](docs/reference/outputs.md), and
 [qualification record](docs/reports/multichain-mh-qualification-2026-08-31.md).
+
+Ordinary MH remains the primary method. The disabled-by-default adaptive
+parallel-tempering fallback needs the optional backend:
+
+```bash
+python -m pip install "pyages[tempering]"
+```
 
 ## Installation and execution
 

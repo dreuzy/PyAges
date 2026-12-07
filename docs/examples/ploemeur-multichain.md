@@ -49,7 +49,7 @@ the run as qualification evidence.
 | Required gates | R-hat `< 1.01`; bulk and tail ESS `>= 300` |
 | Additional test acceptance range | `0.20` to `0.50` per production chain |
 
-This corresponds to 10,000 pilot and 25,000 production transitions, executed
+This corresponds to 10,000 proposal-tuning and 25,000 production transitions, executed
 sequentially by the current runner.
 
 ## What the qualification checks

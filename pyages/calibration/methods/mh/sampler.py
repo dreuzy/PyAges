@@ -18,7 +18,6 @@ measure, not the posterior log-density used in the acceptance decision.
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 from collections.abc import Iterable, Mapping
@@ -38,9 +37,15 @@ from pyages.calibration.methods.mh.prior import Prior
 from pyages.calibration.methods.mh.proposals import (
     ComponentwiseRandomWalk,
     GaussianRandomWalk,
+    MultiScaleGaussianRandomWalk,
     Proposal,
+    TransformedGaussianRandomWalk,
 )
 from pyages.calibration.methods.mh.trajectory import MHTrajectory
+from pyages.calibration.methods.mh.transforms import (
+    TransformCoordinateError,
+    bounded_logit_from_lpm,
+)
 from pyages.calibration.objective import normalized_residual_norm
 from pyages.calibration.posterior import PosteriorTarget
 from pyages.calibration.problem import CalibrationProblem
@@ -143,6 +148,10 @@ class MetropolisHastings:
         self._expected_prior_metadata: dict[str, Any] | None = None
         self._fixed_parameters_used: dict[str, float] = {}
         self._convolution_error_rejections = 0
+        self._transform_coordinate_rejections = 0
+        self._target_evaluations = 0
+        self._proposal_attempts: list[int] = []
+        self._proposal_acceptances: list[int] = []
 
     @property
     def problem(self) -> CalibrationProblem:
@@ -189,6 +198,16 @@ class MetropolisHastings:
             raise RuntimeError("Proposal must be prepared before drawing")
         return self._proposal.draw(p0, rng).tolist()
 
+    def _record_proposal_attempt(self) -> int | None:
+        """Record the selected multi-scale component, when applicable."""
+        if not isinstance(self._proposal, MultiScaleGaussianRandomWalk):
+            return None
+        component = self._proposal.last_component_index
+        if component is None:
+            raise RuntimeError("multi-scale proposal did not record its component")
+        self._proposal_attempts[component] += 1
+        return component
+
     def _prepare_proposal(self) -> None:
         """Resolve one proposal implementation after model setup.
 
@@ -210,6 +229,12 @@ class MetropolisHastings:
         multiplier = float(self.config.proposal_multiplier)
         if not math.isfinite(multiplier) or multiplier <= 0.0:
             raise ValueError("proposal_multiplier must be finite and positive")
+        self._prepare_gaussian_proposal(kind, dimension, multiplier)
+
+    def _prepare_gaussian_proposal(
+        self, kind: str, dimension: int, multiplier: float
+    ) -> None:
+        """Build one validated diagonal or covariance-based proposal."""
         if kind in {"diagonal", "sum_difference"}:
             if self.config.proposal_scales is None:
                 raise ValueError(f"{kind} requires proposal_scales")
@@ -223,20 +248,57 @@ class MetropolisHastings:
                 coordinate_system=coordinate_system,
             )
             return
-        if kind in {"correlated", "scipy_ig_correlated"}:
-            if self.config.proposal_covariance is None:
-                raise ValueError("correlated requires proposal_covariance")
-            covariance = np.asarray(self.config.proposal_covariance, dtype=float)
-            if covariance.shape != (dimension, dimension):
-                raise ValueError("proposal_covariance dimension does not match the LPM")
-            coordinate_system = (
-                "scipy_ig" if kind == "scipy_ig_correlated" else "native"
-            )
-            self._proposal = GaussianRandomWalk(
-                covariance * multiplier**2, coordinate_system=coordinate_system
-            )
+        if kind in {"correlated", "scipy_ig_correlated", "multi_scale_correlated"}:
+            self._prepare_correlated_proposal(kind, dimension, multiplier)
             return
         raise ValueError(f"Unknown proposal_kind: {kind!r}")
+
+    def _prepare_correlated_proposal(
+        self, kind: str, dimension: int, multiplier: float
+    ) -> None:
+        """Build a fixed native, transformed, or multi-scale covariance walk."""
+        if self.config.proposal_covariance is None:
+            raise ValueError("correlated requires proposal_covariance")
+        covariance = np.asarray(self.config.proposal_covariance, dtype=float)
+        if covariance.shape != (dimension, dimension):
+            raise ValueError("proposal_covariance dimension does not match the LPM")
+        scaled_covariance = covariance * multiplier**2
+        if kind == "multi_scale_correlated":
+            self._proposal = self._multi_scale_proposal(scaled_covariance)
+            return
+        if self.config.proposal_coordinates == "bounded_logit":
+            self._proposal = TransformedGaussianRandomWalk(
+                scaled_covariance,
+                bounded_logit_from_lpm(self.lpm),
+            )
+            return
+        coordinate_system = "scipy_ig" if kind == "scipy_ig_correlated" else "native"
+        self._proposal = GaussianRandomWalk(
+            scaled_covariance, coordinate_system=coordinate_system
+        )
+
+    def _multi_scale_proposal(
+        self, covariance: np.ndarray
+    ) -> MultiScaleGaussianRandomWalk:
+        """Construct the configured fixed local scale mixture."""
+        if self.config.step_size_multipliers is None:
+            raise ValueError("step-size multipliers were not configured")
+        if self.config.step_size_probabilities is None:
+            raise ValueError("step-size probabilities were not configured")
+        transform = (
+            bounded_logit_from_lpm(self.lpm)
+            if self.config.proposal_coordinates == "bounded_logit"
+            else None
+        )
+        proposal = MultiScaleGaussianRandomWalk(
+            covariance,
+            np.asarray(self.config.step_size_multipliers, dtype=float),
+            np.asarray(self.config.step_size_probabilities, dtype=float),
+            transform=transform,
+        )
+        self._proposal_attempts = [0] * len(proposal.step_size_multipliers)
+        self._proposal_acceptances = [0] * len(proposal.step_size_multipliers)
+        return proposal
 
     def _capture_resolved_metadata(self) -> None:
         """Snapshot prepared proposal and prior inputs before transitions.
@@ -304,6 +366,7 @@ class MetropolisHastings:
         """
         if self._target is None:
             raise RuntimeError("MH target must be prepared before evaluation")
+        self._target_evaluations += 1
         if self.config.likelihood and self._target.has_prepared_likelihood:
             summary = self._target.evaluate_sampler_prepared(params)
             if not summary.within_calibration_ranges:
@@ -384,7 +447,16 @@ class MetropolisHastings:
 
         """
         # Draw in the selected coordinates, then evaluate the physical target.
-        params_n = self._draw_proposal(current.params, rng)
+        try:
+            params_n = self._draw_proposal(current.params, rng)
+        except TransformCoordinateError:
+            # The proposed unconstrained coordinate lies beyond the open
+            # interval representable by a physical float.  Rejecting it is the
+            # exact random-walk boundary behavior; clipping would change q.
+            self._record_proposal_attempt()
+            self._transform_coordinate_rejections += 1
+            return current, False
+        proposal_component = self._record_proposal_attempt()
         try:
             log_pn, chi_square_n, conc_n = self._log_posterior_eval(
                 params_n, data_conc, data_error
@@ -423,6 +495,8 @@ class MetropolisHastings:
             return current, False
 
         # Commit only an accepted candidate to the public calibration LPM.
+        if proposal_component is not None:
+            self._proposal_acceptances[proposal_component] += 1
         self.lpm.set_param_from_array(params_n)
         return _MHState(params_n, log_pn, chi_square_n, conc_n), True
 
@@ -456,6 +530,8 @@ class MetropolisHastings:
         self._resolved_prior_metadata = {}
         self._target = None
         self._convolution_error_rejections = 0
+        self._transform_coordinate_rejections = 0
+        self._target_evaluations = 0
         # Prior-only validation requires retained trajectory values.
         record_trajectory = (
             self.config.record_trajectory
@@ -538,6 +614,7 @@ class MetropolisHastings:
             self._initialization_source = "lpm_default"
         # Freeze the name order used throughout proposals, priors, and storage.
         params = self.lpm.get_parameters_to_array()
+        self._validate_initial_proposal_coordinates(params)
         self._initial_params_used = dict(
             zip(self._lpm_parameter_names(), params, strict=True)
         )
@@ -551,6 +628,23 @@ class MetropolisHastings:
                 f"{self._initial_params_used}"
             )
         return _MHState(params, log_p, chi_square, conc)
+
+    def _validate_initial_proposal_coordinates(self, params: list[float]) -> None:
+        """Fail clearly when a transformed chain starts on a finite boundary."""
+        transform = None
+        if isinstance(self._proposal, TransformedGaussianRandomWalk):
+            transform = self._proposal.transform
+        elif isinstance(self._proposal, MultiScaleGaussianRandomWalk):
+            transform = self._proposal.transform
+        if transform is None:
+            return
+        try:
+            transform.forward(params)
+        except ValueError as exc:
+            state = dict(zip(self._lpm_parameter_names(), params, strict=True))
+            raise ValueError(
+                f"Transformed MH requires strictly interior initial parameters: {state}"
+            ) from exc
 
     def perform(self) -> LpmSampleTable:
         """Run and thin the configured Markov chain.
@@ -672,14 +766,7 @@ class MetropolisHastings:
         data["prior_type"] = self.config.prior_type
         data["prior_file"] = self.config.prior_file
         data["likelihood_option"] = self.config.likelihood
-        likelihood_provenance = self.likelihood_spec.to_dict()
-        data["likelihood_name"] = self.likelihood_spec.name
-        data["likelihood_provenance"] = json.dumps(
-            likelihood_provenance,
-            ensure_ascii=True,
-            separators=(",", ":"),
-            sort_keys=True,
-        )
+        data.update(likelihoods.likelihood_metadata(self.likelihood_spec))
         data["record_trajectory"] = self.config.record_trajectory
         data["derive_moments"] = self.config.derive_moments
         data.update(self._resolved_proposal_metadata)
@@ -689,6 +776,9 @@ class MetropolisHastings:
         data["proposal_multiplier"] = self.config.proposal_multiplier
         data["proposal_scales"] = self.config.proposal_scales
         data["proposal_covariance"] = self.config.proposal_covariance
+        data["proposal_coordinates"] = self.config.proposal_coordinates
+        data["step_size_multipliers"] = self.config.step_size_multipliers
+        data["step_size_probabilities"] = self.config.step_size_probabilities
         data["max_convolution_error_rejections"] = (
             self.config.max_convolution_error_rejections
         )
@@ -701,15 +791,54 @@ class MetropolisHastings:
 
     def result_metadata(self) -> dict[str, Any]:
         """Return transition-level scalar diagnostics."""
-        return {
+        metadata: dict[str, Any] = {
             "acceptance_rate": self._acceptance_rate,
             "convolution_error_rejections": self._convolution_error_rejections,
+            "target_evaluations": self._target_evaluations,
         }
+        metadata.update(self.proposal_statistics)
+        return metadata
+
+    @property
+    def proposal_statistics(self) -> dict[str, int | float]:
+        """Return per-component attempts and acceptances for scale mixtures."""
+        statistics: dict[str, int | float] = {}
+        transformed = isinstance(self._proposal, TransformedGaussianRandomWalk) or (
+            isinstance(self._proposal, MultiScaleGaussianRandomWalk)
+            and self._proposal.transform is not None
+        )
+        if transformed:
+            statistics["transform_coordinate_rejections"] = int(
+                self._transform_coordinate_rejections
+            )
+        if not isinstance(self._proposal, MultiScaleGaussianRandomWalk):
+            return statistics
+        for index, (multiplier, attempts, acceptances) in enumerate(
+            zip(
+                self._proposal.step_size_multipliers,
+                self._proposal_attempts,
+                self._proposal_acceptances,
+                strict=True,
+            )
+        ):
+            prefix = f"proposal_component_{index:03d}"
+            statistics[f"{prefix}_step_size_multiplier"] = float(multiplier)
+            statistics[f"{prefix}_attempts"] = int(attempts)
+            statistics[f"{prefix}_acceptances"] = int(acceptances)
+            statistics[f"{prefix}_acceptance_rate"] = (
+                float(acceptances / attempts) if attempts else 0.0
+            )
+        return statistics
 
     @property
     def acceptance_rate(self) -> float:
         """Fraction of accepted proposals in the completed chain."""
         return float(self._acceptance_rate)
+
+    @property
+    def target_evaluations(self) -> int:
+        """Number of posterior-target evaluations made by the completed chain."""
+        return int(self._target_evaluations)
 
     @property
     def convolution_error_rejections(self) -> int:

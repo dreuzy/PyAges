@@ -28,6 +28,7 @@ from pyages.calibration.methods.mh.run_config import (
     MHDiagnosticsConfig,
     MHInitializationConfig,
     MHPilotConfig,
+    MHProposalConfig,
     MHRunConfig,
     build_seed_plan,
 )
@@ -115,6 +116,7 @@ def _result(
             acceptance_rate=0.4,
             runtime_seconds=1.25,
             convolution_error_rejections=1,
+            target_evaluations=10,
         ),
         MHChainResult(
             chain_id=2,
@@ -123,6 +125,7 @@ def _result(
             samples=second,
             acceptance_rate=0.6,
             runtime_seconds=1.75,
+            target_evaluations=10,
         ),
     )
     qualified = status == QUALIFIED
@@ -171,6 +174,7 @@ def _result(
         initial_states=({parameter: 1.0}, {parameter: 11.0}),
         runtime_seconds=(0.5, 0.75),
         convolution_error_rejections=(2, 0),
+        target_evaluations=(8, 8),
     )
     return MHRunRecord(
         chain_config=chain_config,
@@ -214,6 +218,7 @@ def _one_chain_result() -> MHRunRecord:
         samples=samples,
         acceptance_rate=0.5,
         runtime_seconds=1.0,
+        target_evaluations=10,
     )
     return MHRunRecord(
         chain_config=chain_config,
@@ -342,18 +347,98 @@ def test_writer_preserves_chains_and_emits_full_qualified_artifact_set(
     assert run_results["production_convolution_error_rejections"] == "1"
     assert run_results["pilot_convolution_error_rejections"] == "2"
     assert run_results["total_convolution_error_rejections"] == "3"
+    assert run_results["production_target_evaluations"] == "20"
+    assert run_results["pilot_target_evaluations"] == "16"
+    assert run_results["total_target_evaluations"] == "36"
     assert run_results["pooling_written"] == "True"
     assert run_results["pooled_sample_count"] == "16"
     pilot_metadata = _read_key_values(tmp_path / "pilot" / "pilot_metadata.txt")
     assert pilot_metadata[f"chain_001_initial_{parameter}"] == "1.0"
     assert pilot_metadata["chain_001_acceptance_rate"] == "0.45"
     assert pilot_metadata["chain_001_convolution_error_rejections"] == "2"
+    assert pilot_metadata["chain_001_target_evaluations"] == "8"
     chain_metadata = _read_key_values(
         tmp_path / "chains" / "chain_001" / "chain_metadata.txt"
     )
     assert chain_metadata["acceptance_rate"] == "0.4"
     assert chain_metadata["convolution_error_rejections"] == "1"
+    assert chain_metadata["target_evaluations"] == "10"
     assert "success_rate" not in chain_metadata
+
+
+def test_writer_serializes_transformed_multi_scale_provenance(tmp_path) -> None:
+    chain_config, base_run_config = _configs()
+    run_config = replace(
+        base_run_config,
+        proposal=MHProposalConfig(
+            strategy="multiple_step_sizes",
+            coordinates="bounded_logit",
+            step_size_multipliers=(0.2, 1.0, 2.5),
+            step_size_probabilities=(0.15, 0.75, 0.1),
+        ),
+    )
+    record = _result(QUALIFIED, chain_config, run_config)
+    statistic = {
+        "proposal_component_000_step_size_multiplier": 0.2,
+        "proposal_component_000_attempts": 4,
+        "proposal_component_000_acceptances": 3,
+        "proposal_component_000_acceptance_rate": 0.75,
+    }
+    record = replace(
+        record,
+        chains=tuple(
+            replace(chain, proposal_statistics=statistic) for chain in record.chains
+        ),
+    )
+
+    write_mh_run_result(record, tmp_path)
+
+    parameters = _read_key_values(tmp_path / "parameters_calibration.txt")
+    assert parameters["proposal_kind"] == "multi_scale_correlated"
+    assert parameters["proposal_strategy"] == "multiple_step_sizes"
+    assert parameters["proposal_coordinates"] == "bounded_logit"
+    assert parameters["step_size_multipliers"] == "[0.2, 1.0, 2.5]"
+    assert parameters["step_size_probabilities"] == "[0.15, 0.75, 0.1]"
+    chain_metadata = _read_key_values(
+        tmp_path / "chains" / "chain_001" / "chain_metadata.txt"
+    )
+    assert chain_metadata["proposal_component_000_attempts"] == "4"
+    assert chain_metadata["proposal_component_000_acceptance_rate"] == "0.75"
+
+
+def test_writer_aggregates_tempering_transport_diagnostics(tmp_path) -> None:
+    chain_config, run_config = _configs()
+    record = _result(QUALIFIED, chain_config, run_config)
+    statistics = (
+        {
+            "minimum_swap_acceptance_rate": 0.12,
+            "round_trips_total": 3,
+            "swap_acceptance_rate_by_edge_json": "[0.2,0.12]",
+        },
+        {
+            "minimum_swap_acceptance_rate": 0.08,
+            "round_trips_total": 0,
+            "swap_acceptance_rate_by_edge_json": "[0.15,0.08]",
+        },
+    )
+    record = replace(
+        record,
+        chains=tuple(
+            replace(chain, proposal_statistics=chain_statistics)
+            for chain, chain_statistics in zip(record.chains, statistics, strict=True)
+        ),
+    )
+
+    write_mh_run_result(record, tmp_path)
+
+    run_results = _read_key_values(tmp_path / "results_calibration.txt")
+    assert run_results["tempering_minimum_swap_acceptance_rate"] == "0.08"
+    assert run_results["tempering_round_trips_total"] == "3"
+    assert run_results["tempering_ensembles_without_round_trip"] == "1"
+    chain_metadata = _read_key_values(
+        tmp_path / "chains" / "chain_002" / "chain_metadata.txt"
+    )
+    assert chain_metadata["swap_acceptance_rate_by_edge_json"] == "[0.15,0.08]"
 
 
 def test_writer_preserves_pre_run_file_provenance_after_sources_change(

@@ -22,7 +22,7 @@ from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[2]
 SUPPORTED_PYTHON_VERSIONS = ("3.12", "3.13", "3.14")
-OPTIONAL_GROUPS = ("dev", "docs", "examples")
+OPTIONAL_GROUPS = ("dev", "docs", "examples", "tempering")
 
 
 def _normalized_name(value: str) -> str:

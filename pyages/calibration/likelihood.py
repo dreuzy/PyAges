@@ -11,6 +11,7 @@ priors, or reinterpret a deterministic :class:`ObjectiveSpec`.
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -79,6 +80,21 @@ class LikelihoodSpec(Protocol):
     def to_dict(self) -> dict[str, object]:
         """Return a detached JSON-compatible provenance mapping."""
         ...
+
+
+def likelihood_metadata(likelihood: LikelihoodSpec) -> dict[str, str]:
+    """Return the canonical scalar metadata for one likelihood contract."""
+    if not isinstance(likelihood, LikelihoodSpec):
+        raise TypeError("likelihood must implement LikelihoodSpec")
+    return {
+        "likelihood_name": likelihood.name,
+        "likelihood_provenance": json.dumps(
+            likelihood.to_dict(),
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        ),
+    }
 
 
 def _validated_observation_arrays(
@@ -318,4 +334,5 @@ __all__ = [
     "GaussianIndependent",
     "LikelihoodEvaluation",
     "LikelihoodSpec",
+    "likelihood_metadata",
 ]

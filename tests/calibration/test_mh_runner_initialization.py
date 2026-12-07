@@ -28,6 +28,7 @@ from pyages.calibration.methods.mh.run_config import (
     MHDiagnosticsConfig,
     MHInitializationConfig,
     MHPilotConfig,
+    MHProposalConfig,
     MHRunConfig,
     MHSeedPlan,
     build_seed_plan,
@@ -212,6 +213,15 @@ def test_explicit_initialization_rejects_invalid_states(start, message) -> None:
 def test_nested_configuration_rejects_invalid_controls(factory, message) -> None:
     with pytest.raises(ValueError, match=message):
         factory()
+
+
+def test_disabled_pilot_rejects_inactive_production_controls() -> None:
+    with pytest.raises(ValueError, match="require pilot.enabled=True"):
+        MHRunConfig(proposal=MHProposalConfig(coordinates="bounded_logit"))
+    with pytest.raises(ValueError, match="require pilot.enabled=True"):
+        MHRunConfig(proposal=MHProposalConfig(strategy="multiple_step_sizes"))
+    with pytest.raises(ValueError, match="only with"):
+        MHProposalConfig(step_size_multipliers=(0.5, 1.0))
 
 
 def test_explicit_starts_are_defensively_copied_and_length_checked() -> None:

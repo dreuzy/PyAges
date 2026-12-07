@@ -31,7 +31,7 @@ gate:
 | Job | Main checks | Result or artifact |
 |---|---|---|
 | `Ruff` | `ruff check`, `ruff format --check`, maintained-surface Pyright, package-wide and qualified research docstrings, licensing, architecture boundaries, generated test inventory | Lint, formatting, package/example/validation/helper type contracts, API prose, dependency direction, metadata, and test documentation must be current |
-| `Dependency audit` | Exact direct-pin verification, `pip check`, `pip-audit` | Declared, qualified, and installed dependencies agree; the installed graph is consistent; no published advisory is known |
+| `Dependency audit` | Exact direct-pin verification for every extra, `pip check`, the real pyPESTO fallback integration test, `pip-audit` | Declared, qualified, and installed dependencies agree; the optional backend runs; the installed graph is consistent; no published advisory is known |
 | `Conda environment` | Create `install/environment.yml`, install PyAges without dependency replacement, exercise CLI discovery | Conda environment and packaged entry points are usable |
 | `Tests (Python …)` | Standard pytest suite on Python 3.12, 3.13, and 3.14 | Supported-version compatibility |
 | `Windows filesystem and CLI contracts` | Atomic writes, staged-result commands, and result-manifest operations on Python 3.12 | Windows path, locking, publication, and cleanup behavior remains executable |
@@ -136,11 +136,13 @@ not a durable publication archive.
 ## Release candidate validation
 
 The release candidate workflow accepts an existing protected tag. It checks
-release metadata and the exact installed qualified direct/tool versions, builds
-the distributions once, uploads them as a temporary artifact, and installs the
-same wheel on Python 3.12, 3.13, and 3.14. In parallel, Python 3.12 runs the
-complete opt-in extensive suite from that exact tagged source. The scientific
-job then downloads those unchanged distributions and builds the publishable
+release metadata and the exact installed qualified direct/tool versions,
+including the `tempering` extra, and runs the real short pyPESTO integration
+test. It builds the distributions once, uploads them as a temporary artifact,
+then installs the same wheel with `pyages[tempering]` and loads the backend from
+outside the checkout on Python 3.12, 3.13, and 3.14. In parallel, Python 3.12
+runs the complete opt-in extensive suite from that exact tagged source. The
+scientific job then downloads those unchanged distributions and builds the publishable
 multi-chain qualification archive from the same checkout, tag, test outputs,
 wheel, and source archive. Its `candidate_id` equals the annotated tag and its
 `target_release` is the package's final base version. The final gate requires
@@ -208,7 +210,8 @@ python -m sphinx -W --keep-going -b html docs docs/_build/html
 python -m sphinx --keep-going -b linkcheck docs docs/_build/linkcheck
 ```
 
-The scheduled audit installs every optional group and adds
+The standard and scheduled dependency audits install every optional group,
+including `tempering`, and add
 `--require-qualified-versions`. That stricter option checks exact direct and
 packaging-tool pins rather than only accepted compatibility ranges. Its final
 `pip list --outdated` step is informative: a newer release starts a maintainer

@@ -95,7 +95,7 @@ def prepare_run(
         mh["nsteps"] = nsteps
     if profile == "smoke":
         mh["thinning"] = 1
-        mh.setdefault("pilot", {})["nsteps"] = nsteps or 100
+        mh.setdefault("proposal_tuning", {})["nsteps"] = nsteps or 100
         mh.setdefault("diagnostics", {})["require_convergence"] = False
     config.setdefault("results", {}).update(
         {

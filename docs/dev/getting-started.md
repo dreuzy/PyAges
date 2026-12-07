@@ -183,13 +183,21 @@ python -m pip install -c install/constraints.txt -e ".[dev,docs]"
 # Notebooks and spreadsheet-backed examples
 python -m pip install -c install/constraints.txt -e ".[dev,examples]"
 
-# Work spanning both areas
+# Adaptive parallel-tempering fallback and its real-backend test
+python -m pip install -c install/constraints.txt -e ".[dev,tempering]"
+
+# Work spanning every optional area
+python -m pip install -c install/constraints.txt -e ".[dev,docs,examples,tempering]"
+
+# Work spanning documentation and examples only
 python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"
 ```
 
 Installing another extra adds packages to the same `.venv/`; it does not create
 a second environment or enable a mode inside PyAges. For example, `docs` adds
 Sphinx because building the website needs packages that running PyAges does not.
+The `tempering` extra adds pyPESTO only for the disabled-by-default MCMC
+fallback; it is not needed for ordinary MH.
 See {doc}`dependencies` for the difference between a compatibility range, an
 exact qualified pin, and a package actually installed in this environment.
 

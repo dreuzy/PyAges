@@ -43,12 +43,13 @@ calibration:
     likelihood: true
     display_traj: false
     # One and many chains use these same fields. The default above is one chain.
-    # For a convergence study, set chains to 4, enable the pilot, and raise
+    # For a convergence study, set chains to 4, enable proposal_tuning, and raise
     # nsteps (for example to 5000) so the ESS thresholds can be reached.
     chains: 1
     initialization:
       strategy: bounds_stratified
-    pilot:
+    # Preliminary numerical tuning only; these draws are not posterior samples.
+    proposal_tuning:
       enabled: false
       nsteps: 2000
       proposal_multiplier: auto

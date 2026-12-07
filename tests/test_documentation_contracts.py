@@ -11,6 +11,10 @@ import re
 import tomllib
 from pathlib import Path
 
+import yaml
+
+from pyages.config.models import MetropolisHastingsCfg
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -725,6 +729,41 @@ def test_multichain_failure_recovery_drill_preserves_the_evidence_contract() -> 
     assert 'assert "failure" not in manifest' in python_blocks[2]
     assert "require_convergence: false" in section
     assert "would not repair the failed qualification" in section
+
+
+def test_mcmc_strategy_guide_keeps_the_fallback_example_executable() -> None:
+    """Keep the documented decision, installation, and test route synchronized."""
+    guide = (ROOT / "docs/user-guide/mcmc-strategies.md").read_text(encoding="utf-8")
+    user_index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    constraints = (ROOT / "install/constraints.txt").read_text(encoding="utf-8")
+    yaml_block = guide.split("(mcmc-tempered-fallback-example)=", 1)[1]
+    yaml_block = yaml_block.split("```yaml", 1)[1].split("```", 1)[0]
+    payload = yaml.safe_load(yaml_block)
+    config = MetropolisHastingsCfg.model_validate(
+        payload["calibration"]["metropolis_hastings"]
+    )
+
+    assert "mcmc-strategies" in user_index
+    assert config.proposal_tuning.enabled is True
+    assert config.diagnostics.require_convergence is True
+    assert config.tempered_fallback.enabled is True
+    assert config.tempered_fallback.max_temperature == 100.0
+    assert project["project"]["optional-dependencies"]["tempering"] == [
+        "pypesto>=0.8,<0.9"
+    ]
+    assert "pypesto==0.8.0" in constraints
+    for relative_path in (
+        "tests/workflows/test_runtime_mh.py",
+        "tests/calibration/test_mh_tempered.py",
+    ):
+        assert (ROOT / relative_path).is_file()
+        assert relative_path in guide
+    assert "ordinary_mh_failed/" in guide
+    assert "swap_acceptance_rate_by_edge_json" in guide
+    assert "round_trips_by_replica_json" in guide
+    assert "not additional automatic qualification gates" in guide
+    assert "PyAges currently performs at most one automatic fallback attempt" in guide
 
 
 def test_calibration_guide_covers_operational_and_scientific_gates() -> None:

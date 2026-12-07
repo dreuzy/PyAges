@@ -53,6 +53,22 @@ extras instead:
 python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"
 ```
 
+The adaptive parallel-tempering fallback is optional. Ordinary MH and the base
+installation do not require or import pyPESTO. Install the qualified backend
+only when enabling `tempered_fallback` or running its integration test:
+
+```bash
+python -m pip install -c install/constraints.txt -e ".[tempering]"
+
+# Contributor environment including the backend and its test tools
+python -m pip install -c install/constraints.txt -e ".[dev,tempering]"
+```
+
+For a complete dependency audit, request every group with
+`.[dev,docs,examples,tempering]`. pyPESTO 0.8.0 is a direct optional pin in
+`constraints.txt`; its own dependencies remain resolver-selected transitive
+packages, consistent with the constraint-file policy below.
+
 Omit `-c install/constraints.txt` only when deliberately testing newer direct
 dependencies against the compatibility ranges declared in `pyproject.toml`.
 The constraints qualify direct dependencies; they are not a bit-for-bit lock

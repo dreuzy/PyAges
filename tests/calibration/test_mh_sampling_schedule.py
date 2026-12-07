@@ -13,6 +13,7 @@ import pytest
 from pyages.config.sampling_schedule import (
     maximum_split_ess,
     strict_retained_sample_count,
+    validate_tempered_fallback_schedule,
 )
 
 
@@ -72,3 +73,24 @@ def test_strict_retained_count_rejects_invalid_controls(arguments, message) -> N
 def test_maximum_split_ess_rejects_invalid_counts(chains, retained_count) -> None:
     with pytest.raises(ValueError):
         maximum_split_ess(chains, retained_count)
+
+
+def test_tempered_schedule_validation_is_shared_by_both_configuration_layers() -> None:
+    validate_tempered_fallback_schedule(
+        enabled=True,
+        chains=4,
+        require_convergence=True,
+        retained_sample_count=100,
+        min_bulk_ess=10.0,
+        min_tail_ess=10.0,
+    )
+
+    with pytest.raises(ValueError, match="at least two ensembles"):
+        validate_tempered_fallback_schedule(
+            enabled=True,
+            chains=1,
+            require_convergence=True,
+            retained_sample_count=100,
+            min_bulk_ess=10.0,
+            min_tail_ess=10.0,
+        )

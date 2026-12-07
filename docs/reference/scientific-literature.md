@@ -53,6 +53,21 @@ come.
   sizes. These diagnostics assess numerical sampling, not hydrogeological
   adequacy.
 
+- **Vousden, W. D., Farr, W. M., and Mandel, I. (2016). “Dynamic temperature
+  selection for parallel tempering in Markov chain Monte Carlo simulations.”
+  _Monthly Notices of the Royal Astronomical Society_, 455, 1919–1937.**
+  [doi:10.1093/mnras/stv2422](https://doi.org/10.1093/mnras/stv2422).
+  Algorithmic reference for adapting a temperature ladder to improve exchanges
+  in parallel tempering. PyAges uses this mechanism only as an optional
+  fallback and qualifies the independent cold chains separately.
+- **Schälte, Y., Fröhlich, F., Jost, P. J., et al. (2023). “pyPESTO: a modular
+  and scalable tool for parameter estimation for dynamic models.”
+  _Bioinformatics_, 39, btad711.**
+  [doi:10.1093/bioinformatics/btad711](https://doi.org/10.1093/bioinformatics/btad711).
+  Software reference for the optional backend used by the adaptive
+  parallel-tempering fallback. PyAges supplies its own groundwater-age target,
+  persistence, and convergence policy around that backend.
+
 ## Field examples used by PyAges
 
 - **Visser, A., Broers, H. P., Purtschert, R., Sültenfuß, J., and de Jonge, M.

@@ -26,7 +26,7 @@ The recommended tracking rule is the one already adopted for the revision:
 | Definition of the normalized RMS metric | Keep it unnumbered unless the text is changed to cite it explicitly as an equation. The current reference to Sect. 2.1.2 is sufficient. |
 | Paragraph immediately after Table 3 | Its scientific content was already present in the submitted manuscript. Integrate the current clearer wording without tracking it as a wholly new paragraph. |
 | Final paragraph of Sect. 3.1 | Keep tracked: the paired L1/L2 experiment directly answers Reviewer 1, Major Comment 3. Remove the redundant sentence about boundary and local-minimization cases. |
-| Discretization evidence | Appendices A3-A4 are present, but the current Sect. 3 introduction no longer points to them. Add a short tracked bridge before Sect. 3.1. |
+| Discretization evidence | Appendices A3-A4 are present, but the current Sect. 3 introduction no longer states what they demonstrate. Add a tracked result paragraph before Sect. 3.1 rather than at its end, because A2-A4 qualify the forward calculation rather than the cross-software inversion. |
 | Discussion structure | Remove the three short subsection headings. Use four connected paragraphs under a single `Discussion` heading. |
 | Conclusion structure | Merge the three short paragraphs into one. Paragraph merging itself is editorial and need not be tracked. |
 | Appendix A | A1-A2 existed in the submitted manuscript and should not appear wholly new. A3-A4 are new and should remain tracked. |
@@ -223,18 +223,29 @@ coherence gap: the response letter states that Sect. 3 distinguishes
 verification from the targeted regularity and repeated-evaluation tests, but
 r073 does not make that distinction explicitly.
 
-### Proposed tracked replacement for the opening of Sect. 3
+### Proposed tracked opening of Sect. 3
 
 > The assessment moves from the forward calculation to complete inference.
-> Appendix A2 verifies forward accuracy, while Appendices A3-A4 test numerical
-> regularity and repeated-evaluation cost in both difficult and benign LPM
-> regimes. Paired PyAges-TracerLPM inversions and an L1/L2 analysis test
-> parameter recovery and objective sensitivity; a separate Bayesian benchmark
-> examines posterior correlation and identifiability.
+> Independent calculations first test numerical accuracy and regularity. Paired
+> PyAges-TracerLPM inversions and an L1/L2 analysis then test parameter recovery
+> and objective sensitivity; a separate Bayesian benchmark examines posterior
+> correlation and identifiability.
+>
+> All 270 forward cases passed the independent accuracy criteria (Appendix A2).
+> Further stress tests show that the CDF-partial-first-moment formulation remains
+> accurate when narrow or shifted distributions move relative to a fixed grid
+> and when endpoint singularities make pointwise density integration converge
+> slowly (Appendices A3-A4). In these difficult regimes, it avoids severe and
+> irregular grid refinement during repeated evaluations. Smooth distributions
+> can instead be evaluated efficiently on a prepared grid, so these results
+> demonstrate robustness across contrasting LPM shapes rather than a universal
+> speed advantage.
 
-The reference to A3-A4 should remain tracked because it directly answers
-Reviewer 2, Major Comment 2. This also fixes the currently unsupported claim
-in the response letter.
+This paragraph belongs before Sect. 3.1, not at its end: Sect. 3.1 is the
+PyAges-TracerLPM inverse benchmark, whereas A2-A4 concern the forward operator.
+The result paragraph should remain tracked because it directly answers Reviewer
+2, Major Comment 2 and fixes the currently unsupported claim in the response
+letter.
 
 ## 6. Discussion: recommended structure without subsections
 

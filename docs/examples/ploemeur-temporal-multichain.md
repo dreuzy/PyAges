@@ -8,7 +8,7 @@ exact package version and Git commit with qualification results.
 This maintained profile calibrates one shifted-exponential LPM against the
 Ploemeur F09 temporal record: 58 observations of three tracers over 20 sampling
 dates (18 CFC-11 observations and 20 each for CFC-12 and CFC-113). It exercises
-the canonical temporal workflow, its parametric priors, pilot covariance,
+the canonical temporal workflow, its parametric priors, proposal-tuning covariance,
 independently seeded production chains, convergence gate, serialization, and
 terminal manifest.
 
@@ -75,7 +75,7 @@ qualification decision. The relative-MCSE and acceptance ranges are additional
 profile-specific regression bounds in the executable scientific test; they are
 not general PyAges convergence criteria.
 
-The profile performs 8,000 pilot and 20,000 production transitions. The
+The profile performs 8,000 proposal-tuning and 20,000 production transitions. The
 current runner executes them sequentially, so it belongs to the scheduled
 extensive campaign rather than the pull-request smoke suite.
 
