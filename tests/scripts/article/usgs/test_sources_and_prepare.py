@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -53,11 +54,22 @@ def test_full_prepare_population_and_uz_golden(tmp_path: Path) -> None:
         "blocked_cases": 141,
         "unique_histories": 164,
     }
-    assert plan["base_inputs_manifest"] == {
-        "semantic_sha256": "9E4C82D194DC9A6F4267B603955CE2C4504A5570BDEC09BB904D6920EB98CAF1",
-        "file_count": 3906,
-        "size_bytes": 87052041,
+    # Prepared CSV and text files retain the host line-ending convention. Keep
+    # an exact golden for each supported convention rather than allowing an
+    # arbitrary tree digest or making the Linux CI reject the Windows golden.
+    expected_manifest = {
+        "nt": {
+            "semantic_sha256": "9E4C82D194DC9A6F4267B603955CE2C4504A5570BDEC09BB904D6920EB98CAF1",
+            "file_count": 3906,
+            "size_bytes": 87052041,
+        },
+        "posix": {
+            "semantic_sha256": "11C0C0148769286CF03D55B058D847A13D96D7B506EB53763C29F72DDC270557",
+            "file_count": 3906,
+            "size_bytes": 86980683,
+        },
     }
+    assert plan["base_inputs_manifest"] == expected_manifest[os.name]
     policy = build_overlay(campaign, validate_forward=False)
     assert policy["positive_uz_cases"] == 116
     assert policy["modified_observations"] == 332
