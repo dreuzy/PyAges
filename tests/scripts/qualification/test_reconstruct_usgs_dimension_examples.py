@@ -6,11 +6,14 @@
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pandas as pd
 
 from scripts.qualification.reconstruct_usgs_dimension_examples import (
     _display_name,
+    _interactive_3d_payload,
     _low_objective_limits,
     _near_slice_draws,
     _parameter_points,
@@ -89,3 +92,37 @@ def test_parameter_points_require_complete_coordinates() -> None:
     assert points["Direct L1"] == {"x": 2.0, "y": 7.0}
     assert points["Posterior median"] == {"x": 5.0, "y": 9.0}
     assert "Best final draw" not in points
+
+
+def test_interactive_payload_contains_four_finite_browser_scenes() -> None:
+    names = ["x", "y", "z"]
+    axis = np.linspace(0.0, 10.0, 51)
+    pairs = [(0, 1), (0, 2), (1, 2)]
+    grids = [
+        (axis, axis, np.add.outer((axis - 5.0) ** 2, (axis - 5.0) ** 2) + 0.1)
+        for _ in pairs
+    ]
+    draws = pd.DataFrame(
+        {
+            "x": np.linspace(2.0, 8.0, 5000),
+            "y": np.linspace(3.0, 7.0, 5000),
+            "z": np.linspace(4.0, 6.0, 5000),
+            "relative_l1_percent": np.linspace(0.1, 5.0, 5000),
+        }
+    )
+    record = {
+        "identity": {"lpm_name": "DM", "tracers": "3H+14C"},
+        "deterministic": {"l1_at_l1_optimum_percent": 0.1},
+    }
+    fixed = {name: 5.0 for name in names}
+    points = {"Direct L1": fixed}
+
+    payload = _interactive_3d_payload(
+        "CASE", record, names, pairs, grids, fixed, points, draws
+    )
+
+    assert payload["format_version"] == 1
+    assert len(payload["scenes"]) == 4
+    assert len(payload["scenes"][0]["points"]) == 4000
+    assert all(len(scene["x"]) <= 41 for scene in payload["scenes"][1:])
+    json.dumps(payload, allow_nan=False)

@@ -164,8 +164,12 @@ The tempered root must contain the registered representative figures under
 silently shrinking the documented selection. The 3D figures are three pairwise
 conditional cuts: two parameters vary while the third is fixed at the direct
 L1 optimum. The accompanying 3D view combines the retained-draw cloud with
-perspective renderings of those cuts. They are explicitly presented as cuts,
-not marginalizations or a complete four-dimensional objective rendering.
+perspective renderings of those cuts. A compact JSON payload drives a
+dependency-free, high-DPI canvas on Read the Docs: it rotates automatically,
+offers one full-width scene at a time and supports pointer, touch and keyboard
+inspection. The static plate remains the print and no-JavaScript fallback.
+Both representations are explicitly presented as cuts, not marginalizations
+or a complete four-dimensional objective rendering.
 
 The 1D and 3D figures can be reconstructed from the exact objective and final
 selected chain sets with:
@@ -183,6 +187,22 @@ python -m scripts.qualification.reconstruct_usgs_dimension_examples \
 
 python -m scripts.qualification.reconstruct_usgs_dimension_examples \
   --dimension 3 \
+  --catalog-jsonl docs/studies/usgs-tracerlpm/data/case_catalog.jsonl \
+  --mcmc-audit-csv /path/to/audit/case_analysis_complete.csv \
+  --tempered-root /path/to/usgs_tempered_full_233 \
+  --ess-root /path/to/usgs_tempered_ess_extension \
+  --priority-root /path/to/usgs_tempered_priority_a_16 \
+  --source /path/to/prepared_usgs_campaign \
+  --output /path/to/usgs_tempered_full_233/objective_slices_showcase_3d
+```
+
+When the 81 x 81 slice archives and static figures already exist, regenerate
+only the lightweight browser payloads without rebuilding the objective grids:
+
+```console
+python -m scripts.qualification.reconstruct_usgs_dimension_examples \
+  --dimension 3 \
+  --interactive-only \
   --catalog-jsonl docs/studies/usgs-tracerlpm/data/case_catalog.jsonl \
   --mcmc-audit-csv /path/to/audit/case_analysis_complete.csv \
   --tempered-root /path/to/usgs_tempered_full_233 \

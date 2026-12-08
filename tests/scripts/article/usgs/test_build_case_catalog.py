@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import pytest
 
@@ -15,6 +17,8 @@ from scripts.article.usgs.build_case_catalog import (
     _copy_figures,
     _excluded_markdown,
     _index_markdown,
+    _interactive_3d_markup,
+    _load_interactive_payloads,
     _public_unavailable_ledger,
 )
 
@@ -152,6 +156,28 @@ def test_copy_figures_keeps_only_reader_facing_surface(tmp_path) -> None:
     ).exists()
     assert not (output / "figures" / "NOT-SELECTED").exists()
     assert not stale.exists()
+
+
+def test_interactive_3d_payload_is_validated_and_embedded(tmp_path) -> None:
+    output = tmp_path / "output"
+    path = output / "figures" / "CASE-3D" / "objective_views_3d.json"
+    path.parent.mkdir(parents=True)
+    payload = {
+        "format_version": 1,
+        "case_key": "CASE-3D",
+        "color": {"minimum": -2.0, "maximum": 1.0},
+        "scenes": [{"kind": "points"}] * 4,
+    }
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = _load_interactive_payloads(
+        output, {"CASE-3D": ["objective_views_3d.json"]}
+    )
+    markup = "\n".join(_interactive_3d_markup("CASE-3D", loaded["CASE-3D"]))
+
+    assert 'class="pyages-usgs-3d"' in markup
+    assert 'type="application/json"' in markup
+    assert '"case_key":"CASE-3D"' in markup
 
 
 def test_case_study_combines_context_solutions_draws_and_conclusion() -> None:

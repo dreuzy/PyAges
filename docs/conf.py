@@ -115,7 +115,10 @@ html_show_sourcelink = True
 html_extra_path = ["_redirects"]
 html_static_path = ["_static"]
 html_css_files = ["css/readthedocs.css"]
-html_js_files = ["js/mermaid-click-to-expand.js"]
+html_js_files = [
+    "js/mermaid-click-to-expand.js",
+    "js/usgs-3d-viewer.js",
+]
 github_version = os.environ.get("READTHEDOCS_GIT_COMMIT_HASH", "").strip() or "main"
 html_context = {
     "display_github": True,

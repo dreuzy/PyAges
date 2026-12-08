@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import html
 import json
 import math
 import re
@@ -128,7 +129,11 @@ _SHOWCASE_FIGURE_SPECS = {
     2: (_SHOWCASE_SURFACE_DIRECTORIES, ("objective_surface_full.png",)),
     3: (
         ("objective_slices_showcase_3d",),
-        ("objective_slices_3d.png", "objective_views_3d.png"),
+        (
+            "objective_slices_3d.png",
+            "objective_views_3d.png",
+            "objective_views_3d.json",
+        ),
     ),
 }
 
@@ -688,6 +693,27 @@ def _copy_figures(
     return copied
 
 
+def _load_interactive_payloads(
+    output: Path, figures: Mapping[str, list[str]]
+) -> dict[str, dict[str, Any]]:
+    """Load and validate the browser payloads copied with the 3D figures."""
+    payloads: dict[str, dict[str, Any]] = {}
+    for key, filenames in figures.items():
+        if "objective_views_3d.json" not in filenames:
+            continue
+        path = output / "figures" / key / "objective_views_3d.json"
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or payload.get("format_version") != 1:
+            raise ValueError(f"Unsupported interactive 3D payload: {path}")
+        if payload.get("case_key") != key:
+            raise ValueError(f"Interactive 3D payload key mismatch: {path}")
+        scenes = payload.get("scenes")
+        if not isinstance(scenes, list) or len(scenes) != 4:
+            raise ValueError(f"Expected four interactive 3D scenes: {path}")
+        payloads[key] = payload
+    return payloads
+
+
 def _flat_row(record: Mapping[str, Any]) -> dict[str, Any]:
     identity = record["identity"]
     deterministic = record["deterministic"]
@@ -1226,12 +1252,56 @@ def _dimension_figure_explanation(dimension: int) -> list[str]:
         "lies exactly in all three cut planes. A cut is conditional, not a marginalization,",
         "and may not reveal a separate off-plane basin. Markers use exact coordinates,",
         "whereas the colored fields retain the finite 81 x 81 grid resolution.",
-        "The second figure adds a true three-axis view of the retained parameter draws,",
-        "colored by relative L1, and three perspective surfaces of the same conditional",
-        "cuts. Surface height is log10(relative L1 %) and the highest one percent of",
-        "finite values is clipped only for display. The orange cross is the direct L1",
-        "optimum. These perspectives clarify valley shape but remain conditional cuts,",
-        "not a complete four-dimensional rendering of three parameters plus objective.",
+        "A high-DPI interactive viewer then gives each scene the full content width and",
+        "rotates it automatically. Its selector switches between the posterior cloud and",
+        "the three conditional surfaces; drag and zoom remain available for inspection.",
+        "Surface height is log10(relative L1 %) and the highest one percent of finite",
+        "values is clipped only for display. The orange marker is the direct L1 optimum.",
+        "The following static plate preserves the same scenes for print and no-JavaScript",
+        "browsers. Both views clarify valley shape but remain conditional cuts, not a",
+        "complete four-dimensional rendering of three parameters plus objective.",
+    ]
+
+
+def _interactive_3d_markup(key: str, payload: Mapping[str, Any]) -> list[str]:
+    """Return an accessible high-DPI canvas viewer with an inline data payload."""
+    serialized = json.dumps(
+        payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True
+    )
+    serialized = (
+        serialized.replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
+    safe_key = html.escape(key, quote=True)
+    return [
+        f'<div class="pyages-usgs-3d" data-case="{safe_key}">',
+        '  <div class="pyages-usgs-3d__toolbar">',
+        '    <label>Scene <select data-usgs-3d-scene aria-label="Three-dimensional scene"></select></label>',
+        '    <button type="button" data-usgs-3d-action="toggle">Pause rotation</button>',
+        '    <button type="button" data-usgs-3d-action="reset">Reset view</button>',
+        "  </div>",
+        '  <div class="pyages-usgs-3d__stage">',
+        (
+            '    <canvas tabindex="0" role="img" '
+            f'aria-label="Interactive three-dimensional view for {safe_key}"></canvas>'
+        ),
+        '    <div class="pyages-usgs-3d__color" aria-hidden="true">',
+        "      <span data-usgs-3d-color-max></span>",
+        '      <span class="pyages-usgs-3d__gradient"></span>',
+        "      <span data-usgs-3d-color-min></span>",
+        "    </div>",
+        "  </div>",
+        '  <p class="pyages-usgs-3d__axes" data-usgs-3d-axes></p>',
+        '  <p class="pyages-usgs-3d__note" data-usgs-3d-note></p>',
+        (
+            '  <p class="pyages-usgs-3d__help">Drag to rotate, use the mouse wheel '
+            "or pinch to zoom. Automatic rotation pauses after manual interaction.</p>"
+        ),
+        '  <script type="application/json" class="pyages-usgs-3d__data">',
+        serialized,
+        "  </script>",
+        "</div>",
     ]
 
 
@@ -1239,6 +1309,7 @@ def _dimension_case_studies_markdown(
     records: list[dict[str, Any]],
     figures: Mapping[str, list[str]],
     dimension: int,
+    interactive_payloads: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> str:
     showcases = _SHOWCASE_CASES_BY_DIMENSION[dimension]
     by_key = {record["candidate_key"]: record for record in records}
@@ -1296,17 +1367,35 @@ def _dimension_case_studies_markdown(
             views = next(
                 name for name in figures[key] if name == "objective_views_3d.png"
             )
+            data = next(
+                name for name in figures[key] if name == "objective_views_3d.json"
+            )
+            payload = (interactive_payloads or {}).get(key)
+            if payload is None:
+                raise ValueError(f"Missing interactive 3D payload for {key}")
             figure_lines = [
                 "### Conditional objective maps",
                 "",
                 f"![Objective slices, samples and solutions for {key}]"
                 f"(figures/{key}/{slices})",
                 "",
-                "### Three-dimensional parameter and objective views",
+                "### Interactive high-resolution 3D view",
                 "",
-                "The first panel places the final retained draws in the full",
-                "three-parameter space. The other panels show the three conditional",
-                "objective surfaces through the direct L1 optimum.",
+                "The viewer starts rotating automatically. Select the posterior cloud or",
+                "one of the three conditional objective surfaces; drag to inspect a feature",
+                "and use the wheel or a pinch gesture to zoom. Rendering follows the screen",
+                "pixel density, so a selected scene remains sharp at full page width.",
+                "",
+                *_interactive_3d_markup(key, payload),
+                "",
+                f"[Download the compact interactive data](figures/{key}/{data}).",
+                "",
+                "### Static reproducible 3D plate",
+                "",
+                "The first panel places the final retained draws in the full three-parameter",
+                "space. The other panels show the three conditional objective surfaces",
+                "through the direct L1 optimum. This fixed plate remains suitable for print",
+                "and for browsers without JavaScript.",
                 "",
                 f"![Three-dimensional posterior and objective views for {key}]"
                 f"(figures/{key}/{views})",
@@ -1563,6 +1652,9 @@ def build_catalog(  # noqa: C901
             )
         figures_by_dimension[dimension] = figures
     total_figures = sum(len(figures) for figures in figures_by_dimension.values())
+    interactive_3d_payloads = _load_interactive_payloads(
+        output, figures_by_dimension[3]
+    )
 
     records: list[dict[str, Any]] = []
     missing_chain_cases: list[str] = []
@@ -1651,7 +1743,12 @@ def build_catalog(  # noqa: C901
     )
     for dimension, figures in figures_by_dimension.items():
         (output / f"case-studies-{dimension}d.md").write_text(
-            _dimension_case_studies_markdown(records, figures, dimension),
+            _dimension_case_studies_markdown(
+                records,
+                figures,
+                dimension,
+                interactive_3d_payloads if dimension == 3 else None,
+            ),
             encoding="utf-8",
         )
     (output / "excluded.md").write_text(

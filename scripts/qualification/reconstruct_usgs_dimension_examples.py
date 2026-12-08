@@ -451,6 +451,167 @@ def _surface_window(
     return x_values[x_mask], y_values[y_mask], values[np.ix_(y_mask, x_mask)]
 
 
+_INTERACTIVE_MAX_DRAWS = 4000
+_INTERACTIVE_MAX_SURFACE_AXIS = 41
+_INTERACTIVE_MARKER_COLORS = {
+    "Published": "#f7f7f7",
+    "Direct L1": "#ff8c00",
+    "Direct chi-square": "#32cd32",
+    "Best final draw": "#d62728",
+    "Posterior median": "#17becf",
+}
+
+
+def _sample_indices(length: int, maximum: int) -> np.ndarray:
+    """Return deterministic, endpoint-preserving indices for browser rendering."""
+    if length <= maximum:
+        return np.arange(length, dtype=int)
+    return np.unique(np.rint(np.linspace(0, length - 1, maximum)).astype(int))
+
+
+def _json_float(value: float) -> float:
+    """Keep interactive payloads compact without hiding scientific precision."""
+    return float(f"{value:.9g}")
+
+
+def _json_grid(values: np.ndarray) -> list[list[float | None]]:
+    return [
+        [_json_float(float(value)) if np.isfinite(value) else None for value in row]
+        for row in values
+    ]
+
+
+def _interactive_3d_payload(
+    key: str,
+    record: Mapping[str, Any],
+    names: Sequence[str],
+    pairs: Sequence[tuple[int, int]],
+    grids: Sequence[tuple[np.ndarray, np.ndarray, np.ndarray]],
+    fixed: Mapping[str, float],
+    points: Mapping[str, Mapping[str, float]],
+    draws: pd.DataFrame,
+) -> dict[str, Any]:
+    """Build a compact, deterministic payload for the high-DPI browser viewer."""
+    cropped = [_surface_window(*grid) for grid in grids]
+    finite_draws = draws.replace([np.inf, -np.inf], np.nan).dropna(
+        subset=[*names, "relative_l1_percent"]
+    )
+    draw_indices = _sample_indices(len(finite_draws), _INTERACTIVE_MAX_DRAWS)
+    finite_draws = finite_draws.iloc[draw_indices]
+    draw_objective = finite_draws["relative_l1_percent"].to_numpy(dtype=float)
+    lower, upper = _finite_log_limits(
+        [surface[2] for surface in cropped] + [draw_objective]
+    )
+    log_lower, log_upper = math.log10(lower), math.log10(upper)
+    objective = np.log10(np.clip(draw_objective, lower, upper))
+    cloud_points = np.column_stack(
+        [finite_draws[name].to_numpy(dtype=float) for name in names] + [objective]
+    )
+    marker_rows = [
+        {
+            "label": label,
+            "color": _INTERACTIVE_MARKER_COLORS[label],
+            "point": [_json_float(float(point[name])) for name in names],
+        }
+        for label, point in points.items()
+    ]
+    scenes: list[dict[str, Any]] = [
+        {
+            "kind": "points",
+            "label": "Posterior draws",
+            "axes": [_display_name(name) for name in names],
+            "points": [
+                [_json_float(float(value)) for value in row] for row in cloud_points
+            ],
+            "markers": marker_rows,
+            "note": (
+                f"{len(finite_draws):,} retained draws shown; color represents "
+                "log10(relative L1 %)."
+            ),
+        }
+    ]
+    direct_objective = record["deterministic"].get("l1_at_l1_optimum_percent")
+    direct_log = math.log10(min(max(float(direct_objective or lower), lower), upper))
+    for pair_index, (pair, surface) in enumerate(
+        zip(pairs, cropped, strict=True), start=1
+    ):
+        x_values, y_values, values = surface
+        x_indices = _sample_indices(len(x_values), _INTERACTIVE_MAX_SURFACE_AXIS)
+        y_indices = _sample_indices(len(y_values), _INTERACTIVE_MAX_SURFACE_AXIS)
+        x_values = x_values[x_indices]
+        y_values = y_values[y_indices]
+        values = values[np.ix_(y_indices, x_indices)]
+        valid = np.isfinite(values) & (values >= 0.0)
+        display = np.full(values.shape, np.nan, dtype=float)
+        display[valid] = np.log10(np.clip(values[valid], lower, upper))
+        x_name, y_name = names[pair[0]], names[pair[1]]
+        held_index = next(index for index in range(3) if index not in pair)
+        held_name = names[held_index]
+        scenes.append(
+            {
+                "kind": "surface",
+                "label": f"Surface {pair_index}: {_display_name(x_name)} x {_display_name(y_name)}",
+                "axes": [
+                    _display_name(x_name),
+                    _display_name(y_name),
+                    "log10(relative L1 %)",
+                ],
+                "x": [_json_float(float(value)) for value in x_values],
+                "y": [_json_float(float(value)) for value in y_values],
+                "z": _json_grid(display),
+                "markers": [
+                    {
+                        "label": "Direct L1",
+                        "color": _INTERACTIVE_MARKER_COLORS["Direct L1"],
+                        "point": [
+                            _json_float(float(fixed[x_name])),
+                            _json_float(float(fixed[y_name])),
+                            _json_float(direct_log),
+                        ],
+                    }
+                ],
+                "note": (
+                    f"Conditional cut with {_display_name(held_name)} fixed at "
+                    f"{fixed[held_name]:.6g}."
+                ),
+            }
+        )
+    identity = record["identity"]
+    return {
+        "format_version": 1,
+        "case_key": key,
+        "title": f"{key} - {identity['lpm_name']} - {identity['tracers']}",
+        "color": {
+            "label": "log10(relative L1 %)",
+            "minimum": _json_float(log_lower),
+            "maximum": _json_float(log_upper),
+        },
+        "scenes": scenes,
+    }
+
+
+def _write_interactive_3d_payload(
+    destination: Path,
+    key: str,
+    record: Mapping[str, Any],
+    names: Sequence[str],
+    pairs: Sequence[tuple[int, int]],
+    grids: Sequence[tuple[np.ndarray, np.ndarray, np.ndarray]],
+    fixed: Mapping[str, float],
+    points: Mapping[str, Mapping[str, float]],
+    draws: pd.DataFrame,
+) -> None:
+    payload = _interactive_3d_payload(
+        key, record, names, pairs, grids, fixed, points, draws
+    )
+    temporary = destination.with_suffix(".tmp.json")
+    temporary.write_text(
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(destination)
+
+
 def _draw_3d_views(
     destination: Path,
     key: str,
@@ -618,6 +779,7 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
     draws = _load_draws(cast(Sequence[str], task["chain_files"]), names)
     points = _parameter_points(record)
     errors: dict[str, int] = {}
+    interactive_name: str | None = None
     if dimension == 1:
         profile_path = case_output / "objective_profile_1d.npz"
         if profile_path.is_file():
@@ -705,6 +867,19 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             points,
             draws,
         )
+        interactive_path = case_output / "objective_views_3d.json"
+        _write_interactive_3d_payload(
+            interactive_path,
+            key,
+            record,
+            names,
+            pairs,
+            grids,
+            fixed,
+            points,
+            draws,
+        )
+        interactive_name = interactive_path.name
         figure_names = [figure_path.name, view_path.name]
     metadata = {
         "format_version": 2,
@@ -725,12 +900,67 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         "elapsed_seconds": time.perf_counter() - started,
         "figure": figure_names[0],
         "figures": figure_names,
+        "interactive_data": interactive_name,
     }
     (case_output / "dimension_figure_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     return metadata
+
+
+def export_interactive_case(task: Mapping[str, Any]) -> dict[str, Any]:
+    """Export only cached 3D browser data without rebuilding scientific grids."""
+    started = time.perf_counter()
+    output = Path(str(task["output"]))
+    record = cast(dict[str, Any], task["record"])
+    key = str(record["candidate_key"])
+    parameters = cast(Sequence[Mapping[str, Any]], record["parameters"])
+    names = [str(parameter["name"]) for parameter in parameters]
+    if len(names) != 3:
+        raise ValueError(f"{key}: interactive export requires exactly 3 parameters")
+    case_output = output / key
+    slice_path = case_output / "objective_slices_3d.npz"
+    if not slice_path.is_file():
+        raise FileNotFoundError(
+            f"{slice_path}: run the full 3D reconstruction before interactive export"
+        )
+    pairs = list(combinations(range(3), 2))
+    grids: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+    with np.load(slice_path) as stored:
+        for pair_index in range(1, 4):
+            grids.append(
+                (
+                    np.array(stored[f"pair_{pair_index}_x"], copy=True),
+                    np.array(stored[f"pair_{pair_index}_y"], copy=True),
+                    np.array(stored[f"pair_{pair_index}_objective"], copy=True),
+                )
+            )
+    draws = _load_draws(cast(Sequence[str], task["chain_files"]), names)
+    fixed = {
+        str(parameter["name"]): float(parameter["l1_optimum"])
+        for parameter in parameters
+    }
+    destination = case_output / "objective_views_3d.json"
+    _write_interactive_3d_payload(
+        destination,
+        key,
+        record,
+        names,
+        pairs,
+        grids,
+        fixed,
+        _parameter_points(record),
+        draws,
+    )
+    return {
+        "format_version": 1,
+        "candidate_key": key,
+        "dimension": 3,
+        "retained_draws": len(draws),
+        "interactive_data": destination.name,
+        "elapsed_seconds": time.perf_counter() - started,
+    }
 
 
 def _arguments(argv: list[str] | None = None) -> argparse.Namespace:
@@ -748,11 +978,18 @@ def _arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--keys", nargs="+")
     parser.add_argument("--resolution", type=int)
     parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument(
+        "--interactive-only",
+        action="store_true",
+        help="export browser payloads from cached 3D grids without rebuilding figures",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     arguments = _arguments(argv)
+    if arguments.interactive_only and arguments.dimension != 3:
+        raise ValueError("--interactive-only is available only for 3D cases")
     records = _read_catalog(arguments.catalog_jsonl.resolve())
     showcases = _SHOWCASE_1D_CASES if arguments.dimension == 1 else _SHOWCASE_3D_CASES
     keys = arguments.keys or list(showcases)
@@ -788,15 +1025,16 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
     workers = min(max(1, arguments.workers), len(tasks))
+    worker = export_interactive_case if arguments.interactive_only else reconstruct_case
     rows: list[dict[str, Any]] = []
     if workers == 1:
         for task in tasks:
-            row = reconstruct_case(task)
+            row = worker(task)
             rows.append(row)
             print(json.dumps(row, ensure_ascii=False, sort_keys=True), flush=True)
     else:
         with ProcessPoolExecutor(max_workers=workers) as executor:
-            futures = {executor.submit(reconstruct_case, task): task for task in tasks}
+            futures = {executor.submit(worker, task): task for task in tasks}
             for future in as_completed(futures):
                 row = future.result()
                 rows.append(row)
