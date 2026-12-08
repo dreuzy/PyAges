@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -25,11 +26,21 @@ EXPECTED_COUNTS = {
     "unique_histories": 164,
 }
 EXPECTED_BLOCKERS = {"published_bmm_4he_output_semantics_unresolved": 141}
-EXPECTED_BASE_INPUTS = {
-    "semantic_sha256": "9E4C82D194DC9A6F4267B603955CE2C4504A5570BDEC09BB904D6920EB98CAF1",
-    "file_count": 3906,
-    "size_bytes": 87052041,
+EXPECTED_BASE_INPUTS_BY_OS = {
+    "nt": {
+        "semantic_sha256": "9E4C82D194DC9A6F4267B603955CE2C4504A5570BDEC09BB904D6920EB98CAF1",
+        "file_count": 3906,
+        "size_bytes": 87052041,
+    },
+    "posix": {
+        "semantic_sha256": "11C0C0148769286CF03D55B058D847A13D96D7B506EB53763C29F72DDC270557",
+        "file_count": 3906,
+        "size_bytes": 86980683,
+    },
 }
+# pandas-generated CSV inputs retain the host line-ending convention. Both
+# manifests are exact goldens for the same semantic inputs on supported hosts.
+EXPECTED_BASE_INPUTS = EXPECTED_BASE_INPUTS_BY_OS[os.name]
 KNOWN_HISTORICAL_FAILURE = "CVALPAS1-05__L1085"
 ABSOLUTE_WINDOWS_PATH = re.compile(r"(?i)(?:^|[\"'\s,:])(?:[a-z]:[\\/]|\\\\)")
 
