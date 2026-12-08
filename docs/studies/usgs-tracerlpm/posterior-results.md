@@ -40,5 +40,5 @@ deterministic failure or absence of a low-objective region.
 The 19 selected inversions are organized by parameter-space
 dimension in {doc}`Representative case studies <case-studies>`. The
 one-dimensional profiles, two-dimensional surfaces and three-dimensional
-pairwise slices combine sampled points, deterministic solutions, posterior
-intervals and a case-specific interpretation.
+pairwise slices plus perspective views combine sampled points, deterministic
+solutions, posterior intervals and a case-specific interpretation.

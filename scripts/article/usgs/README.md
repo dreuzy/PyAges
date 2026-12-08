@@ -150,7 +150,8 @@ The article's 900-case deterministic comparison and staged 705-case posterior
 analysis can be materialized as a concise Read the Docs section. The generator
 writes nine reader-facing pages, including a case-study landing page and one
 worked-example page per parameter-space dimension. The 19 examples comprise
-five 1D profiles, ten 2D surfaces and four sets of conditional 3D slices. A
+five 1D profiles, ten 2D surfaces and four sets of conditional 3D slices plus
+perspective parameter-space and objective-surface views. A
 compact CSV table, a complete JSON Lines record and source hashes preserve the
 full population-level evidence. The generator removes the obsolete
 page-per-case output on regeneration. Raw chains remain in the versioned Zenodo
@@ -162,7 +163,9 @@ The tempered root must contain the registered representative figures under
 `objective_slices_showcase_3d`. Missing figures fail generation rather than
 silently shrinking the documented selection. The 3D figures are three pairwise
 conditional cuts: two parameters vary while the third is fixed at the direct
-L1 optimum. They are explicitly presented as cuts, not marginalizations.
+L1 optimum. The accompanying 3D view combines the retained-draw cloud with
+perspective renderings of those cuts. They are explicitly presented as cuts,
+not marginalizations or a complete four-dimensional objective rendering.
 
 The 1D and 3D figures can be reconstructed from the exact objective and final
 selected chain sets with:

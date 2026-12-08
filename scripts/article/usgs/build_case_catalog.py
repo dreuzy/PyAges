@@ -124,9 +124,12 @@ _SHOWCASE_SURFACE_DIRECTORIES = (
 )
 
 _SHOWCASE_FIGURE_SPECS = {
-    1: (("objective_profiles_showcase_1d",), "objective_profile_1d.png"),
-    2: (_SHOWCASE_SURFACE_DIRECTORIES, "objective_surface_full.png"),
-    3: (("objective_slices_showcase_3d",), "objective_slices_3d.png"),
+    1: (("objective_profiles_showcase_1d",), ("objective_profile_1d.png",)),
+    2: (_SHOWCASE_SURFACE_DIRECTORIES, ("objective_surface_full.png",)),
+    3: (
+        ("objective_slices_showcase_3d",),
+        ("objective_slices_3d.png", "objective_views_3d.png"),
+    ),
 }
 
 
@@ -1059,8 +1062,8 @@ def _posterior_results_markdown(
                 f"The {figure_count} selected inversions are organized by parameter-space",
                 "dimension in {doc}`Representative case studies <case-studies>`. The",
                 "one-dimensional profiles, two-dimensional surfaces and three-dimensional",
-                "pairwise slices combine sampled points, deterministic solutions, posterior",
-                "intervals and a case-specific interpretation.",
+                "pairwise slices plus perspective views combine sampled points, deterministic",
+                "solutions, posterior intervals and a case-specific interpretation.",
                 "",
             ]
         )
@@ -1164,10 +1167,10 @@ def _case_studies_index_markdown(
                         "Is the solution a point, ridge, valley or boundary?",
                     ],
                     [
-                        "{doc}`3D pairwise slices <case-studies-3d>`",
+                        "{doc}`3D cuts and views <case-studies-3d>`",
                         counts[3],
-                        "Three pairwise cuts through the deterministic L1 optimum",
-                        "How do the three parameter pairs interact locally?",
+                        "Pairwise cuts, posterior cloud and perspective surfaces",
+                        "How do the three parameters and their objective valleys interact?",
                     ],
                 ],
             ),
@@ -1215,7 +1218,7 @@ def _dimension_figure_explanation(dimension: int) -> list[str]:
         ]
     return [
         "A three-dimensional scalar objective cannot be shown completely on a static page.",
-        "Each figure therefore evaluates the three pairwise 81 x 81 cuts. In every cut,",
+        "The first figure therefore evaluates the three pairwise 81 x 81 cuts. In every cut,",
         "two parameters vary and the third is fixed at its direct L1 optimum. The top row",
         "shows the full registered domains and the bottom row zooms on the lowest 5% of",
         "finite values. White points are the 10% of final draws closest to the fixed value;",
@@ -1223,6 +1226,12 @@ def _dimension_figure_explanation(dimension: int) -> list[str]:
         "lies exactly in all three cut planes. A cut is conditional, not a marginalization,",
         "and may not reveal a separate off-plane basin. Markers use exact coordinates,",
         "whereas the colored fields retain the finite 81 x 81 grid resolution.",
+        "The second figure adds a true three-axis view of the retained parameter draws,",
+        "colored by relative L1, and three perspective surfaces of the same conditional",
+        "cuts. Surface height is log10(relative L1 %) and the highest one percent of",
+        "finite values is clipped only for display. The orange cross is the direct L1",
+        "optimum. These perspectives clarify valley shape but remain conditional cuts,",
+        "not a complete four-dimensional rendering of three parameters plus objective.",
     ]
 
 
@@ -1280,6 +1289,35 @@ def _dimension_case_studies_markdown(
         deterministic = record["deterministic"]
         mcmc = record["mcmc"]
         figure = figures[key][0]
+        if dimension == 3:
+            slices = next(
+                name for name in figures[key] if name == "objective_slices_3d.png"
+            )
+            views = next(
+                name for name in figures[key] if name == "objective_views_3d.png"
+            )
+            figure_lines = [
+                "### Conditional objective maps",
+                "",
+                f"![Objective slices, samples and solutions for {key}]"
+                f"(figures/{key}/{slices})",
+                "",
+                "### Three-dimensional parameter and objective views",
+                "",
+                "The first panel places the final retained draws in the full",
+                "three-parameter space. The other panels show the three conditional",
+                "objective surfaces through the direct L1 optimum.",
+                "",
+                f"![Three-dimensional posterior and objective views for {key}]"
+                f"(figures/{key}/{views})",
+                "",
+            ]
+        else:
+            figure_lines = [
+                f"![{figure_names[dimension].capitalize()}, samples and solutions for "
+                f"{key}](figures/{key}/{figure})",
+                "",
+            ]
         lines.extend(
             [
                 f"## {key}",
@@ -1291,9 +1329,7 @@ def _dimension_case_studies_markdown(
                 f"`{identity['input_variant']}`. This case was selected as a "
                 f"{showcases[key]}.",
                 "",
-                f"![{figure_names[dimension].capitalize()}, samples and solutions for "
-                f"{key}](figures/{key}/{figure})",
-                "",
+                *figure_lines,
                 "### Objective and sampling summary",
                 "",
                 *_markdown_table(
@@ -1500,17 +1536,26 @@ def build_catalog(  # noqa: C901
     figures_by_dimension: dict[int, dict[str, list[str]]] = {}
     clear_destination = True
     for dimension, showcases in _SHOWCASE_CASES_BY_DIMENSION.items():
-        directories, filename = _SHOWCASE_FIGURE_SPECS[dimension]
+        directories, filenames = _SHOWCASE_FIGURE_SPECS[dimension]
         figure_roots = [tempered_root / directory for directory in directories]
-        figures = _copy_figures(
-            figure_roots,
-            output,
-            showcases,
-            source_filename=filename,
-            clear_destination=clear_destination,
+        figures: dict[str, list[str]] = {}
+        for filename in filenames:
+            copied = _copy_figures(
+                figure_roots,
+                output,
+                showcases,
+                source_filename=filename,
+                clear_destination=clear_destination,
+            )
+            clear_destination = False
+            for key, names in copied.items():
+                figures.setdefault(key, []).extend(names)
+        missing_figures = sorted(
+            f"{key}/{filename}"
+            for key in showcases
+            for filename in filenames
+            if filename not in figures.get(key, [])
         )
-        clear_destination = False
-        missing_figures = sorted(set(showcases) - set(figures))
         if missing_figures:
             raise FileNotFoundError(
                 f"Missing representative {dimension}D objective figures: "

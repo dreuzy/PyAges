@@ -11,7 +11,7 @@ so that each visualization can be read with the appropriate geometry.
 |---|---|---|---|
 | {doc}`1D profiles <case-studies-1d>` | 5 | Objective curve plus final-draw distribution | Is the optimum sharp, broad, bounded or multimodal? |
 | {doc}`2D surfaces <case-studies-2d>` | 10 | Full surface and low-objective zooms | Is the solution a point, ridge, valley or boundary? |
-| {doc}`3D pairwise slices <case-studies-3d>` | 4 | Three pairwise cuts through the deterministic L1 optimum | How do the three parameter pairs interact locally? |
+| {doc}`3D cuts and views <case-studies-3d>` | 4 | Pairwise cuts, posterior cloud and perspective surfaces | How do the three parameters and their objective valleys interact? |
 
 The examples illustrate the method; population-level claims still rest on
 the complete 900-case deterministic and 705-case posterior tables. A low

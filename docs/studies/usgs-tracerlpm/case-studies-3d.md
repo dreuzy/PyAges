@@ -10,7 +10,7 @@ It is illustrative rather than a substitute for the complete evidence tables.
 ## How to read the figures
 
 A three-dimensional scalar objective cannot be shown completely on a static page.
-Each figure therefore evaluates the three pairwise 81 x 81 cuts. In every cut,
+The first figure therefore evaluates the three pairwise 81 x 81 cuts. In every cut,
 two parameters vary and the third is fixed at its direct L1 optimum. The top row
 shows the full registered domains and the bottom row zooms on the lowest 5% of
 finite values. White points are the 10% of final draws closest to the fixed value;
@@ -18,6 +18,12 @@ the other solution markers are pairwise projections, while the direct L1 marker
 lies exactly in all three cut planes. A cut is conditional, not a marginalization,
 and may not reveal a separate off-plane basin. Markers use exact coordinates,
 whereas the colored fields retain the finite 81 x 81 grid resolution.
+The second figure adds a true three-axis view of the retained parameter draws,
+colored by relative L1, and three perspective surfaces of the same conditional
+cuts. Surface height is log10(relative L1 %) and the highest one percent of
+finite values is clipped only for display. The orange cross is the direct L1
+optimum. These perspectives clarify valley shape but remain conditional cuts,
+not a complete four-dimensional rendering of three parameters plus objective.
 The tables also report the chi-square objective at both deterministic solutions,
 so sensitivity to the objective definition remains visible even though the plotted
 curve or surface represents relative L1.
@@ -35,7 +41,17 @@ curve or surface represents relative L1.
 
 **Context.** Study area GLACPAS1; BMM-EPM-DM model; 3H+SF6+14C tracers; 3 observations; fit type `standard_fit`; input variant `frozen_source`. This case was selected as a BMM-EPM-DM mixture localized after a targeted priority extension.
 
+### Conditional objective maps
+
 ![Objective slices, samples and solutions for GLACPAS1-64__L705](figures/GLACPAS1-64__L705/objective_slices_3d.png)
+
+### Three-dimensional parameter and objective views
+
+The first panel places the final retained draws in the full
+three-parameter space. The other panels show the three conditional
+objective surfaces through the direct L1 optimum.
+
+![Three-dimensional posterior and objective views for GLACPAS1-64__L705](figures/GLACPAS1-64__L705/objective_views_3d.png)
 
 ### Objective and sampling summary
 
@@ -68,7 +84,17 @@ curve or surface represents relative L1.
 
 **Context.** Study area GLACPAS1; BMM-DM-DM model; 3H+SF6+14C tracers; 3 observations; fit type `standard_fit`; input variant `frozen_source`. This case was selected as a near-exact BMM-DM-DM fit whose pairwise slices expose the local geometry.
 
+### Conditional objective maps
+
 ![Objective slices, samples and solutions for GLACPAS1-68__L693](figures/GLACPAS1-68__L693/objective_slices_3d.png)
+
+### Three-dimensional parameter and objective views
+
+The first panel places the final retained draws in the full
+three-parameter space. The other panels show the three conditional
+objective surfaces through the direct L1 optimum.
+
+![Three-dimensional posterior and objective views for GLACPAS1-68__L693](figures/GLACPAS1-68__L693/objective_views_3d.png)
 
 ### Objective and sampling summary
 
@@ -101,7 +127,17 @@ curve or surface represents relative L1.
 
 **Context.** Study area METXPAS1; BMM-DM-DM model; 3H+SF6+14C tracers; 3 observations; fit type `standard_fit`; input variant `frozen_source`. This case was selected as a strongly correlated three-parameter mixture recovered by parallel tempering.
 
+### Conditional objective maps
+
 ![Objective slices, samples and solutions for METXPAS1-47__L325](figures/METXPAS1-47__L325/objective_slices_3d.png)
+
+### Three-dimensional parameter and objective views
+
+The first panel places the final retained draws in the full
+three-parameter space. The other panels show the three conditional
+objective surfaces through the direct L1 optimum.
+
+![Three-dimensional posterior and objective views for METXPAS1-47__L325](figures/METXPAS1-47__L325/objective_views_3d.png)
 
 ### Objective and sampling summary
 
@@ -134,7 +170,17 @@ curve or surface represents relative L1.
 
 **Context.** Study area OZRKPAS1; BMM-DM-DM model; 3H+SF6+14C tracers; 3 observations; fit type `standard_fit`; input variant `frozen_source`. This case was selected as a three-parameter mixture with high final effective sample sizes after a targeted extension.
 
+### Conditional objective maps
+
 ![Objective slices, samples and solutions for OZRKPAS1-47__L158](figures/OZRKPAS1-47__L158/objective_slices_3d.png)
+
+### Three-dimensional parameter and objective views
+
+The first panel places the final retained draws in the full
+three-parameter space. The other panels show the three conditional
+objective surfaces through the direct L1 optimum.
+
+![Three-dimensional posterior and objective views for OZRKPAS1-47__L158](figures/OZRKPAS1-47__L158/objective_views_3d.png)
 
 ### Objective and sampling summary
 

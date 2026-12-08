@@ -14,6 +14,7 @@ from scripts.qualification.reconstruct_usgs_dimension_examples import (
     _low_objective_limits,
     _near_slice_draws,
     _parameter_points,
+    _surface_window,
 )
 
 
@@ -46,6 +47,19 @@ def test_low_objective_limits_include_lowest_grid_region() -> None:
     assert x_limits[0] <= 1.0 <= x_limits[1]
     assert y_limits[0] <= 3.0 <= y_limits[1]
     assert threshold >= 0.0
+
+
+def test_surface_window_crops_to_low_objective_region() -> None:
+    x_values = np.linspace(0.0, 10.0, 11)
+    y_values = np.linspace(0.0, 10.0, 11)
+    values = np.add.outer((y_values - 8.0) ** 2, (x_values - 2.0) ** 2)
+
+    cropped_x, cropped_y, cropped_values = _surface_window(x_values, y_values, values)
+
+    assert cropped_x[0] <= 2.0 <= cropped_x[-1]
+    assert cropped_y[0] <= 8.0 <= cropped_y[-1]
+    assert cropped_values.shape == (len(cropped_y), len(cropped_x))
+    assert cropped_values.size < values.size
 
 
 def test_parameter_points_require_complete_coordinates() -> None:

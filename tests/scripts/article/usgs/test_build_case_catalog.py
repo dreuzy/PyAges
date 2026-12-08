@@ -87,7 +87,7 @@ def test_case_study_landing_registers_one_page_per_dimension() -> None:
         {
             1: {"ONE": ["objective_profile_1d.png"]},
             2: {"TWO": ["objective_surface_full.png"]},
-            3: {"THREE": ["objective_slices_3d.png"]},
+            3: {"THREE": ["objective_slices_3d.png", "objective_views_3d.png"]},
         }
     )
 
@@ -95,7 +95,7 @@ def test_case_study_landing_registers_one_page_per_dimension() -> None:
     assert "\ncase-studies-2d\n" in page
     assert "\ncase-studies-3d\n" in page
     assert "1D profiles" in page
-    assert "3D pairwise slices" in page
+    assert "3D cuts and views" in page
 
 
 def test_exclusion_page_summarizes_reasons_without_case_rows() -> None:

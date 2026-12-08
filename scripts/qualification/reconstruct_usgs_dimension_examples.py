@@ -28,6 +28,7 @@ os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.cm import ScalarMappable
 from matplotlib.colors import LogNorm
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -438,6 +439,159 @@ def _draw_slices(
     temporary.replace(destination)
 
 
+def _surface_window(
+    x_values: np.ndarray,
+    y_values: np.ndarray,
+    values: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Crop a conditional grid to its low-objective region."""
+    x_limits, y_limits, _ = _low_objective_limits(x_values, y_values, values)
+    x_mask = (x_values >= x_limits[0]) & (x_values <= x_limits[1])
+    y_mask = (y_values >= y_limits[0]) & (y_values <= y_limits[1])
+    return x_values[x_mask], y_values[y_mask], values[np.ix_(y_mask, x_mask)]
+
+
+def _draw_3d_views(
+    destination: Path,
+    key: str,
+    record: Mapping[str, Any],
+    problem: Any,
+    names: Sequence[str],
+    pairs: Sequence[tuple[int, int]],
+    grids: Sequence[tuple[np.ndarray, np.ndarray, np.ndarray]],
+    fixed: Mapping[str, float],
+    points: Mapping[str, Mapping[str, float]],
+    draws: pd.DataFrame,
+) -> None:
+    """Render posterior parameter space and three conditional 3D surfaces."""
+    cropped = [_surface_window(*grid) for grid in grids]
+    draw_objective = draws["relative_l1_percent"].to_numpy(dtype=float)
+    lower, upper = _finite_log_limits(
+        [surface[2] for surface in cropped] + [draw_objective]
+    )
+    norm = LogNorm(vmin=lower, vmax=upper)
+    colormap = plt.get_cmap("viridis_r")
+    figure = plt.figure(figsize=(20.0, 15.0), constrained_layout=True)
+    axes = [figure.add_subplot(2, 2, index, projection="3d") for index in range(1, 5)]
+
+    cloud_axis = axes[0]
+    finite_draws = draws.replace([np.inf, -np.inf], np.nan).dropna(
+        subset=[*names, "relative_l1_percent"]
+    )
+    if len(finite_draws) > 6000:
+        finite_draws = finite_draws.iloc[:: math.ceil(len(finite_draws) / 6000)]
+    cloud_axis.scatter(
+        finite_draws[names[0]],
+        finite_draws[names[1]],
+        finite_draws[names[2]],
+        c=np.clip(finite_draws["relative_l1_percent"], lower, upper),
+        cmap=colormap,
+        norm=norm,
+        marker=".",
+        s=7,
+        alpha=0.32,
+        linewidths=0.0,
+        rasterized=True,
+        depthshade=False,
+    )
+    for label, point in points.items():
+        marker, color, size = _marker_style(label)
+        cloud_axis.scatter(
+            [point[names[0]]],
+            [point[names[1]]],
+            [point[names[2]]],
+            marker=marker,
+            s=size,
+            c=color,
+            edgecolors="black",
+            linewidths=0.8,
+            label=label,
+            depthshade=False,
+        )
+    cloud_axis.set_xlabel(_display_name(names[0]), labelpad=9)
+    cloud_axis.set_ylabel(_display_name(names[1]), labelpad=9)
+    cloud_axis.set_zlabel(_display_name(names[2]), labelpad=9)
+    cloud_axis.set_title(
+        "Final retained draws in the three-parameter space\n"
+        "color = relative L1 objective",
+        fontsize=10,
+    )
+    cloud_axis.view_init(elev=24, azim=-55)
+    cloud_axis.set_box_aspect((1.05, 1.0, 0.8))
+    cloud_axis.legend(loc="upper left", fontsize=7)
+
+    direct_objective = max(_score(problem, fixed), lower)
+    log_lower, log_upper = math.log10(lower), math.log10(upper)
+    for axis, pair, surface in zip(axes[1:], pairs, cropped, strict=True):
+        x_values, y_values, values = surface
+        x_name, y_name = names[pair[0]], names[pair[1]]
+        held_index = next(index for index in range(3) if index not in pair)
+        held_name = names[held_index]
+        x_grid, y_grid = np.meshgrid(x_values, y_values)
+        display = np.clip(np.maximum(values, lower), lower, upper)
+        log_values = np.log10(display)
+        axis.plot_surface(
+            x_grid,
+            y_grid,
+            log_values,
+            cmap=colormap,
+            vmin=log_lower,
+            vmax=log_upper,
+            rstride=max(1, len(y_values) // 35),
+            cstride=max(1, len(x_values) // 35),
+            linewidth=0.15,
+            edgecolor=(0.1, 0.1, 0.1, 0.18),
+            antialiased=True,
+            shade=False,
+            alpha=0.96,
+        )
+        axis.scatter(
+            [fixed[x_name]],
+            [fixed[y_name]],
+            [math.log10(direct_objective)],
+            marker="X",
+            s=105,
+            c="darkorange",
+            edgecolors="black",
+            linewidths=0.9,
+            label="Direct L1 optimum",
+            depthshade=False,
+        )
+        axis.set_xlabel(_display_name(x_name), labelpad=9)
+        axis.set_ylabel(_display_name(y_name), labelpad=9)
+        axis.set_zlabel("log10 relative L1 (%)", labelpad=8)
+        axis.set_zlim(log_lower, log_upper)
+        axis.set_title(
+            f"Conditional surface: {_display_name(x_name)} x "
+            f"{_display_name(y_name)}\n"
+            f"fixed: {_display_name(held_name)} = {fixed[held_name]:.6g}",
+            fontsize=10,
+        )
+        axis.view_init(elev=28, azim=-55)
+        axis.set_box_aspect((1.05, 1.0, 0.72))
+        axis.legend(loc="upper left", fontsize=7)
+
+    colorbar = figure.colorbar(
+        ScalarMappable(norm=norm, cmap=colormap),
+        ax=axes,
+        label="Relative L1 objective (%) - common logarithmic color scale",
+        shrink=0.72,
+        pad=0.035,
+    )
+    colorbar.ax.tick_params(labelsize=8)
+    identity = record["identity"]
+    figure.suptitle(
+        f"{key} - {identity['lpm_name']} - {identity['tracers']}\n"
+        "Three-parameter posterior and conditional objective surfaces through the "
+        "direct L1 optimum",
+        fontsize=14,
+    )
+    temporary = destination.with_name(destination.stem + ".tmp.png")
+    figure.savefig(temporary, dpi=180)
+    plt.close(figure)
+    temporary.replace(destination)
+
+
 def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
     started = time.perf_counter()
     source = Path(str(task["source"]))
@@ -537,8 +691,21 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             points,
             draws,
         )
+        view_path = case_output / "objective_views_3d.png"
+        _draw_3d_views(
+            view_path,
+            key,
+            record,
+            problem,
+            names,
+            pairs,
+            grids,
+            fixed,
+            points,
+            draws,
+        )
     metadata = {
-        "format_version": 1,
+        "format_version": 2,
         "candidate_key": key,
         "dimension": dimension,
         "resolution": resolution,
@@ -555,6 +722,9 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         "error_types": errors,
         "elapsed_seconds": time.perf_counter() - started,
         "figure": figure_path.name,
+        "figures": (
+            [figure_path.name, view_path.name] if dimension == 3 else [figure_path.name]
+        ),
     }
     (case_output / "dimension_figure_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
