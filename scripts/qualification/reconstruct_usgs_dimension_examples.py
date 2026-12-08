@@ -643,6 +643,7 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         _draw_profile(
             figure_path, key, record, problem, x_values, y_values, points, draws
         )
+        figure_names = [figure_path.name]
     else:
         fixed = {
             str(parameter["name"]): float(parameter["l1_optimum"])
@@ -704,6 +705,7 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             points,
             draws,
         )
+        figure_names = [figure_path.name, view_path.name]
     metadata = {
         "format_version": 2,
         "candidate_key": key,
@@ -721,10 +723,8 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         "invalid_nodes": sum(errors.values()),
         "error_types": errors,
         "elapsed_seconds": time.perf_counter() - started,
-        "figure": figure_path.name,
-        "figures": (
-            [figure_path.name, view_path.name] if dimension == 3 else [figure_path.name]
-        ),
+        "figure": figure_names[0],
+        "figures": figure_names,
     }
     (case_output / "dimension_figure_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
