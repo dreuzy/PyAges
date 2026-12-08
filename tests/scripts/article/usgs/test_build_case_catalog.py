@@ -2,7 +2,7 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Contracts for the reader-facing USGS--TracerLPM case catalogue."""
+"""Contracts for the reader-facing USGS--TracerLPM evidence summary."""
 
 from __future__ import annotations
 
@@ -10,6 +10,10 @@ import pandas as pd
 import pytest
 
 from scripts.article.usgs.build_case_catalog import (
+    _case_studies_index_markdown,
+    _case_studies_markdown,
+    _copy_figures,
+    _excluded_markdown,
     _index_markdown,
     _public_unavailable_ledger,
 )
@@ -53,13 +57,157 @@ def test_public_unavailable_ledger_rejects_other_absolute_paths(path: str) -> No
         _public_unavailable_ledger(source)
 
 
-def test_catalog_index_registers_every_case_card_in_the_hidden_toctree() -> None:
+def test_catalog_index_registers_only_summary_pages_in_the_toctree() -> None:
     records = [
-        {"candidate_key": "CASE-1", "identity": {"n_free_parameters": 1}},
-        {"candidate_key": "CASE-2", "identity": {"n_free_parameters": 2}},
+        {
+            "candidate_key": "CASE-1",
+            "identity": {"n_free_parameters": 1},
+            "mcmc": {"qualified": True},
+        },
+        {
+            "candidate_key": "CASE-2",
+            "identity": {"n_free_parameters": 2},
+            "mcmc": {"qualified": None},
+        },
     ]
 
     index = _index_markdown(records, "2026-12-07", 0, 238)
 
-    assert "\ncases/CASE-1\n" in index
-    assert "\ncases/CASE-2\n" in index
+    assert "\nmethodology\n" in index
+    assert "\ndeterministic-results\n" in index
+    assert "\nposterior-results\n" in index
+    assert "\ncase-studies\n" in index
+    assert "\nexcluded\n" in index
+    assert "cases/CASE-1" not in index
+    assert "cases/CASE-2" not in index
+
+
+def test_case_study_landing_registers_one_page_per_dimension() -> None:
+    page = _case_studies_index_markdown(
+        {
+            1: {"ONE": ["objective_profile_1d.png"]},
+            2: {"TWO": ["objective_surface_full.png"]},
+            3: {"THREE": ["objective_slices_3d.png"]},
+        }
+    )
+
+    assert "\ncase-studies-1d\n" in page
+    assert "\ncase-studies-2d\n" in page
+    assert "\ncase-studies-3d\n" in page
+    assert "1D profiles" in page
+    assert "3D pairwise slices" in page
+
+
+def test_exclusion_page_summarizes_reasons_without_case_rows() -> None:
+    unavailable = pd.DataFrame(
+        {
+            "candidate_key": ["CASE-1", "CASE-2", "CASE-3"],
+            "causal_label": ["Composite", "Composite", "Inconsistent"],
+            "causal_interpretation": [
+                "No individual forward target.",
+                "No individual forward target.",
+                "Archived values do not reconcile.",
+            ],
+            "fit_type": ["median_range", "median_range", "standard_fit"],
+        }
+    )
+
+    page = _excluded_markdown(unavailable)
+
+    assert "| Composite | 2 | No individual forward target. |" in page
+    assert "| Inconsistent | 1 | Archived values do not reconcile. |" in page
+    assert "CASE-1" not in page
+
+
+def test_copy_figures_keeps_only_reader_facing_surface(tmp_path) -> None:
+    source_1 = tmp_path / "source-1" / "CASE-1"
+    source_1.mkdir(parents=True)
+    (source_1 / "objective_surface_full.png").write_bytes(b"full-1")
+    (source_1 / "objective_surface_by_chain.png").write_bytes(b"chains")
+    source_2 = tmp_path / "source-2" / "CASE-2"
+    source_2.mkdir(parents=True)
+    (source_2 / "objective_surface_full.png").write_bytes(b"full-2")
+    ignored = tmp_path / "source-2" / "NOT-SELECTED"
+    ignored.mkdir(parents=True)
+    (ignored / "objective_surface_full.png").write_bytes(b"ignored")
+    output = tmp_path / "output"
+    stale = output / "figures" / "OLD" / "stale.png"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"stale")
+
+    copied = _copy_figures(
+        [tmp_path / "source-1", tmp_path / "source-2"],
+        output,
+        ["CASE-1", "CASE-2"],
+    )
+
+    assert copied == {
+        "CASE-1": ["objective_surface_full.png"],
+        "CASE-2": ["objective_surface_full.png"],
+    }
+    assert (output / "figures" / "CASE-1" / "objective_surface_full.png").is_file()
+    assert (output / "figures" / "CASE-2" / "objective_surface_full.png").is_file()
+    assert not (
+        output / "figures" / "CASE-1" / "objective_surface_by_chain.png"
+    ).exists()
+    assert not (output / "figures" / "NOT-SELECTED").exists()
+    assert not stale.exists()
+
+
+def test_case_study_combines_context_solutions_draws_and_conclusion() -> None:
+    record = {
+        "candidate_key": "BISCPAS1-01__L2",
+        "identity": {
+            "study_area": "BISCPAS1",
+            "lpm_name": "DM",
+            "tracers": "3H+3He(trit)+14C",
+            "n_observations": 3,
+            "fit_type": "standard_fit",
+            "input_variant": "frozen_source",
+        },
+        "deterministic": {
+            "classification": "common minimum",
+            "published_l1_percent": 2.0,
+            "l1_at_l1_optimum_percent": 1.0,
+            "l1_at_chi_optimum_percent": 1.1,
+            "chi_at_chi_optimum": 0.05,
+            "chi_at_l1_optimum": 0.06,
+            "boundary_contact": False,
+        },
+        "mcmc": {
+            "stage": "targeted ESS extension",
+            "minimum_relative_l1_percent": 1.05,
+            "retained_draws": 12000,
+            "max_rhat": 1.01,
+            "min_bulk_ess": 500.0,
+            "min_tail_ess": 450.0,
+            "max_abs_parameter_correlation": 0.4,
+        },
+        "parameters": [
+            {
+                "name": "mean_age",
+                "lower": 0.01,
+                "upper": 100.0,
+                "published": 20.0,
+                "l1_optimum": 21.0,
+                "chi_square_optimum": 20.5,
+                "best_mcmc": 20.9,
+                "posterior": {
+                    "median": 20.8,
+                    "lower_12_5": 19.0,
+                    "upper_87_5": 22.0,
+                    "relative_half_width": 0.07,
+                },
+            }
+        ],
+    }
+
+    page = _case_studies_markdown(
+        [record], {"BISCPAS1-01__L2": ["objective_surface_full.png"]}
+    )
+
+    assert "Study area BISCPAS1" in page
+    assert "figures/BISCPAS1-01__L2/objective_surface_full.png" in page
+    assert "Posterior median [12.5%, 87.5%]" in page
+    assert "20.8 [19, 22]" in page
+    assert "**Conclusion.**" in page

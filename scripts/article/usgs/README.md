@@ -144,14 +144,50 @@ no such raw campaign exists for the exact release commit, run the complete
 campaign once after code freeze; repeated full development runs add cost but
 do not strengthen the release identity.
 
-## Reader-facing case catalogue
+## Reader-facing evidence summary
 
 The article's 900-case deterministic comparison and staged 705-case posterior
-analysis can be materialized as a self-contained Read the Docs catalogue. The
-generator writes one Markdown identity card per evaluated case, a compact CSV
-table, a complete JSON Lines record, source hashes and the selected objective-
-surface figures. It does not copy raw chains into the documentation tree;
-those belong in the versioned Zenodo reproduction archive.
+analysis can be materialized as a concise Read the Docs section. The generator
+writes nine reader-facing pages, including a case-study landing page and one
+worked-example page per parameter-space dimension. The 19 examples comprise
+five 1D profiles, ten 2D surfaces and four sets of conditional 3D slices. A
+compact CSV table, a complete JSON Lines record and source hashes preserve the
+full population-level evidence. The generator removes the obsolete
+page-per-case output on regeneration. Raw chains remain in the versioned Zenodo
+reproduction archive.
+
+The tempered root must contain the registered representative figures under
+`objective_profiles_showcase_1d`, `objective_surfaces_full_2d`,
+`objective_surfaces_failed_examples_2d`, `objective_surfaces_showcase_2d` and
+`objective_slices_showcase_3d`. Missing figures fail generation rather than
+silently shrinking the documented selection. The 3D figures are three pairwise
+conditional cuts: two parameters vary while the third is fixed at the direct
+L1 optimum. They are explicitly presented as cuts, not marginalizations.
+
+The 1D and 3D figures can be reconstructed from the exact objective and final
+selected chain sets with:
+
+```console
+python -m scripts.qualification.reconstruct_usgs_dimension_examples \
+  --dimension 1 \
+  --catalog-jsonl docs/studies/usgs-tracerlpm/data/case_catalog.jsonl \
+  --mcmc-audit-csv /path/to/audit/case_analysis_complete.csv \
+  --tempered-root /path/to/usgs_tempered_full_233 \
+  --ess-root /path/to/usgs_tempered_ess_extension \
+  --priority-root /path/to/usgs_tempered_priority_a_16 \
+  --source /path/to/prepared_usgs_campaign \
+  --output /path/to/usgs_tempered_full_233/objective_profiles_showcase_1d
+
+python -m scripts.qualification.reconstruct_usgs_dimension_examples \
+  --dimension 3 \
+  --catalog-jsonl docs/studies/usgs-tracerlpm/data/case_catalog.jsonl \
+  --mcmc-audit-csv /path/to/audit/case_analysis_complete.csv \
+  --tempered-root /path/to/usgs_tempered_full_233 \
+  --ess-root /path/to/usgs_tempered_ess_extension \
+  --priority-root /path/to/usgs_tempered_priority_a_16 \
+  --source /path/to/prepared_usgs_campaign \
+  --output /path/to/usgs_tempered_full_233/objective_slices_showcase_3d
+```
 
 ```console
 python -m scripts.article.usgs.build_case_catalog \

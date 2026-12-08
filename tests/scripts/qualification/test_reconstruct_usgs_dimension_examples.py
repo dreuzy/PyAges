@@ -1,0 +1,77 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
+"""Contracts for reader-facing USGS objective profiles and slices."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from scripts.qualification.reconstruct_usgs_dimension_examples import (
+    _display_name,
+    _low_objective_limits,
+    _near_slice_draws,
+    _parameter_points,
+)
+
+
+def test_display_name_expands_registered_parameter_names() -> None:
+    assert _display_name("fraction_component_1") == "mixture fraction"
+    assert _display_name("c2__mean_age") == "component 2 mean age"
+
+
+def test_near_slice_draws_selects_closest_ten_percent() -> None:
+    draws = pd.DataFrame(
+        {
+            "held": np.arange(20, dtype=float),
+            "other": np.arange(20, dtype=float) ** 2,
+        }
+    )
+
+    selected = _near_slice_draws(draws, "held", 9.5)
+
+    assert len(selected) == 2
+    assert set(selected["held"]) == {9.0, 10.0}
+
+
+def test_low_objective_limits_include_lowest_grid_region() -> None:
+    x_values = np.linspace(0.0, 4.0, 5)
+    y_values = np.linspace(0.0, 4.0, 5)
+    values = np.add.outer((y_values - 3.0) ** 2, (x_values - 1.0) ** 2)
+
+    x_limits, y_limits, threshold = _low_objective_limits(x_values, y_values, values)
+
+    assert x_limits[0] <= 1.0 <= x_limits[1]
+    assert y_limits[0] <= 3.0 <= y_limits[1]
+    assert threshold >= 0.0
+
+
+def test_parameter_points_require_complete_coordinates() -> None:
+    record = {
+        "parameters": [
+            {
+                "name": "x",
+                "published": 1.0,
+                "l1_optimum": 2.0,
+                "chi_square_optimum": 3.0,
+                "best_mcmc": 4.0,
+                "posterior": {"median": 5.0},
+            },
+            {
+                "name": "y",
+                "published": 6.0,
+                "l1_optimum": 7.0,
+                "chi_square_optimum": 8.0,
+                "best_mcmc": None,
+                "posterior": {"median": 9.0},
+            },
+        ]
+    }
+
+    points = _parameter_points(record)
+
+    assert points["Direct L1"] == {"x": 2.0, "y": 7.0}
+    assert points["Posterior median"] == {"x": 5.0, "y": 9.0}
+    assert "Best final draw" not in points

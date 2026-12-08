@@ -1,17 +1,23 @@
 {
   "counts": {
-    "case_cards_with_figures": 4,
     "deterministic_cases": 900,
     "historical_compatibility_without_standard_mcmc": 195,
     "missing_final_chain_sets": 0,
     "not_qualified": 42,
     "qualified": 663,
+    "reader_facing_pages": 9,
     "standard_mcmc_cases": 705,
+    "summary_figure_cases": 19,
+    "summary_figure_cases_by_dimension": {
+      "1": 5,
+      "2": 10,
+      "3": 4
+    },
     "unavailable_individual_targets": 238
   },
   "generated_on": "2026-12-07",
   "missing_final_chain_cases": [],
-  "schema_version": 1,
+  "schema_version": 2,
   "sources": {
     "direct_csv_sha256": "66EFBB3ED05F9F62FE96F2D707ADC16F42D91232DC6F0952E2B0CF1BAF1C465E",
     "ess_protocol_sha256": "E8A9286CD26190DAA6F546628C9C5FA8F92E93E243B5FBA3BC13308D70565B05",
