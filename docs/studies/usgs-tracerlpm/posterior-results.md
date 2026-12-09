@@ -3,24 +3,25 @@
 # Posterior results
 
 The staged campaign sampled 705 cases. Of these,
-663 met the registered numerical gates and
-42 did not meet every gate at the largest tested budget.
+690 met the registered numerical gates and
+15 did not meet every gate at the largest tested budget.
 
 ## Final numerical status by dimension
 
 | Free parameters | Sampled | Qualified | Not qualified |
 |---|---|---|---|
 | 1 | 464 | 464 | 0 |
-| 2 | 223 | 188 | 35 |
-| 3 | 18 | 11 | 7 |
+| 2 | 223 | 211 | 12 |
+| 3 | 18 | 15 | 3 |
 
 ## Final sampling stage
 
 | Stage | Cases |
 |---|---|
 | ordinary multi-chain Metropolis–Hastings | 470 |
-| adaptive parallel-tempering rescue | 213 |
-| targeted priority extension | 16 |
+| adaptive parallel-tempering rescue | 172 |
+| targeted recovery campaign | 42 |
+| targeted priority extension | 15 |
 | targeted ESS extension | 6 |
 
 ## Qualified-sample diagnostic envelope
@@ -31,7 +32,7 @@ The staged campaign sampled 705 cases. Of these,
 | Minimum bulk ESS | 101.5473 |
 | Minimum tail ESS | 102.1295 |
 
-The 42 non-qualified cases are retained in the complete evidence tables.
+The 15 non-qualified cases are retained in the complete evidence tables.
 Their status describes effective sampling at the tested budget, not
 deterministic failure or absence of a low-objective region.
 

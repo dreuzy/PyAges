@@ -168,6 +168,11 @@ After the full campaign, `run_usgs_tempered_ess_extension` can extend selected
 cases in stages and stops a case as soon as it passes the USGS gates. Its
 default `ess_extension` plan contains the original seven difficult cases;
 `--plan-set priority_a` selects the separately recorded 16-case priority set.
+The registered recovery workflow additionally exposes `recovery_likely`,
+`recovery_pilot`, `recovery_accessible`, the promoted production set, and the
+final bounded `recovery_hard` set. Their selection and stopping rules are
+recorded in `docs/reports/usgs_remaining_42_recovery_campaign_2026-12-07.md`
+and `docs/reports/usgs_hard_remaining_campaign_2026-12-08.md`.
 The plan is an explicit CLI choice and is frozen in the output protocol. A
 portable Windows launcher is provided:
 

@@ -357,7 +357,7 @@ def convolve_legacy_tracerlpm_dm(
     lpm: object,
     *,
     tail_probability: float = 1.0e-12,
-) -> LegacyTracerLpmDmResult:  # noqa: C901
+) -> LegacyTracerLpmDmResult:
     """Evaluate one tracer with TracerLPM 1.1's historical DM loop.
 
     The implementation is a static reimplementation of the documented VBA

@@ -1,22 +1,12 @@
 # Response to reviewers — PyAges 1.1
 
-Date: 7 December 2026
+Date: 8 December 2026
 
-<!-- Internal working note, not for submission:
-RC2-M4 is addressed in the current manuscript; final author approval remains
-required for the submission-facing hierarchy between the 642/705 common-budget
-tempered endpoint and the 663/705 consolidated endpoint after selected
-extensions. The posterior analysis remains restricted to the 705 standard-
-replay cases and does not pool the 195 cases requiring historical-compatibility
-settings. Current manuscript bases are tracked revision
-r081 (`PyAges_GMD_revision_1.1_tracked_r081_section31_consolidated.docx`;
-SHA-256 `0E56B4B565DF6BBE3412D8F90406D2D3FEB610C6F1C3C2BE215DFC76ECB774E4`)
-and clean revision r081
-(`PyAges_GMD_revision_1.1_clean_r081_section31_consolidated.docx`;
-SHA-256 `A8CABB78AF836EB2F6B78D9712D76DDF65DDE38BA0CB5D1FCA9454ADE8B4251E`).
-PyAges 1.1 is the publication release described in the revised manuscript.
-Final page and line references will be added after the manuscript has
-stabilized. Reviewer comments are reproduced verbatim in blue.
+<!-- Internal editorial workflow, not for submission:
+Follow `final_response_submission_process_1.1.md`. Before posting individual
+author comments, remove this note and every other internal status block, local
+path, pending decision, or non-public identifier from the text copied to the
+Copernicus final-response form.
 -->
 
 ## General revision status
@@ -33,6 +23,12 @@ USGS–TracerLPM interpretations. The study treats those interpretations as
 conditional reference calculations rather than independent age measurements,
 reproduces all 900 eligible forward calculations, and separates forward
 agreement from deterministic parameter recovery and posterior identifiability.
+Of the 705 standard-replay cases examined by MCMC, 690 met the adopted
+split-R-hat and effective-sample-size criteria after adapting the sampling
+settings to posterior difficulty. The revised Discussion uses this evidence to
+position PyAges as a reproducible framework in which forward calculations,
+point estimation, posterior uncertainty, and diagnostic limitations are kept
+distinct.
 
 ## Reviewer 1 — Major comment 1: contribution relative to existing tools
 
@@ -50,7 +46,7 @@ the proposed toolkit from those of previous implementations.
 
 ### Response
 
-We revised the Introduction, Sect. 2.2, the Discussion, and Appendix E to
+We revised the Introduction, Sect. 2.2, the Discussion, and Appendix D to
 clarify PyAges' contribution. Its CDF–partial-first-moment formulation provides
 a common forward calculation for continuous LPMs with contrasting shapes,
 while discrete masses are handled directly. The same interface supports
@@ -62,9 +58,18 @@ PyAges also separates tracer definitions, LPMs, convolution, and calibration,
 so that model or inference assumptions can be changed within a common tested
 workflow. General numerical operations are delegated to NumPy and SciPy;
 PyAges code focuses on the scientific interfaces, convolution, validation, and
-run records. Figure 1 and Sect. 2.2 present this design, and Appendix E compares
+run records. Figure 1 and Sect. 2.2 present this design, and Appendix D compares
 its documented scope with PyTracerLab and TracerLPM without assigning an
 overall ranking.
+
+The revised Discussion now states the practical relevance of this architecture
+directly:
+
+> The robustness and predictable cost of the forward calculation make the
+> flexibility of the software operational: calibration can explore wide
+> parameter ranges and alternative distribution shapes while retaining the
+> same qualified numerical core. Different tracer definitions and calibration
+> strategies can therefore be compared within a consistent setting.
 
 ### Manuscript changes and evidence
 
@@ -72,7 +77,7 @@ overall ranking.
   interfaces, and route from model definitions to inference.
 - The Discussion relates the formulation and modular design to controlled
   changes in scientific assumptions.
-- Appendix E and Table E1: compare the documented scope of the three tools.
+- Appendix D and Table D1: compare the documented scope of the three tools.
 - The supporting evidence comprises 270 forward cases, 480 paired inversions,
   the L1/L2 sensitivity analysis, and case-level provenance.
 
@@ -115,14 +120,33 @@ genuinely multimodal problems. The revised manuscript also specifies the
 pilot-estimated fixed correlated proposal, multiple-chain design, and
 prespecified convergence checks used for MH.
 
+We also distinguish rapid estimation from full posterior qualification. In the
+USGS study, deterministic optimization was sub-minute, whereas the complete
+tempered MCMC procedure typically required several minutes. The split-R-hat and
+ESS targets are deliberately demanding; shorter chains and relaxed targets may
+be used when approximate exploratory results are sufficient.
+
 ### Manuscript changes and evidence
 
 - Bayesian methods: specify the MH proposal, multiple-chain design, and
   diagnostic interpretation; DREAM is defined at first occurrence.
 - Sect. 3.3 and the field applications retain the campaign-specific split-R-hat
   and ESS evidence.
+- Sect. 4.3 reports measured deterministic and tempered-MCMC runtimes and
+  states how the diagnostic targets may be relaxed for faster approximate
+  analyses.
 - The matched comparison records common diagnostics, starts, seeds, manifests,
   hashes, chains, and failures. No canonical result was replaced.
+
+The revised Sect. 4.3 states:
+
+> On a standard business laptop (Intel Core i7-1365U, 10 cores and 12 threads,
+> 32 GB RAM), using eight parallel workers, median computation times were 0.29 s
+> per case for deterministic optimization and 244 s for the complete tempered
+> MCMC procedure. Point estimation was therefore sub-minute, whereas posterior
+> qualification typically required several minutes. The adopted diagnostic
+> targets were deliberately demanding and may be relaxed, together with chain
+> length, when faster approximate results are sufficient.
 
 <!-- Internal status:
 RC1-M2 is closed. The matched external comparison is archived at
@@ -212,8 +236,8 @@ added as methodological context, not as evidence of multimodality here.
 
 - Sect. 3.3 and Figure 3: quantify the dependence and show the joint ridge,
   marginals, and derived MTT posterior for case 9.
-- Appendix C: adds the smoothing and chain-sensitivity assessment, Table C1,
-  and the 19-case conclusion; Zhang et al. (2018) was added.
+- Sect. 3.3 integrates the smoothing and chain-sensitivity assessment and the
+  19-case conclusion; Zhang et al. (2018) was added.
 - The full post-processing is mapped to `s3_2_shifted_exponential`.
 
 ## Reviewer 1 — Major comment 5: TracerLPM comparisons at the field sites
@@ -255,6 +279,14 @@ comparisons, not independent validation of groundwater age.
   field reproduction, and temporal sensitivity.
 - No new TracerLPM inversion was performed for Holten or Ploemeur.
 
+The Discussion now places the three field-facing evaluations in the complete
+validation sequence:
+
+> Transfer to published and field settings was then examined with the 900-case
+> USGS comparison and the Holten and Ploemeur applications (Sects. 3–4;
+> Appendix A). Together, these tests show that the forward calculation is
+> accurate and remains stable when used repeatedly in calibration.
+
 ## Reviewer 1 — Major comment 6: proportional uncertainty at Ploemeur
 
 ### Reviewer comment
@@ -292,7 +324,7 @@ does not establish model adequacy or identifiability.
 
 - Sect. 4.2 and the Discussion report the rationale, sensitivity result, and
   distinction between convergence, stability, and model adequacy.
-- Appendix D2 gives the 10/20/30% design, intervals, and field interpretation.
+- Appendix C2 gives the 10/20/30% design, intervals, and field interpretation.
 - Complete results are mapped to `s4_2_ploemeur`; no archived chain was changed.
 
 ## Reviewer 1 — Major comment 7: use of posterior medians
@@ -321,7 +353,7 @@ uncertainty and dependence information.
 ### Manuscript changes and evidence
 
 - Bayesian methods: give the rationale and limitations of the median.
-- Sect. 3.3 and Appendix C: state that derived MTT is calculated row by row.
+- Sect. 3.3 and Table 4: state that derived MTT is calculated row by row.
 - Figure 3 and the field figures retain distributional or interval information.
 
 ## Reviewer 1 — Minor comments
@@ -518,7 +550,7 @@ software landscape.
 
 ### Response
 
-Appendix E and Table E1 compare the documented scope of PyAges 1.1,
+Appendix D and Table D1 compare the documented scope of PyAges 1.1,
 PyTracerLab 0.2.9, and TracerLPM 1.1.0 across tracer and LPM support, numerical
 methods, calibration, extension, reproducibility, and verification evidence.
 No direct PyAges–PyTracerLab performance test was performed.
@@ -537,13 +569,22 @@ interfaces, convolution, validation, and run records.
 
 ### Manuscript changes and evidence
 
-- Appendix E and Table E1 separate feature availability from scientific
+- Appendix D and Table D1 separate feature availability from scientific
   qualification and report 19 PyAges LPM definitions.
 - The Introduction and Discussion connect the design choices to the numerical
   evidence; the DREAMzs comparison is not attributed to PyTracerLab.
 - Sect. 4.1 states the tracer assumptions used at Holten. The working-source
   boundary is unchanged: normalized `81Kr` and `36Cl_ideal` remain Unreleased
-  and are not listed in Table E1 as capabilities of PyAges 1.1.
+  and are not listed in Table D1 as capabilities of PyAges 1.1.
+
+The Discussion connects this positioning to the tested workflow rather than to
+a feature count:
+
+> Different tracer definitions and calibration strategies can therefore be
+> compared within a consistent setting. Deterministic calibration provides
+> rapid point estimates, whereas MCMC adds posterior uncertainty and
+> convergence diagnostics; cases that do not meet the diagnostic criteria
+> remain explicitly identified.
 
 ## Reviewer 2 — Major comment 2: numerical verification and demonstrated added value
 
@@ -607,11 +648,21 @@ recovery, identifiability, and workflow-level value.
   55% fixed-grid errors, and the accuracy-dependent cost ratios.
 - Appendix A distinguishes forward verification from numerical regularity and
   repeated-evaluation cost.
-- Appendix A4 summarizes numerical performance across the 41-case, 12-family
+- Appendix A3 summarizes numerical performance across the 41-case, 12-family
   qualification, including counterexamples and limitations, without presenting
   a general timing optimum.
-- The Discussion and Appendix E relate the common operator to controlled
+- The Discussion and Appendix D relate the common operator to controlled
   inference changes without claiming a general speed advantage.
+
+The Discussion states the operational consequence in the same terms as the
+numerical evidence:
+
+> Once the tracer grid has been prepared, each convolution uses the same set of
+> intervals independently of the LPM parameter values. Its computational cost
+> is therefore controlled by the prepared grid and does not increase through
+> parameter-dependent refinement when distributions become narrow, shifted, or
+> sharply peaked at a boundary. This predictable cost supports the large
+> numbers of evaluations required by optimization and posterior sampling.
 
 ## Reviewer 2 — Major comment 3: hydrogeologically defensible interpretation
 
@@ -658,11 +709,18 @@ or future hydroclimatic conditions.
 
 ### Manuscript changes and evidence
 
-- Sect. 2.1, Sect. 4.1, and Appendix D1 make the hydrogeological inputs and
+- Sect. 2.1, Sect. 4.1, and Appendix C1 make the hydrogeological inputs and
   prior-sensitivity assumptions explicit.
 - Sect. 4.2 and the Discussion separate the observation-period contrast from a
   complete hydrogeological reinterpretation and retain the unsuccessful F11 fit.
 - The revision does not claim that PyAges identifies a uniquely correct TTD.
+
+The limitation is stated explicitly in the Discussion:
+
+> The interpretations remain conditional on the stationary LPM framework and
+> on the adopted tracer and inverse assumptions. The current LPMs do not
+> explicitly represent aquifer geometry or transient flow, and increasing
+> model dimension can reduce identifiability and MCMC efficiency.
 
 ## Reviewer 2 — Major comment 4: broader field evaluation
 
@@ -710,80 +768,81 @@ reconstruction was incomplete.
 
 At the published parameter values, all 900 eligible forward calculations were
 reproduced below the prespecified threshold of 0.25 RMS observation-error
-units. Standard PyAges calculations reproduced 705 cases. The remaining 195
-required explicit historical-compatibility settings: piecewise-constant input
-histories and backward extension of the oldest value for 162 cases, including
-six with a recovered physical unsaturated-zone delay, and the historical
-TracerLPM dispersion-model implementation for 33 cases.
-
-We then performed bounded multi-start optimization of all 900 cases with both
-L-BFGS-B and Powell, using the historical relative-L1 objective and an
-uncertainty-weighted chi-square objective. Parameter distance was calculated as
-the RMS parameter offset normalized by each allowed range. For 831 of 900 cases
-(92.3%), both objective-specific optima remained within 5% of the published
-parameter point. At least one optimum exceeded this threshold in 11 of 527
-one-parameter cases, 44 of 336 two-parameter cases, and 14 of 36
-three-parameter cases; the single four-parameter case remained below it. Since
-the forward calculations agreed in all cases, the increasing displacement with
-model dimension indicates flat or alternative minima and parameter
+units. Standard PyAges calculations reproduced 705 cases; the remaining 195
+required explicit historical-compatibility settings. Across all 900 cases, both
+the historical relative-L1 and uncertainty-weighted chi-square optima remained
+within 5% of the published parameter point in 831 cases and within 1% in 741.
+The growing frequency of larger offsets with model dimension, despite complete
+forward agreement, indicates flat or alternative minima and parameter
 compensation rather than disagreement between the forward implementations.
 
-MCMC was used separately to characterize the extent and geometry of compatible
-parameter regions in the 705 standard-replay cases. Ordinary multi-chain
-Metropolis–Hastings met the predefined USGS criteria in 470 cases (66.7%): 441
-of 464 one-parameter cases, 29 of 223 two-parameter cases, and none of the 18
-three-parameter cases. Adaptive parallel tempering was then applied to a
-233-case science cohort drawn from the 235 ordinary-MH failures; the other two
-eligible failures were retained as positive controls. At the common tempering
-budget, 170 of 233 science cases (73.0%) and both controls qualified, increasing
-the qualified total to 642 of 705 (91.1%).
+Posterior sampling was evaluated for the 705 standard-replay cases. Chain
+length, proposal scale and covariance, valley-aligned proposals, and parallel
+tempering were adapted to numerical difficulty; 690 cases (97.9%) met the
+adopted split-R-hat and effective-sample-size criteria. The 27 qualifications
+added after the 663-case endpoint came from diagnostic-led recovery of the 42
+remaining cases and are not presented as an equal-cost sampler comparison. The
+best MCMC sample was
+within 5% of at least one deterministic optimum in 685 cases, including 665
+within 1%. Thus, optimization and MCMC located the same low-objective regions
+while serving different purposes: point estimation and characterization of the
+surrounding compatible parameter region.
 
-We subsequently ran longer, targeted extensions for 22 unresolved cases
-selected from the common-budget diagnostics. Twenty-one qualified, giving a
-consolidated total of 663 of 705 (94.0%): 464 of 464 one-parameter, 188 of 223
-two-parameter, and 11 of 18 three-parameter cases. The 42 remaining
-non-qualified cases were all multidimensional. Because these extensions were
-selected after inspection and the ordinary and tempered protocols used
-different computational budgets, the result is not presented as an equal-cost
-sampler comparison.
+Qualification was not interpreted as evidence of a narrow or unique
+posterior. The typical relative half-width of the least-constrained parameter
+was 3%, but about 14% of the qualified inversions contained at least one
+parameter with a relative half-width above 50%, and strong parameter
+compensation remained common. Even so, about 70% of those inversions
+retained at least one well-constrained derived travel-time quantity. The study
+therefore distinguishes numerical qualification, parameter identifiability,
+and uncertainty in derived groundwater-age quantities.
 
-Qualification was interpreted as evidence of sufficient numerical precision,
-not of a narrow or unique posterior. Detailed objective-surface reconstructions
-showed long, curved or boundary-following valleys, and the best direct
-optimization had a lower exact relative-L1 objective than the best tempered
-draw in all nine mapped cases. We therefore separate optimization quality,
-posterior geometry, and Monte Carlo convergence. The results show that forward
-agreement and a reproducible minimum do not imply that the observations
-separately identify every model parameter.
+The revised section also reports the practical cost: median computation times
+were 0.29 s per case for deterministic optimization and 244 s for the complete
+tempered MCMC procedure on the stated laptop and eight-worker configuration.
+The diagnostic targets are deliberately demanding and can be relaxed together
+with chain length when faster approximate results are sufficient. Case-level
+inputs, solutions, diagnostics, qualification status, and unsuccessful cases
+are exposed through the online catalogue and versioned reproduction record.
 
 ### Manuscript changes and evidence
 
 - The Abstract now identifies the 900-case USGS–TracerLPM evaluation and its
   principal distinction between forward reproduction and identifiability.
 - Sect. 4.3 documents the eligibility boundary, the 900 forward calculations,
-  the two-objective deterministic analysis, and the 705-case posterior study.
-  It reports ordinary MH, the common-budget tempered rescue, and the selected
-  longer extensions as distinct stages, including non-qualified and boundary
-  cases.
+  the two-objective deterministic analysis, the 705-case posterior study,
+  computational cost, and the online case-level evidence.
 - The Discussion and Conclusion distinguish numerical reproducibility from
   observational identifiability and avoid treating the published
   interpretations as independent ground truth.
-- Appendix E now includes the USGS study in the version-specific evidence map;
+- Appendix D now includes the USGS study in the version-specific evidence map;
   the two USGS references were added to the bibliography.
 - Source files, compatibility decisions, parameter mappings, configurations,
   deterministic outputs, chains, diagnostics, and unsuccessful cases are
   retained in the reproducibility records.
 
-<!-- Internal decision required before submission:
-RC2-M4 is addressed in tracked revision r081, but the manuscript text must be
-updated from the ordinary-MH-only endpoint to the completed tempered analysis.
-Authors must approve the distinction between the 642/705 common-budget endpoint
-and the 663/705 consolidated endpoint after selected extensions. Do not describe
-the published interpretations as ground truth, infer a national applicability
-range, or claim equal-cost sampler superiority. Revision r081 does not yet add
-the previously proposed synthesis figure or a dedicated USGS appendix; decide
-whether the archived case-level evidence is sufficient before final pagination.
--->
+The revised Sect. 4.3 reports the consolidated result directly:
+
+> For the 705 standard-replay cases, the sampling settings—chain length,
+> proposal scale and covariance, valley-aligned proposals and, where needed,
+> parallel tempering—were adapted to the numerical difficulty of each case;
+> 690 cases (97.9%) met the adopted split-R-hat and effective-sample-size
+> criteria. The deterministic and MCMC results were globally coherent: the
+> best MCMC sample was within 5% of at least one deterministic optimum in 685
+> cases, including 665 cases within 1%, based on the normalized RMS parameter
+> distance.
+
+It also states the interpretation rather than leaving it implicit:
+
+> In most qualified inversions, even this parameter was relatively precise:
+> its typical relative half-width was 3%, although about 14% of the inversions
+> contained at least one parameter with a relative half-width above 50%.
+> Strong parameter compensation remained common, with correlations above 0.90
+> in about 36% of the multi-parameter inversions. Nevertheless, about 70% of
+> the inversions containing a weakly constrained parameter
+> retained at least one well-constrained derived travel-time quantity. Thus,
+> uncertain individual parameters do not necessarily imply an uncertain
+> groundwater-age estimate.
 
 ## Reviewer 2 — Minor comments
 
@@ -812,7 +871,8 @@ Page 41, line 765: “Fig. C1” should be “Fig. D1.”
 
 </div>
 
-The reference to Fig. C1 was corrected to Fig. D1.
+After the appendices were consolidated, the corrected cross-reference points
+to the final label, Fig. C1.
 
 ### Minor comment 3 — tritiogenic ³He terminology
 

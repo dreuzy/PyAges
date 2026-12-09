@@ -29,8 +29,8 @@ import pandas as pd
 
 EXPECTED_DIRECT_CASES = 900
 EXPECTED_STANDARD_MCMC_CASES = 705
-EXPECTED_QUALIFIED_CASES = 663
-EXPECTED_NON_QUALIFIED_CASES = 42
+EXPECTED_QUALIFIED_CASES = 690
+EXPECTED_NON_QUALIFIED_CASES = 15
 
 DERIVED_COLUMNS = ("mean", "std", "p10", "p25", "p50", "p75", "p90")
 _PRIVATE_UNAVAILABLE_COLUMNS = ("case_json",)
@@ -147,6 +147,16 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--tempered-root", type=Path, required=True)
     parser.add_argument("--ess-root", type=Path, required=True)
     parser.add_argument("--priority-root", type=Path, required=True)
+    parser.add_argument(
+        "--recovery-root",
+        type=Path,
+        action="append",
+        default=[],
+        help=(
+            "completed recovery campaign root; repeat in chronological order so "
+            "later campaigns replace earlier diagnostics for the same case"
+        ),
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--generated-on",
@@ -296,6 +306,7 @@ def _build_mcmc_sources(  # noqa: C901
     tempered_root: Path,
     ess_root: Path,
     priority_root: Path,
+    recovery_roots: Iterable[Path] = (),
 ) -> tuple[dict[str, dict[str, Any]], set[str]]:
     eligible = audit.loc[
         audit["direct_equivalent"].map(_bool)
@@ -353,11 +364,15 @@ def _build_mcmc_sources(  # noqa: C901
             samples_per_ensemble=_integer(result.get("production_retained_draws")),
         )
 
-    for root, stage_name in (
+    extension_roots = [
         (ess_root, "targeted ESS extension"),
         (priority_root, "targeted priority extension"),
-    ):
+        *((root, "targeted recovery campaign") for root in recovery_roots),
+    ]
+    for root, stage_name in extension_roots:
         progress = _read_json(root / "progress.json")
+        if progress.get("phase") != "complete":
+            raise ValueError(f"Campaign is not complete: {root}")
         cases = progress.get("cases")
         if not isinstance(cases, dict):
             raise TypeError(f"Missing case map in {root / 'progress.json'}")
@@ -1074,7 +1089,7 @@ def _posterior_results_markdown(
             ],
         ),
         "",
-        "The 42 non-qualified cases are retained in the complete evidence tables.",
+        f"The {len(not_qualified)} non-qualified cases are retained in the complete evidence tables.",
         "Their status describes effective sampling at the tested budget, not",
         "deterministic failure or absence of a low-objective region.",
         "",
@@ -1574,8 +1589,10 @@ def build_catalog(  # noqa: C901
     priority_root: Path,
     output: Path,
     generated_on: str,
+    recovery_roots: Iterable[Path] = (),
 ) -> dict[str, Any]:
     """Build and validate the self-contained public USGS evidence summary."""
+    recovery_roots = tuple(recovery_roots)
     direct = pd.read_csv(direct_csv)
     if len(direct) != EXPECTED_DIRECT_CASES:
         raise ValueError(f"Expected 900 deterministic cases, found {len(direct)}")
@@ -1608,7 +1625,7 @@ def build_catalog(  # noqa: C901
         for key, group in tracer_evidence.groupby("candidate_key", sort=False)
     }
     sources, eligible_keys = _build_mcmc_sources(
-        audit, tempered_root, ess_root, priority_root
+        audit, tempered_root, ess_root, priority_root, recovery_roots
     )
     direct_keys = set(direct["candidate_key"].astype(str))
     if not eligible_keys.issubset(direct_keys):
@@ -1712,6 +1729,14 @@ def build_catalog(  # noqa: C901
             ),
             "ess_protocol_sha256": _sha256(ess_root / "protocol.json"),
             "priority_protocol_sha256": _sha256(priority_root / "protocol.json"),
+            "recovery_protocols": [
+                {
+                    "root": root.name,
+                    "protocol_sha256": _sha256(root / "protocol.json"),
+                    "progress_sha256": _sha256(root / "progress.json"),
+                }
+                for root in recovery_roots
+            ],
         },
     }
     (output / "data" / "catalog_metadata.json").write_text(
@@ -1768,6 +1793,7 @@ def main() -> None:
         priority_root=arguments.priority_root.resolve(),
         output=arguments.output.resolve(),
         generated_on=arguments.generated_on,
+        recovery_roots=tuple(root.resolve() for root in arguments.recovery_root),
     )
     print(json.dumps(metadata["counts"], ensure_ascii=False, sort_keys=True))
 

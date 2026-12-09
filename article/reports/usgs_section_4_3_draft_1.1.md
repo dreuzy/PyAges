@@ -3,10 +3,11 @@
 ## Status and reporting boundary
 
 This draft updates the prose prepared for Sect. 4.3 after completion of the
-adaptive parallel-tempering campaign and its targeted ESS extensions. The
-primary MCMC result is the common-budget tempered rescue of the ordinary-MH
-failures. The later, outcome-selected extensions are reported separately and
-must not be presented as a uniform-cost comparison.
+adaptive parallel-tempering campaign, its targeted ESS extensions and the
+completed diagnostic-led recovery stages. The primary MCMC result is the
+common-budget tempered rescue of the ordinary-MH failures. The later,
+outcome-selected extensions are reported separately and must not be presented
+as a uniform-cost comparison.
 
 ## Proposed manuscript text
 
@@ -38,14 +39,16 @@ model dimension, despite forward agreement, indicates flat or alternative
 minima and parameter compensation rather than disagreement between the forward
 implementations.
 
-Posterior sampling was performed for the 705 standard-replay cases. After
-adapting chain length and, when required, proposal scaling, valley-aligned
-proposals, or parallel tempering to posterior difficulty, 663 of the 705
-sampled cases (94.0%) met the adopted \(\widehat R\) and effective-sample-size
-criteria. The remaining 42 cases did not satisfy these numerical criteria
-within the largest computational budget explored. Thus, nearly all sampled
-inversions were numerically qualified, although the required computational
-effort and sampling strategy varied among cases.
+Posterior sampling was performed for the 705 standard-replay cases. Ordinary
+multi-chain sampling followed by adaptive parallel tempering at a common rescue
+budget qualified 642 cases. A first set of targeted extensions increased this
+total to 663. A subsequent registered recovery campaign, selected from the 42
+remaining cases after inspection of the diagnostics, qualified 27 additional
+cases. The consolidated result is therefore 690 of 705 sampled cases (97.9%)
+meeting the adopted \(\widehat R\) and effective-sample-size criteria; 15 cases
+did not meet every gate at their largest completed budget. The targeted stages
+are reported as diagnostic-led recovery yields, not as a uniform-cost sampler
+comparison.
 
 The MCMC and deterministic results were also globally coherent. Across the 705
 cases evaluated by both approaches, the best MCMC sample was within 5% of the
@@ -70,12 +73,12 @@ median:
 where \(\theta_{j,12.5}\) and \(\theta_{j,87.5}\) are the endpoints of the
 central 75% interval and \(\widetilde{\theta}_j\) is the posterior median.
 Across the qualified posteriors, the median largest parameter-wise relative
-half-width was 0.03 (interquartile range: 0.02–0.19), and 79 of 663 inversions
-(11.9%) contained at least one parameter with a relative half-width above 0.5. Among
-multi-parameter inversions, the median maximum absolute posterior Pearson
-correlation was 0.72; this correlation reached at least 0.75 in 98 of 199
-cases (49.2%) and at least 0.90 in 65 cases (32.7%). Nevertheless, 52 of the 79
-inversions containing a weakly constrained individual parameter (65.8%)
+half-width was 0.03 (interquartile range: 0.02–0.21), and 98 of 690 inversions
+(14.2%) contained at least one parameter with a relative half-width above 0.5.
+Among multi-parameter inversions, the median maximum absolute posterior Pearson
+correlation was 0.79; this correlation reached at least 0.75 in 118 of 226
+cases (52.2%) and at least 0.90 in 82 cases (36.3%). Nevertheless, 69 of the 98
+inversions containing a weakly constrained individual parameter (70.4%)
 retained at least one derived travel-time moment or quantile with a relative
 half-width below 0.2. Parameter combinations or emergent quantities can
 therefore remain well determined even when individual parameters are broad or
@@ -89,12 +92,13 @@ versioned Zenodo reproduction record (Data availability).
 
 ## Editorial consequences
 
-- Use **663/705 (94.0%)** as the consolidated posterior-diagnostic coverage,
-  while retaining **642/705 (91.1%)** as the common-budget tempered endpoint.
-- Describe **21/22** only as the yield of targeted longer runs, not as an
-  unbiased tempering success rate.
+- Use **690/705 (97.9%)** as the consolidated posterior-diagnostic coverage,
+  while retaining **642/705 (91.1%)** as the common-budget tempered endpoint
+  and **663/705 (94.0%)** as the first targeted-extension endpoint.
+- Describe **21/22** and the later **27/42** only as yields of diagnostic-led
+  recovery stages, not as unbiased tempering success rates.
 - Replace the old dimensional endpoint (441/464, 29/223, 0/18) by the final
-  one (464/464, 188/223, 11/18), while preserving the old values as the
+  one (464/464, 211/223, 15/18), while preserving the old values as the
   ordinary-MH baseline.
 - Keep 900 as the deterministic denominator and 705 as the posterior-analysis
   denominator; the 233-case campaign was a rescue subset, not a new field

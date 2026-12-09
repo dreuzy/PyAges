@@ -42,6 +42,7 @@ does not impose a timing threshold in CI.
 | Detailed standard suite | `python run_tests.py standard detail` | Diagnosing a failure or reviewing parametrized cases |
 | Extensive suite | `python run_tests.py extensive` | Scientific changes, golden changes, scheduled weekly qualification, and releases |
 | Coverage | `python run_tests.py coverage` | Changes that add behavior or alter tested paths |
+| Repository coverage report | `python run_tests.py repository-coverage` | Periodic audit of package, scripts, sites, examples, and validation code; reporting only |
 | pandas compatibility | CI `pandas-compatibility` job | Changes to tables, data types, indexing, assignment, or serialization |
 | TracerLPM validation | `python run_tests.py validation` | Changes to LPM mappings, tracer observations, comparison logic, or the adapter |
 | Test collection | `python run_tests.py collect` | Inspecting the exact standard-suite node IDs without executing them |
@@ -63,6 +64,7 @@ The direct pytest equivalents used by GitHub Actions are:
 python -m pytest -q
 python -m pytest -q --run-extensive
 python -m pytest -q --cov=pyages --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=85
+python run_tests.py repository-coverage
 python -m pytest -q validation/tracerlpm/benchmark/tests
 python -m pytest --collect-only -q tests
 ```
@@ -86,6 +88,14 @@ A test scope is mandatory; modifiers such as `detail` and `update` cannot be
 used alone. The standard suite collects extensive tests but skips them unless
 `--run-extensive` is present. It is therefore not the complete scientific
 qualification by itself.
+
+The enforced 85% threshold applies to the maintained installable `pyages`
+package. The broader repository report also measures research orchestration,
+site-specific code, examples, and validation tools, writes
+`repository-coverage.xml`, and deliberately has no pass/fail threshold. Report
+the two percentages separately: a low-frequency research script is not the
+same maintenance surface as the public package, but it should not remain
+invisible in quality audits.
 
 ## Extension test recipes
 

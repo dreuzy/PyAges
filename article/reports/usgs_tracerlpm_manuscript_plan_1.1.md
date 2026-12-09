@@ -7,8 +7,10 @@
 - Résultats stabilisés : analyse déterministe consolidée de 900 cas et analyse
   MCMC consolidée des 705 cas standard-replay.
 - Résultat MCMC principal : 470/705 qualifiés par MH ordinaire, puis 642/705
-  après rescue tempered au budget commun. Résultat secondaire : 663/705 après
-  prolongations ciblées de 22 cas non résolus.
+  après rescue tempered au budget commun. Premier résultat secondaire :
+  663/705 après prolongations ciblées de 22 cas non résolus. La récupération
+  diagnostique ultérieure qualifie 27 des 42 cas restants et porte le bilan
+  consolidé à 690/705.
 - Objectif éditorial : concentrer l’ajout dans la section 4.3, avec une seule figure principale et une documentation exhaustive hors du corps de l’article.
 
 ## 1. Décision éditoriale révisée
@@ -117,10 +119,12 @@ Présenter les trois étapes sans les confondre :
   contrôles positifs récupérés parmi les 235 échecs MH, soit 642/705 qualifiés
   (91,1 %) ;
 - prolongations ciblées, sélectionnées après diagnostic : 21/22 récupérés,
-  soit un bilan consolidé de 663/705 (94,0 %).
+  soit un premier bilan étendu de 663/705 (94,0 %) ;
+- récupération diagnostique des 42 cas restants : 27 qualifications
+  supplémentaires, soit un bilan consolidé de 690/705 (97,9 %).
 
-Le bilan dimensionnel final est 464/464 en dimension 1, 188/223 en dimension 2
-et 11/18 en dimension 3. Les 42 cas encore non qualifiés sont tous
+Le bilan dimensionnel final est 464/464 en dimension 1, 211/223 en dimension 2
+et 15/18 en dimension 3. Les 15 cas encore non qualifiés sont tous
 multidimensionnels.
 
 Expliquer ensuite que l’optimisation localise des minima mais ne mesure pas à
@@ -137,8 +141,8 @@ Seuls les postérieurs satisfaisant les critères diagnostiques prédéfinis peu
 être interprétés quantitativement. Les cas non qualifiés doivent rester
 comptabilisés. Le texte doit préciser que les protocoles MH et tempered n’ont
 pas le même coût, et que les 22 prolongations ont été sélectionnées après
-inspection : ni 642/705 ni 663/705 ne constitue une comparaison d’efficacité à
-coût égal.
+inspection : ni 642/705, ni 663/705, ni 690/705 ne constitue une comparaison
+d’efficacité à coût égal.
 
 ### Paragraphe 5 — séparer optimum, géométrie et précision Monte-Carlo
 
@@ -187,7 +191,7 @@ Représenter par dimension la transition :
 - récupéré par prolongation ciblée ;
 - encore non qualifié.
 
-Les effectifs finaux sont 464/464, 188/223 et 11/18 pour les dimensions 1, 2
+Les effectifs finaux sont 464/464, 211/223 et 15/18 pour les dimensions 1, 2
 et 3. Les informations de contrainte doivent rester complémentaires :
 
 - la largeur postérieure normalisée par l’étendue a priori ou les bornes ;
@@ -198,7 +202,7 @@ et 3. Les informations de contrainte doivent rester complémentaires :
 Le panneau ne doit pas réduire l’identifiabilité à la seule convergence des
 chaînes : une chaîne convergée peut décrire un posterior large ou fortement
 corrélé. Une carte d’identifiabilité détaillée peut rester en annexe ; le corps
-de l’article doit rendre immédiatement visible le gain numérique et les 42 cas
+de l’article doit rendre immédiatement visible le gain numérique et les 15 cas
 multidimensionnels encore non qualifiés.
 
 ### Pas de tableau principal supplémentaire
@@ -346,8 +350,9 @@ Cette organisation sépare clairement :
 
 1. conserver l’analyse déterministe des 900 cas comme référence unique ;
 2. préparer la structure et les tableaux de l’Appendix H ;
-3. conserver 642/705 comme endpoint tempered commun et 663/705 comme bilan
-   secondaire après prolongations ciblées ;
+3. conserver 642/705 comme endpoint tempered commun, 663/705 comme premier
+   bilan après prolongations ciblées et 690/705 comme bilan consolidé après la
+   récupération diagnostique des 42 cas restants ;
 4. finaliser la métrique de contraction et la classification d’identifiabilité ;
 5. concevoir la figure déterministe/MCMC à deux panneaux ;
 6. créer la page Read the Docs et les liens vers l’inventaire machine-readable ;

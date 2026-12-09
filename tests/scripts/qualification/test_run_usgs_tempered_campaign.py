@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import pytest
 
@@ -98,6 +100,18 @@ def test_analysis_report_keeps_an_incomplete_campaign_provisional() -> None:
             ["--plan-set", "recovery_pilot"],
             extension.RECOVERY_PILOT_PLANS,
         ),
+        (
+            ["--plan-set", "recovery_accessible"],
+            extension.RECOVERY_ACCESSIBLE_PLANS,
+        ),
+        (
+            ["--plan-set", "recovery_promoted"],
+            extension.RECOVERY_PROMOTED_PLANS,
+        ),
+        (
+            ["--plan-set", "recovery_hard"],
+            extension.RECOVERY_HARD_PLANS,
+        ),
     ],
 )
 def test_ess_extension_cli_passes_the_explicit_plan_without_global_state(
@@ -159,3 +173,102 @@ def test_remaining_recovery_plans_cover_all_42_cases_once() -> None:
     assert all(
         plan.max_temperature == 1_000.0 for plan in extension.RECOVERY_PILOT_PLANS
     )
+
+
+def test_promoted_recovery_plans_match_the_registered_pilot_rule() -> None:
+    plans = extension.RECOVERY_PROMOTED_PLANS
+
+    assert len(plans) == 7
+    assert len({plan.key for plan in plans}) == 7
+    assert [plan.stages for plan in plans] == [
+        (27_000,),
+        (30_000,),
+        (30_000,),
+        (35_000,),
+        (35_000,),
+        (35_000,),
+        (35_000,),
+    ]
+    assert all(plan.strategy == "valley_aligned" for plan in plans)
+    assert all(plan.temperatures == 8 for plan in plans)
+    assert all(plan.max_temperature == 1_000.0 for plan in plans)
+    assert not any(plan.qualification_required for plan in plans)
+    assert all(
+        plan.non_qualified_final_status == "production_complete_unqualified"
+        for plan in plans
+    )
+
+
+def test_hard_recovery_is_bounded_and_contains_conditional_fallbacks() -> None:
+    plans = extension.RECOVERY_HARD_PLANS
+
+    assert len(plans) == 15
+    assert len({plan.key for plan in plans}) == 15
+    assert [plan.stages for plan in plans[:8]] == [
+        (55_000,),
+        (60_000,),
+        (55_000,),
+        (60_000,),
+        (60_000,),
+        (45_000,),
+        (60_000,),
+        (60_000,),
+    ]
+    assert all(plan.stages == (60_000,) for plan in plans[8:])
+    assert all(plan.strategy == "valley_aligned" for plan in plans)
+    assert all(plan.temperatures == 8 for plan in plans)
+    assert all(plan.max_temperature == 1_000.0 for plan in plans)
+    assert not any(plan.qualification_required for plan in plans)
+    assert all(
+        plan.non_qualified_final_status == "hard_recovery_complete_unqualified"
+        for plan in plans
+    )
+
+
+def test_hard_recovery_skips_qualified_predecessor_cases(tmp_path, monkeypatch) -> None:
+    qualified_root = tmp_path / "promoted"
+    qualified_root.mkdir()
+    qualified_key = extension.RECOVERY_HARD_PLANS[8].key
+    (qualified_root / "progress.json").write_text(
+        json.dumps(
+            {
+                "phase": "complete",
+                "cases": {
+                    qualified_key: {"qualified_usgs": True},
+                    extension.RECOVERY_HARD_PLANS[9].key: {"qualified_usgs": False},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    calls = []
+
+    def fake_run(**kwargs):
+        calls.append(kwargs)
+        return 0
+
+    monkeypatch.setattr(extension, "run", fake_run)
+    output = tmp_path / "output"
+    assert (
+        extension.main(
+            [
+                "--campaign",
+                str(tmp_path / "campaign"),
+                "--source",
+                str(tmp_path / "source"),
+                "--output",
+                str(output),
+                "--plan-set",
+                "recovery_hard",
+                "--skip-qualified-from",
+                str(qualified_root),
+            ]
+        )
+        == 0
+    )
+
+    selected_keys = {plan.key for plan in calls[0]["plans"]}
+    assert qualified_key not in selected_keys
+    assert len(selected_keys) == 14
+    selection = json.loads((output / "selection.json").read_text(encoding="utf-8"))
+    assert selection["skipped_qualified_keys"] == [qualified_key]

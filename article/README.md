@@ -16,6 +16,13 @@ qui ne décrivent plus l'état courant sont datés sous `article/archive/` ; ils
 restent versionnés pour la provenance mais ne constituent pas des instructions
 actives.
 
+Le processus éditorial actif après clôture de la discussion EGUsphere est
+décrit dans
+[`reports/final_response_submission_process_1.1.md`](reports/final_response_submission_process_1.1.md).
+Il sépare la publication et la finalisation des author comments, attendues au
+plus tard le 5 janvier 2027, de la soumission révisée qui ne sera ouverte que
+par une invitation ultérieure de Copernicus.
+
 Pour préparer ou reprendre le candidat 1.1 sur plusieurs ordinateurs, utiliser
 le lanceur global et un dossier extérieur au dépôt :
 

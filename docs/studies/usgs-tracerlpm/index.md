@@ -2,7 +2,7 @@
 
 # USGS–TracerLPM evaluation
 
-**Data freeze:** 2026-12-07
+**Data freeze:** 2026-12-08
 
 This section summarizes the USGS–TracerLPM evaluation without creating
 hundreds of web pages. It covers the deterministic comparison of all
@@ -20,8 +20,8 @@ versioned reproduction archive rather than in Read the Docs.
 |---|---|---|
 | Individually evaluable deterministic cases | 900 | Complete L1 and chi-square comparison |
 | Standard posterior campaign | 705 | Cases sampled by the staged MCMC protocol |
-| Numerically qualified posteriors | 663 | Met the adopted R-hat and ESS gates |
-| Non-qualified at the largest tested budget | 42 | Reported separately from deterministic success |
+| Numerically qualified posteriors | 690 | Met the adopted R-hat and ESS gates |
+| Non-qualified at the largest tested budget | 15 | Reported separately from deterministic success |
 | Historical-compatibility deterministic cases | 195 | Outside the standard posterior campaign |
 | Unavailable individual targets | 238 | Documented separately with the exclusion reason |
 

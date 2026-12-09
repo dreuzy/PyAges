@@ -40,6 +40,7 @@ class CasePlan:
     proposal_multiplier: float = 0.35
     objective_window: float = 8.0
     qualification_required: bool = True
+    non_qualified_final_status: str = "pilot_complete"
 
 
 ESS_EXTENSION_PLANS = (
@@ -181,11 +182,231 @@ RECOVERY_PILOT_PLANS = (
     ),
 )
 
+# Targeted production extensions for the recovery-pilot cases that already
+# satisfy, or nearly satisfy, split-R-hat and need primarily more effective
+# samples.  The first stage is the linear-ESS projection rounded upward; the
+# second is a capped fallback.  Runs keep the exact pilot protocol
+# (valley-aligned covariance, eight temperatures, Tmax=1000), so the completed
+# 8,000-step pilot is a deterministic prefix of each longer replay.  A case is
+# stopped as soon as all USGS gates pass.
+RECOVERY_ACCESSIBLE_PLANS = (
+    CasePlan(
+        "PDBRPAS1-27__L640",
+        (12_000, 16_000),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+    ),
+    CasePlan(
+        "PDBRPAS1-51__L626",
+        (12_000, 16_000),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+    ),
+    CasePlan(
+        "HPAQPAS1-64__L1161",
+        (16_000, 22_000),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+    ),
+    CasePlan(
+        "CACBPAS1-29__L986",
+        (16_000, 22_000),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+    ),
+    CasePlan(
+        "OZRKPAS1-07__L151",
+        (16_000, 22_000),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+    ),
+    CasePlan(
+        "PDBRPAS1-43__L634",
+        (20_000, 28_000),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+    ),
+    CasePlan(
+        "BISCPAS1-18__L18",
+        (20_000, 28_000),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+    ),
+)
+
+# Capped production runs promoted from the 8,000-step diagnostic pilot.  Every
+# case satisfies the registered communication checks (cold acceptance in
+# [0.15, 0.45], adjacent-swap acceptance >= 0.15 and at least 60 round trips)
+# and the first diagnostic-progress rule (R-hat <= 1.30 and both ESS >= 20).
+# Lengths follow round_up_1000(1.5 * 8000 * max(100 / bulk, 100 / tail, 1)),
+# capped at 30,000 steps for 3D cases and 35,000 for severe 2D cases.  These are
+# terminal productions: an unqualified result is recorded, not extended again.
+RECOVERY_PROMOTED_PLANS = (
+    CasePlan(
+        "PDBRPAS1-33__L632",
+        (27_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="production_complete_unqualified",
+    ),
+    CasePlan(
+        "PDBRPAS1-42__L635",
+        (30_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="production_complete_unqualified",
+    ),
+    CasePlan(
+        "PDBRPAS1-18__L631",
+        (30_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="production_complete_unqualified",
+    ),
+    *(
+        CasePlan(
+            key,
+            (35_000,),
+            "valley_aligned",
+            1_000.0,
+            temperatures=8,
+            qualification_required=False,
+            non_qualified_final_status="production_complete_unqualified",
+        )
+        for key in (
+            "CMORPAS1-51__L786",
+            "HPAQPAS1-71__L1163",
+            "SECPPASG-BW-22__L470",
+            "PDBRPAS1-05__L591",
+        )
+    ),
+)
+
+# Final bounded recovery for cases that remain unqualified after the registered
+# recovery workflow.  The first eight plans are the known unresolved cases:
+# five diagnostic pilots without sufficient R-hat/ESS progress and three
+# recovery-likely productions that reached their cap.  Their lengths use
+# round_up_5000(1.2 * N * max(100 / bulk, 100 / tail, 1)), capped at 60,000.
+# The seven promoted cases are conditional fallbacks and are filtered out at
+# launch when their completed predecessor result is already USGS-qualified.
+# All plans retain the well-communicating 8-temperature, Tmax=1000 ladder and
+# are terminal: no further length-only extension is scheduled automatically.
+RECOVERY_HARD_PLANS = (
+    CasePlan(
+        "BISCPAS1-21__L21",
+        (55_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="hard_recovery_complete_unqualified",
+    ),
+    CasePlan(
+        "CACBPAS1-06__L982",
+        (60_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="hard_recovery_complete_unqualified",
+    ),
+    CasePlan(
+        "HPAQPAS1-34__L1154",
+        (55_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="hard_recovery_complete_unqualified",
+    ),
+    CasePlan(
+        "PDBRPAS1-04__L590",
+        (60_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="hard_recovery_complete_unqualified",
+    ),
+    CasePlan(
+        "PDBRPAS1-53__L628",
+        (60_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="hard_recovery_complete_unqualified",
+    ),
+    CasePlan(
+        "FLORPAS1-02__L85",
+        (45_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="hard_recovery_complete_unqualified",
+    ),
+    CasePlan(
+        "HPAQPAS1-70__L1162",
+        (60_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="hard_recovery_complete_unqualified",
+    ),
+    CasePlan(
+        "CMORPAS1-41__MULTI",
+        (60_000,),
+        "valley_aligned",
+        1_000.0,
+        temperatures=8,
+        qualification_required=False,
+        non_qualified_final_status="hard_recovery_complete_unqualified",
+    ),
+    *(
+        CasePlan(
+            key,
+            (60_000,),
+            "valley_aligned",
+            1_000.0,
+            temperatures=8,
+            qualification_required=False,
+            non_qualified_final_status="hard_recovery_complete_unqualified",
+        )
+        for key in (
+            "PDBRPAS1-33__L632",
+            "PDBRPAS1-42__L635",
+            "PDBRPAS1-18__L631",
+            "CMORPAS1-51__L786",
+            "HPAQPAS1-71__L1163",
+            "SECPPASG-BW-22__L470",
+            "PDBRPAS1-05__L591",
+        )
+    ),
+)
+
 PLAN_SETS = {
     "ess_extension": ESS_EXTENSION_PLANS,
     "priority_a": PRIORITY_A_PLANS,
+    "recovery_accessible": RECOVERY_ACCESSIBLE_PLANS,
+    "recovery_hard": RECOVERY_HARD_PLANS,
     "recovery_likely": RECOVERY_LIKELY_PLANS,
     "recovery_pilot": RECOVERY_PILOT_PLANS,
+    "recovery_promoted": RECOVERY_PROMOTED_PLANS,
 }
 
 ENSEMBLES = 6
@@ -217,6 +438,23 @@ def _atomic_json(path: Path, payload: Mapping[str, Any]) -> None:
         path,
         json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
     )
+
+
+def _qualified_keys_from_completed_root(root: Path) -> set[str]:
+    progress_path = root.resolve() / "progress.json"
+    if not progress_path.is_file():
+        raise ValueError(f"qualified-result progress file is missing: {progress_path}")
+    payload = json.loads(progress_path.read_text(encoding="utf-8"))
+    if payload.get("phase") != "complete":
+        raise ValueError(f"qualified-result root is not complete: {root.resolve()}")
+    cases = payload.get("cases")
+    if not isinstance(cases, Mapping):
+        raise ValueError(f"qualified-result cases are missing: {progress_path}")
+    return {
+        str(key)
+        for key, value in cases.items()
+        if isinstance(value, Mapping) and bool(value.get("qualified_usgs"))
+    }
 
 
 def _write_frame(frame: pd.DataFrame, path: Path) -> None:
@@ -722,7 +960,7 @@ def run(  # noqa: C901 - transactional campaign extension has explicit gates
             elif (
                 stage_index + 1 >= len(plan.stages) and not plan.qualification_required
             ):
-                status = "pilot_complete"
+                status = plan.non_qualified_final_status
             else:
                 status = "stage_failed_gates"
             state[plan.key].update(
@@ -795,17 +1033,68 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--plan-set", choices=sorted(PLAN_SETS), default="ess_extension"
     )
+    parser.add_argument(
+        "--skip-qualified-from",
+        type=Path,
+        action="append",
+        default=[],
+        help="completed extension root whose qualified cases must be skipped",
+    )
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args(argv)
     if not 6 <= args.workers <= 9:
         parser.error("workers must be between 6 and 9")
+    selected_plans = tuple(PLAN_SETS[args.plan_set])
+    skipped_keys: set[str] = set()
+    qualified_roots: list[Path] = []
+    for root in args.skip_qualified_from:
+        resolved_root = root.resolve()
+        try:
+            qualified = _qualified_keys_from_completed_root(resolved_root)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            parser.error(str(error))
+        qualified_roots.append(resolved_root)
+        skipped_keys.update(
+            plan.key for plan in selected_plans if plan.key in qualified
+        )
+    selected_plans = tuple(
+        plan for plan in selected_plans if plan.key not in skipped_keys
+    )
+    if not selected_plans:
+        parser.error("all cases in the selected plan are already qualified")
+    output = args.output.resolve()
+    if qualified_roots:
+        output.mkdir(parents=True, exist_ok=True)
+        selection = {
+            "format_version": 1,
+            "created_at_utc": _utc_now(),
+            "plan_set": args.plan_set,
+            "qualified_roots": [str(root) for root in qualified_roots],
+            "skipped_qualified_keys": sorted(skipped_keys),
+            "selected_keys": [plan.key for plan in selected_plans],
+        }
+        selection_path = output / "selection.json"
+        if selection_path.is_file():
+            existing = json.loads(selection_path.read_text(encoding="utf-8"))
+            comparable = {
+                key: value for key, value in existing.items() if key != "created_at_utc"
+            }
+            expected = {
+                key: value
+                for key, value in selection.items()
+                if key != "created_at_utc"
+            }
+            if comparable != expected:
+                parser.error(f"incompatible existing selection: {selection_path}")
+        else:
+            _atomic_json(selection_path, selection)
     return run(
         campaign=args.campaign.resolve(),
         source=args.source.resolve(),
-        output=args.output.resolve(),
+        output=output,
         workers=args.workers,
         prepare_only=args.prepare_only,
-        plans=PLAN_SETS[args.plan_set],
+        plans=selected_plans,
     )
 
 

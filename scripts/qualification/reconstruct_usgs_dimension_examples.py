@@ -973,6 +973,7 @@ def _arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--tempered-root", type=Path, required=True)
     parser.add_argument("--ess-root", type=Path, required=True)
     parser.add_argument("--priority-root", type=Path, required=True)
+    parser.add_argument("--recovery-root", type=Path, action="append", default=[])
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--keys", nargs="+")
@@ -1000,6 +1001,7 @@ def main(argv: list[str] | None = None) -> int:
         arguments.tempered_root.resolve(),
         arguments.ess_root.resolve(),
         arguments.priority_root.resolve(),
+        tuple(root.resolve() for root in arguments.recovery_root),
     )
     tasks: list[dict[str, Any]] = []
     for key in keys:

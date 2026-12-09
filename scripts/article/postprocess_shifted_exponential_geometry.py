@@ -834,7 +834,7 @@ def render_figure2(
     curves: dict[tuple[int, str], tuple[np.ndarray, np.ndarray]],
     output: Path,
 ) -> tuple[Path, Path, Path]:
-    """Render the non-destructive three-panel revised Figure 2 proposal."""
+    """Render the joint posterior and all three marginal densities in two panels."""
     grid_path = audit.root / "figure2_objective_grid_sqrt_J_data_over_4.csv"
     grid_frame = pd.read_csv(grid_path)
     surface = (
@@ -846,8 +846,8 @@ def render_figure2(
     stride = max(1, len(case9.mu) // 8_000)
 
     with plt.rc_context(PUBLICATION_RC):
-        fig = plt.figure(figsize=(mm_to_in(180), mm_to_in(68)), layout="constrained")
-        axes = fig.subplots(1, 3, width_ratios=(1.15, 1.0, 1.0))
+        fig = plt.figure(figsize=(mm_to_in(180), mm_to_in(76)), layout="constrained")
+        axes = fig.subplots(1, 2, width_ratios=(1.1, 1.0))
         axis = axes[0]
         colour = axis.pcolormesh(
             surface.columns.to_numpy(float),
@@ -884,17 +884,23 @@ def render_figure2(
         axis.set_title("(a) Joint posterior and objective")
 
         axis = axes[1]
-        colors = {"mu": "#1f77b4", "t0": "#ff7f0e"}
-        for parameter in ("mu", "t0"):
+        colors = {"mu": "#1f77b4", "t0": "#ff7f0e", "mtt": "#2ca02c"}
+        labels = {"mu": r"$\mu$", "t0": r"$t_0$", "mtt": "MTT"}
+        for parameter in ("mu", "t0", "mtt"):
             kde_grid, density = curves[(9, parameter)]
             axis.plot(
                 kde_grid,
                 density,
                 color=colors[parameter],
                 linewidth=1.8,
-                label=rf"${'\\mu' if parameter == 'mu' else 't_0'}$",
+                label=labels[parameter],
             )
-        _style_density_axis(axis, "mu")
+            if parameter == "mtt":
+                axis.fill_between(
+                    kde_grid, density, color=colors[parameter], alpha=0.10
+                )
+        axis.set(xlabel="Age (yr)", ylabel="Density", xlim=(0, 50))
+        axis.spines[["top", "right"]].set_visible(False)
         _plot_interval_marker(
             axis,
             case9.target_mu,
@@ -902,7 +908,7 @@ def render_figure2(
             float(row["mu_q10"]),
             float(row["mu_q90"]),
             color=colors["mu"],
-            y_fraction=0.11,
+            y_fraction=0.14,
         )
         _plot_interval_marker(
             axis,
@@ -911,26 +917,19 @@ def render_figure2(
             float(row["t0_q10"]),
             float(row["t0_q90"]),
             color=colors["t0"],
-            y_fraction=0.05,
+            y_fraction=0.09,
         )
-        axis.legend()
-        axis.set_title("(b) Marginal parameters")
-
-        axis = axes[2]
-        kde_grid, density = curves[(9, "mtt")]
-        axis.plot(kde_grid, density, color="#2ca02c", linewidth=1.8)
-        axis.fill_between(kde_grid, density, color="#2ca02c", alpha=0.12)
-        _style_density_axis(axis, "mtt")
         _plot_interval_marker(
             axis,
             case9.target_mu + case9.target_t0,
             float(row["mtt_median"]),
             float(row["mtt_q10"]),
             float(row["mtt_q90"]),
-            color="#2ca02c",
-            y_fraction=0.07,
+            color=colors["mtt"],
+            y_fraction=0.04,
         )
-        axis.set_title("(c) MTT posterior")
+        axis.legend(frameon=False)
+        axis.set_title("(b) Marginal posteriors")
 
         png = output / "figure2_revised.png"
         pdf = output / "figure2_revised.pdf"

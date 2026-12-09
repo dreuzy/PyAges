@@ -193,6 +193,8 @@ class EnsembleTask:
     samples: int
     burn_in: float
     max_temperature: float
+    restart_trace: Path | None = None
+    seed_offset: int = 0
 
 
 def _round_trip_counts(position_history: np.ndarray) -> list[int]:
@@ -218,6 +220,62 @@ def _pilot_payload(reference: Path, key: str) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(path)
     return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
+
+
+def _restart_state(
+    path: Path,
+    *,
+    temperatures: int,
+    parameters: int,
+) -> tuple[list[np.ndarray], np.ndarray]:
+    """Load the final replica states and temperature ladder from one trace.
+
+    This is a warm restart rather than a bitwise continuation: pyPESTO's
+    adaptive proposal history and NumPy RNG state are not part of the trace
+    contract.  Retaining every terminal temperature state and the terminal
+    beta ladder nevertheless avoids collapsing a well-mixed tempered ensemble
+    back onto a duplicated cold start.
+    """
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    with np.load(path) as archive:
+        trace = np.asarray(archive["trace_x"], dtype=float)
+        beta_history = np.asarray(archive["beta_history"], dtype=float)
+    expected_trace_prefix = (temperatures,)
+    if trace.ndim != 3 or trace.shape[0:1] != expected_trace_prefix:
+        raise ValueError(
+            f"restart trace has shape {trace.shape!r}; expected "
+            f"({temperatures}, samples, {parameters})"
+        )
+    if trace.shape[1] < 1 or trace.shape[2] != parameters:
+        raise ValueError(
+            f"restart trace has shape {trace.shape!r}; expected "
+            f"({temperatures}, samples, {parameters})"
+        )
+    if beta_history.ndim != 2 or beta_history.shape[1] != temperatures:
+        raise ValueError(
+            f"restart beta history has shape {beta_history.shape!r}; expected "
+            f"(samples, {temperatures})"
+        )
+    states = np.array(trace[:, -1, :], dtype=float, copy=True)
+    betas = np.array(beta_history[-1], dtype=float, copy=True)
+    if not np.all(np.isfinite(states)):
+        raise ValueError("restart states must all be finite")
+    if not np.all(np.isfinite(betas)) or np.any(betas <= 0.0):
+        raise ValueError("restart betas must all be finite and positive")
+    if not np.isclose(betas[0], 1.0) or np.any(np.diff(betas) > 0.0):
+        raise ValueError("restart betas must start at one and be non-increasing")
+    return [np.array(state, copy=True) for state in states], betas
+
+
+def _ensemble_seed(task: EnsembleTask) -> int:
+    base = usgs_objective.chain_seed(task.key, "production", task.ensemble_id)
+    if task.seed_offset == 0:
+        return base
+    if task.seed_offset < 0:
+        raise ValueError("seed_offset must be non-negative")
+    sequence = np.random.SeedSequence([base, task.seed_offset])
+    return int(sequence.generate_state(1, dtype=np.uint32)[0])
 
 
 def _problem(source: Path, key: str, runtime_path: Path):
@@ -262,6 +320,19 @@ def _run_ensemble(task: EnsembleTask) -> dict[str, Any]:
     start = np.array(
         [float(starts[task.ensemble_id - 1][name]) for name in names], dtype=float
     )
+    restart_betas: np.ndarray | None = None
+    if task.restart_trace is None:
+        initial = [np.array(start, copy=True) for _ in range(task.temperatures)]
+    else:
+        initial, restart_betas = _restart_state(
+            task.restart_trace,
+            temperatures=task.temperatures,
+            parameters=len(names),
+        )
+        start = np.array(initial[0], copy=True)
+        initial_array = np.asarray(initial, dtype=float)
+        if np.any(initial_array < lower) or np.any(initial_array > upper):
+            raise ValueError("restart states must lie inside parameter bounds")
     covariance = np.asarray(pilot["native_covariance"], dtype=float)
     multiplier = float(pilot["proposal_multiplier"])
     covariance = covariance * multiplier**2
@@ -287,17 +358,24 @@ def _run_ensemble(task: EnsembleTask) -> dict[str, Any]:
     internal = InstrumentedAdaptiveMetropolisSampler(
         options={"cov0": covariance, "show_progress": False}
     )
-    sampler = InstrumentedAdaptiveParallelTemperingSampler(
-        internal_sampler=internal,
-        n_chains=task.temperatures,
-        options={
-            "max_temp": task.max_temperature,
-            "show_progress": False,
-            "warm_start_parallel_chains": 1.0,
-        },
-    )
-    initial = [np.array(start, copy=True) for _ in range(task.temperatures)]
-    seed = usgs_objective.chain_seed(task.key, "production", task.ensemble_id)
+    sampler_options = {
+        "max_temp": task.max_temperature,
+        "show_progress": False,
+        "warm_start_parallel_chains": 1.0,
+    }
+    if restart_betas is None:
+        sampler = InstrumentedAdaptiveParallelTemperingSampler(
+            internal_sampler=internal,
+            n_chains=task.temperatures,
+            options=sampler_options,
+        )
+    else:
+        sampler = InstrumentedAdaptiveParallelTemperingSampler(
+            internal_sampler=internal,
+            betas=restart_betas.tolist(),
+            options=sampler_options,
+        )
+    seed = _ensemble_seed(task)
     np.random.seed(seed)
     started = time.perf_counter()
     sampler.initialize(pesto_problem, initial)
@@ -362,6 +440,17 @@ def _run_ensemble(task: EnsembleTask) -> dict[str, Any]:
         "burn_in": task.burn_in,
         "retained_cold_draws": len(frame),
         "initial_parameters": dict(zip(names, start.tolist(), strict=True)),
+        "initial_parameters_by_temperature": [
+            dict(zip(names, values.tolist(), strict=True)) for values in initial
+        ],
+        "restart_mode": "terminal_tempered_state" if task.restart_trace else "none",
+        "restart_trace": str(task.restart_trace.resolve())
+        if task.restart_trace
+        else None,
+        "restart_trace_sha256": _sha256(task.restart_trace)
+        if task.restart_trace
+        else None,
+        "seed_offset": task.seed_offset,
         "final_cold_parameters": dict(zip(names, trace_x[0, -1].tolist(), strict=True)),
         "minimum_relative_l1_percent": float(frame["relative_l1_percent"].min()),
         "median_relative_l1_percent": float(frame["relative_l1_percent"].median()),

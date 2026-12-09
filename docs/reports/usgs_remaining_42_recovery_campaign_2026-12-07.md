@@ -1,5 +1,60 @@
 # Campagne de récupération des 42 cas USGS non qualifiés
 
+> Mise à jour du 8 décembre 2026 : une campagne terminale supplémentaire,
+> `recovery_hard`, a été explicitement autorisée pour les cas encore non
+> qualifiés. Elle remplace l'absence de prolongation automatique décrite dans
+> ce protocole initial ; voir
+> `usgs_hard_remaining_campaign_2026-12-08.md`.
+
+## État consolidé au 8 décembre 2026
+
+Les trois premières exécutions sont terminées :
+
+- `recovery_likely` a qualifié 16 cas sur 19 ;
+- le pilote `recovery_pilot` a qualifié directement 4 cas sur 23 ;
+- la production `recovery_accessible`, définie après lecture des diagnostics du
+  pilote, a qualifié ses 7 cas sur 7 dès son premier palier.
+
+La récupération apporte donc 27 qualifications supplémentaires parmi les 42
+cas initialement non qualifiés. Le bilan consolidé passe de 663/705 à
+**690/705 (97,9 %)** : 464/464 cas à un paramètre, 211/223 cas à deux
+paramètres et 15/18 cas à trois paramètres. Les 15 cas encore non qualifiés
+sont composés de 12 cas à deux paramètres et de 3 cas à trois paramètres.
+
+Les sept cas accessibles ont tous conservé huit températures et `Tmax=1000` :
+
+| Cas | Pas par température | R-hat max | ESS bulk min | ESS tail min |
+|---|---:|---:|---:|---:|
+| `PDBRPAS1-27__L640` | 12 000 | 1,027631 | 225,802 | 634,123 |
+| `PDBRPAS1-51__L626` | 12 000 | 1,008199 | 762,034 | 534,305 |
+| `HPAQPAS1-64__L1161` | 16 000 | 1,038374 | 163,686 | 273,666 |
+| `CACBPAS1-29__L986` | 16 000 | 1,042601 | 109,431 | 527,594 |
+| `OZRKPAS1-07__L151` | 16 000 | 1,033023 | 210,153 | 689,345 |
+| `PDBRPAS1-43__L634` | 20 000 | 1,023345 | 186,776 | 699,753 |
+| `BISCPAS1-18__L18` | 20 000 | 1,004947 | 1 603,928 | 1 440,911 |
+
+Une production terminale `recovery_promoted` est engagée pour les sept autres
+pilotes qui respectent à la fois les critères de communication et la règle de
+progrès enregistrée. Les longueurs sont issues de la projection ESS plafonnée :
+
+| Cas | Production terminale |
+|---|---:|
+| `PDBRPAS1-33__L632` | 27 000 |
+| `PDBRPAS1-42__L635` | 30 000 |
+| `PDBRPAS1-18__L631` | 30 000 |
+| `CMORPAS1-51__L786` | 35 000 |
+| `HPAQPAS1-71__L1163` | 35 000 |
+| `SECPPASG-BW-22__L470` | 35 000 |
+| `PDBRPAS1-05__L591` | 35 000 |
+
+Cette production n'a pas de prolongation automatique supplémentaire. Les cinq
+autres pilotes (`BISCPAS1-21__L21`, `CACBPAS1-06__L982`,
+`HPAQPAS1-34__L1154`, `PDBRPAS1-04__L590`, `PDBRPAS1-53__L628`) ne satisfont
+pas la règle de progrès et restent à retuner ou à cartographier. Les trois
+échecs arrivés au plafond de `recovery_likely` (`FLORPAS1-02__L85`,
+`HPAQPAS1-70__L1162`, `CMORPAS1-41__MULTI`) sont également conservés comme
+non résolus par ce protocole.
+
 ## Décision
 
 La campagne doit être exécutée en deux phases indépendantes. Les 42 cas ne

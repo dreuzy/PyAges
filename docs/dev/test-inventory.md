@@ -11,19 +11,19 @@ the complete core node-ID list.
 
 | Scope | Collected cases | Modules |
 |---|---|---|
-| Standard selection | 2350 | 176 |
+| Standard selection | 2401 | 176 |
 | Extensive opt-in | 18 | 11 |
-| Core including extensive | 2368 | 176 |
+| Core including extensive | 2419 | 176 |
 | TracerLPM validation | 74 | 11 |
-| All documented pytest scopes | 2442 | 187 |
+| All documented pytest scopes | 2493 | 187 |
 
 ## Cases by area
 
 | Area | Location | Primary type | Contract | CI scope | Modules | Cases |
 |---|---|---|---|---|---|---|
 | Repository-wide contracts | `tests/(root)/` | Contract / integration | Public API, metadata, manifests, paths, and repository documentation | Standard CI | 11 | 171 |
-| Calibration and inference | `tests/calibration/` | Unit / scientific | Objectives, priors, proposals, parameter grids, and calibration APIs | Standard CI; selected extensive cases | 32 | 466 |
-| Command-line interface | `tests/cli/` | Contract / integration | Installed command behavior, validation, discovery, and user-facing errors | Standard CI and package smoke test | 6 | 67 |
+| Calibration and inference | `tests/calibration/` | Unit / scientific | Objectives, priors, proposals, parameter grids, and calibration APIs | Standard CI; selected extensive cases | 32 | 499 |
+| Command-line interface | `tests/cli/` | Contract / integration | Installed command behavior, validation, discovery, and user-facing errors | Standard CI and package smoke test | 6 | 78 |
 | Concentration handling | `tests/concentrations/` | Unit / data contract | Chronicle loading and concentration-series behavior | Standard CI | 3 | 57 |
 | Configuration | `tests/config/` | Unit / contract | Validated models, runtime options, and portable path resolution | Standard CI | 4 | 125 |
 | Convolution | `tests/convolution/` | Analytical / scientific | Concentration convolution, numerical identities, settings, and tracer coupling | Standard CI | 7 | 363 |
@@ -31,7 +31,7 @@ the complete core node-ID list.
 | Examples and case studies | `tests/examples/` | Integration / golden | Runnable examples, helper contracts, reproduction modes, and accepted outputs | Standard CI | 18 | 59 |
 | Lumped-parameter models | `tests/lpm/` | Analytical / unit / golden | Distributions, moments, mixtures, registries, parameters, and generated values | Standard CI | 21 | 400 |
 | Ploemeur field case | `tests/ploemeur/` | Field integration / golden | Preparation, configuration, reference convolution, paths, and workflow outputs | Standard CI; selected extensive cases | 8 | 61 |
-| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 40 | 274 |
+| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 40 | 281 |
 | Environmental tracers | `tests/tracer/` | Scientific unit / contract | Decay, distributed inputs, tracer configuration, and public tracer behavior | Standard CI | 11 | 137 |
 | Installed workflows | `tests/workflows/` | Integration / contract | Plotting runtime and single-date workflow behavior | Standard CI and package smoke test | 12 | 89 |
 | TracerLPM cross-software validation | `validation/tracerlpm/` | Cross-software validation | Mappings, reference inputs, observations, pilots, comparisons, and summaries | TracerLPM validation job | 11 | 74 |
@@ -55,7 +55,7 @@ the complete core node-ID list.
 | `tests/calibration/test_lpm_parameter_snapshot.py` | Unit / scientific | LPM parameter snapshot within calibration and inference. | 1 | 0 |
 | `tests/calibration/test_mh_diagnostics.py` | Unit / scientific | Metropolis-Hastings diagnostics within calibration and inference. | 59 | 0 |
 | `tests/calibration/test_mh_pilot_results.py` | Unit / scientific | Metropolis-Hastings pilot results within calibration and inference. | 35 | 0 |
-| `tests/calibration/test_mh_proposals.py` | Unit / scientific | Metropolis-Hastings proposals within calibration and inference. | 9 | 0 |
+| `tests/calibration/test_mh_proposals.py` | Unit / scientific | Metropolis-Hastings proposals within calibration and inference. | 42 | 0 |
 | `tests/calibration/test_mh_result_validation_edges.py` | Unit / scientific | Metropolis-Hastings result validation edges within calibration and inference. | 22 | 0 |
 | `tests/calibration/test_mh_runner.py` | Unit / scientific | Metropolis-Hastings runner within calibration and inference. | 26 | 0 |
 | `tests/calibration/test_mh_runner_initialization.py` | Unit / scientific | Metropolis-Hastings runner initialization within calibration and inference. | 45 | 0 |
@@ -74,7 +74,7 @@ the complete core node-ID list.
 | `tests/calibration/test_target_signature.py` | Unit / scientific | Target signature within calibration and inference. | 3 | 0 |
 | `tests/cli/test_atomic_writes.py` | Contract / integration | Atomic writes within command-line interface. | 7 | 0 |
 | `tests/cli/test_cli.py` | Contract / integration | CLI within command-line interface. | 22 | 0 |
-| `tests/cli/test_cli_diagnostics.py` | Contract / integration | CLI diagnostics within command-line interface. | 17 | 0 |
+| `tests/cli/test_cli_diagnostics.py` | Contract / integration | CLI diagnostics within command-line interface. | 28 | 0 |
 | `tests/cli/test_cli_documentation.py` | Contract / integration | CLI documentation within command-line interface. | 14 | 0 |
 | `tests/cli/test_config_commands.py` | Contract / integration | Config commands within command-line interface. | 3 | 0 |
 | `tests/cli/test_stages_cli.py` | Contract / integration | Stages CLI within command-line interface. | 4 | 0 |
@@ -168,7 +168,7 @@ the complete core node-ID list.
 | `tests/scripts/maintenance/test_check_licensing.py` | Integration / reproducibility | Check licensing within scientific orchestration. | 4 | 0 |
 | `tests/scripts/maintenance/test_check_linkcheck_results.py` | Integration / reproducibility | Check linkcheck results within scientific orchestration. | 7 | 0 |
 | `tests/scripts/maintenance/test_generate_test_inventory.py` | Integration / reproducibility | Generate test inventory within scientific orchestration. | 1 | 0 |
-| `tests/scripts/maintenance/test_run_tests.py` | Integration / reproducibility | Run tests within scientific orchestration. | 12 | 0 |
+| `tests/scripts/maintenance/test_run_tests.py` | Integration / reproducibility | Run tests within scientific orchestration. | 13 | 0 |
 | `tests/scripts/qualification/test_benchmark_lpm_integration_regimes.py` | Integration / reproducibility | Benchmark LPM integration regimes within scientific orchestration. | 4 | 0 |
 | `tests/scripts/qualification/test_benchmark_mh_multiscale.py` | Integration / reproducibility | Benchmark Metropolis-Hastings multiscale within scientific orchestration. | 7 | 0 |
 | `tests/scripts/qualification/test_benchmark_shifted_exponential_discretization.py` | Extensive scientific | Benchmark shifted exponential discretization within scientific orchestration. | 10 | 1 |
@@ -178,7 +178,7 @@ the complete core node-ID list.
 | `tests/scripts/qualification/test_qualify_mh_proposals.py` | Integration / reproducibility | Qualify Metropolis-Hastings proposals within scientific orchestration. | 3 | 0 |
 | `tests/scripts/qualification/test_reconstruct_usgs_dimension_examples.py` | Integration / reproducibility | Reconstruct usgs dimension examples within scientific orchestration. | 6 | 0 |
 | `tests/scripts/qualification/test_run_calibration_benchmark.py` | Integration / reproducibility | Run calibration benchmark within scientific orchestration. | 1 | 0 |
-| `tests/scripts/qualification/test_run_usgs_tempered_campaign.py` | Integration / reproducibility | Run usgs tempered campaign within scientific orchestration. | 9 | 0 |
+| `tests/scripts/qualification/test_run_usgs_tempered_campaign.py` | Integration / reproducibility | Run usgs tempered campaign within scientific orchestration. | 15 | 0 |
 | `tests/scripts/release/test_campaign_promotion.py` | Integration / reproducibility | Campaign promotion within scientific orchestration. | 7 | 0 |
 | `tests/scripts/release/test_external_evidence.py` | Integration / reproducibility | External evidence within scientific orchestration. | 3 | 0 |
 | `tests/scripts/release/test_zenodo_bundle.py` | Integration / reproducibility | Zenodo bundle within scientific orchestration. | 6 | 0 |

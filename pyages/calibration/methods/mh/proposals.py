@@ -174,6 +174,20 @@ def _regularize_covariance(
     return (regularized + regularized.T) / 2.0
 
 
+def _validated_covariance(covariance: ArrayLike) -> np.ndarray:
+    """Return one owned, immutable covariance after shared validation."""
+    values = np.array(covariance, dtype=float, copy=True)
+    if values.ndim != 2 or values.shape[0] != values.shape[1]:
+        raise ValueError("proposal covariance must be a square matrix")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("proposal covariance must be finite")
+    if not np.allclose(values, values.T, rtol=1e-12, atol=1e-12):
+        raise ValueError("proposal covariance must be symmetric")
+    if np.any(np.linalg.eigvalsh(values) <= 0.0):
+        raise ValueError("proposal covariance must be positive definite")
+    return immutable_float_array(values)
+
+
 def regularize_empirical_covariance(
     samples: np.ndarray, relative_ridge: float = 1.0e-6
 ) -> np.ndarray:
@@ -217,15 +231,7 @@ class GaussianRandomWalk:
 
     def __post_init__(self) -> None:
         """Validate and copy the fixed proposal covariance."""
-        covariance = np.array(self.covariance, dtype=float, copy=True)
-        if covariance.ndim != 2 or covariance.shape[0] != covariance.shape[1]:
-            raise ValueError("proposal covariance must be a square matrix")
-        if not np.all(np.isfinite(covariance)):
-            raise ValueError("proposal covariance must be finite")
-        if not np.allclose(covariance, covariance.T, rtol=1e-12, atol=1e-12):
-            raise ValueError("proposal covariance must be symmetric")
-        if np.any(np.linalg.eigvalsh(covariance) <= 0.0):
-            raise ValueError("proposal covariance must be positive definite")
+        covariance = _validated_covariance(self.covariance)
         if self.coordinate_system not in {"native", "sum_difference", "scipy_ig"}:
             raise ValueError(
                 "coordinate_system must be 'native', 'sum_difference' or 'scipy_ig'"
@@ -234,7 +240,7 @@ class GaussianRandomWalk:
             raise ValueError("sum/difference proposals require a 2x2 covariance")
         if self.coordinate_system == "scipy_ig" and covariance.shape != (3, 3):
             raise ValueError("SciPy IG proposals require a 3x3 covariance")
-        object.__setattr__(self, "covariance", immutable_float_array(covariance))
+        object.__setattr__(self, "covariance", covariance)
 
     def __deepcopy__(self, _memo: dict[int, object]) -> "GaussianRandomWalk":
         """Return self because the proposal contains only immutable values."""
@@ -308,16 +314,7 @@ class TransformedGaussianRandomWalk:
 
     def __post_init__(self) -> None:
         """Validate and own the covariance used in transformed coordinates."""
-        covariance = np.array(self.covariance, dtype=float, copy=True)
-        if covariance.ndim != 2 or covariance.shape[0] != covariance.shape[1]:
-            raise ValueError("proposal covariance must be a square matrix")
-        if not np.all(np.isfinite(covariance)):
-            raise ValueError("proposal covariance must be finite")
-        if not np.allclose(covariance, covariance.T, rtol=1e-12, atol=1e-12):
-            raise ValueError("proposal covariance must be symmetric")
-        if np.any(np.linalg.eigvalsh(covariance) <= 0.0):
-            raise ValueError("proposal covariance must be positive definite")
-        object.__setattr__(self, "covariance", immutable_float_array(covariance))
+        object.__setattr__(self, "covariance", _validated_covariance(self.covariance))
 
     def draw(self, current: Sequence[float], rng: np.random.Generator) -> np.ndarray:
         """Draw a symmetric Gaussian increment in transformed coordinates."""
@@ -360,17 +357,9 @@ class MultiScaleGaussianRandomWalk:
 
     def __post_init__(self) -> None:
         """Validate, normalize only by contract, and own all numeric inputs."""
-        covariance = np.array(self.covariance, dtype=float, copy=True)
+        covariance = _validated_covariance(self.covariance)
         multipliers = np.array(self.step_size_multipliers, dtype=float, copy=True)
         probabilities = np.array(self.step_size_probabilities, dtype=float, copy=True)
-        if covariance.ndim != 2 or covariance.shape[0] != covariance.shape[1]:
-            raise ValueError("proposal covariance must be a square matrix")
-        if not np.all(np.isfinite(covariance)):
-            raise ValueError("proposal covariance must be finite")
-        if not np.allclose(covariance, covariance.T, rtol=1e-12, atol=1e-12):
-            raise ValueError("proposal covariance must be symmetric")
-        if np.any(np.linalg.eigvalsh(covariance) <= 0.0):
-            raise ValueError("proposal covariance must be positive definite")
         if multipliers.ndim != 1 or multipliers.size < 2:
             raise ValueError(
                 "multiple-step-size proposals require at least two multipliers"
@@ -387,7 +376,7 @@ class MultiScaleGaussianRandomWalk:
             float(np.sum(probabilities)), 1.0, rel_tol=0.0, abs_tol=1e-12
         ):
             raise ValueError("step-size probabilities must sum to one")
-        object.__setattr__(self, "covariance", immutable_float_array(covariance))
+        object.__setattr__(self, "covariance", covariance)
         object.__setattr__(
             self,
             "step_size_multipliers",

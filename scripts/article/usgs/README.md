@@ -182,6 +182,9 @@ python -m scripts.qualification.reconstruct_usgs_dimension_examples \
   --tempered-root /path/to/usgs_tempered_full_233 \
   --ess-root /path/to/usgs_tempered_ess_extension \
   --priority-root /path/to/usgs_tempered_priority_a_16 \
+  --recovery-root /path/to/usgs_tempered_recovery_likely_19 \
+  --recovery-root /path/to/usgs_tempered_recovery_pilot_23 \
+  --recovery-root /path/to/usgs_tempered_recovery_accessible_7 \
   --source /path/to/prepared_usgs_campaign \
   --output /path/to/usgs_tempered_full_233/objective_profiles_showcase_1d
 
@@ -192,6 +195,9 @@ python -m scripts.qualification.reconstruct_usgs_dimension_examples \
   --tempered-root /path/to/usgs_tempered_full_233 \
   --ess-root /path/to/usgs_tempered_ess_extension \
   --priority-root /path/to/usgs_tempered_priority_a_16 \
+  --recovery-root /path/to/usgs_tempered_recovery_likely_19 \
+  --recovery-root /path/to/usgs_tempered_recovery_pilot_23 \
+  --recovery-root /path/to/usgs_tempered_recovery_accessible_7 \
   --source /path/to/prepared_usgs_campaign \
   --output /path/to/usgs_tempered_full_233/objective_slices_showcase_3d
 ```
@@ -208,6 +214,9 @@ python -m scripts.qualification.reconstruct_usgs_dimension_examples \
   --tempered-root /path/to/usgs_tempered_full_233 \
   --ess-root /path/to/usgs_tempered_ess_extension \
   --priority-root /path/to/usgs_tempered_priority_a_16 \
+  --recovery-root /path/to/usgs_tempered_recovery_likely_19 \
+  --recovery-root /path/to/usgs_tempered_recovery_pilot_23 \
+  --recovery-root /path/to/usgs_tempered_recovery_accessible_7 \
   --source /path/to/prepared_usgs_campaign \
   --output /path/to/usgs_tempered_full_233/objective_slices_showcase_3d
 ```
@@ -219,11 +228,14 @@ python -m scripts.article.usgs.build_case_catalog \
   --tempered-root /path/to/usgs_tempered_full_233 \
   --ess-root /path/to/usgs_tempered_ess_extension \
   --priority-root /path/to/usgs_tempered_priority_a_16 \
+  --recovery-root /path/to/usgs_tempered_recovery_likely_19 \
+  --recovery-root /path/to/usgs_tempered_recovery_pilot_23 \
+  --recovery-root /path/to/usgs_tempered_recovery_accessible_7 \
   --output docs/studies/usgs-tracerlpm \
   --generated-on 2026-12-07
 ```
 
 The command checks the publication counts before writing: 900 deterministic
-cases, 705 standard posterior cases, 663 qualified posteriors and 42 cases not
+cases, 705 standard posterior cases, 690 qualified posteriors and 15 cases not
 qualified at the largest tested budget. A changed scientific campaign must
 update these registered expectations and the manuscript together.

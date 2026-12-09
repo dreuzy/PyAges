@@ -49,6 +49,7 @@ multichain-mh-refactoring-audit-2026-08-31
 multichain-mh-qualification-2026-08-31
 pyages-architecture-mh-audit-2026-09-01
 code_quality_audit_2026-09-02
+code_quality_followup_2026-12-09
 simplification_inheritance_aliases_2026-09-08
 article_diagnostic_migration_2026-11-28
 external_lpm_extension_audit_2026-11-28
@@ -56,4 +57,5 @@ external_comparison_bridge_boundary_2026-12-01
 usgs_exhaustive_campaign_handoff_2026-12-01
 tracerlpm_xll_rights_security_audit_2026-12-04
 usgs_remaining_42_recovery_campaign_2026-12-07
+usgs_hard_remaining_campaign_2026-12-08
 ```

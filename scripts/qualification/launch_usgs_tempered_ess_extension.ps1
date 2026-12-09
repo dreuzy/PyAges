@@ -19,8 +19,18 @@ param(
     [ValidateRange(6, 9)]
     [int]$Workers = 8,
 
-    [ValidateSet("ess_extension", "priority_a", "recovery_likely", "recovery_pilot")]
+    [ValidateSet(
+        "ess_extension",
+        "priority_a",
+        "recovery_accessible",
+        "recovery_hard",
+        "recovery_likely",
+        "recovery_pilot",
+        "recovery_promoted"
+    )]
     [string]$PlanSet = "ess_extension",
+
+    [string[]]$SkipQualifiedFrom = @(),
 
     [switch]$PrepareOnly
 )
@@ -58,6 +68,11 @@ function Format-NativeArgument {
 $pythonPath = Resolve-RequiredPath -Path $Python -Description "Python executable" -Leaf
 $campaignPath = Resolve-RequiredPath -Path $Campaign -Description "source campaign"
 $sourcePath = Resolve-RequiredPath -Path $Source -Description "prepared USGS source"
+$qualifiedRoots = @(
+    foreach ($root in $SkipQualifiedFrom) {
+        Resolve-RequiredPath -Path $root -Description "qualified-result root"
+    }
+)
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\..")).Path
 $runnerPath = Join-Path $PSScriptRoot "run_usgs_tempered_ess_extension.py"
 $outputPath = [System.IO.Path]::GetFullPath($Output)
@@ -78,6 +93,10 @@ $arguments = @(
     "--workers", $Workers.ToString(),
     "--plan-set", $PlanSet
 )
+foreach ($root in $qualifiedRoots) {
+    $arguments += "--skip-qualified-from"
+    $arguments += (Format-NativeArgument $root)
+}
 if ($PrepareOnly) {
     $arguments += "--prepare-only"
 }
@@ -96,6 +115,7 @@ $process = Start-Process `
     output = $outputPath
     workers = $Workers
     plan_set = $PlanSet
+    skip_qualified_from = $qualifiedRoots
     stdout = $stdoutPath
     stderr = $stderrPath
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputPath "launcher.json") -Encoding UTF8
