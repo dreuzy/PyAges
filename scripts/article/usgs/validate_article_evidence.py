@@ -226,6 +226,7 @@ def validate(catalog_root: Path) -> dict[str, Any]:  # noqa: C901
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Validate the checked-in USGS article evidence from the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog-root", type=Path, default=DEFAULT_CATALOG)
     parser.add_argument("--output", type=Path, required=True)

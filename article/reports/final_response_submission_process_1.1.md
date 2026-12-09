@@ -11,7 +11,7 @@ author comment (AC), ni joint au manuscrit.
 | --- | --- |
 | Revue | *Geoscientific Model Development* (GMD), discussion sur EGUsphere |
 | Manuscrit | `egusphere-2026-5201` |
-| Titre | *PyAges v1.0: an extensible Python toolkit for inferring groundwater transit-time distributions from environmental tracers* |
+| Titre | *PyAges v1.1: an extensible Python toolkit for inferring groundwater transit-time distributions from environmental tracers* |
 | Type | Model description paper |
 | Auteur de contact | Jean-Raynald de Dreuzy |
 | État | Discussion publique close ; phase de réponse finale ouverte |
@@ -70,7 +70,7 @@ RC concerné. Avant publication :
 - [ ] retirer tous les commentaires HTML internes, états de travail, décisions
   en attente, chemins locaux (notamment `C:\...`) et empreintes qui ne sont pas
   destinés au dossier public ;
-- [ ] vérifier la cohérence des versions (`v1.0` dans le titre éditorial,
+- [ ] vérifier la cohérence des versions (`v1.1` dans le titre éditorial,
   version de logiciel décrite dans la révision, nom du fichier et archive de
   reproductibilité) sans renommer rétroactivement les preuves figées ;
 - [ ] faire valider le texte final au nom de tous les coauteurs.

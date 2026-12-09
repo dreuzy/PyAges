@@ -77,9 +77,9 @@ directly:
   interfaces, and route from model definitions to inference.
 - The Discussion relates the formulation and modular design to controlled
   changes in scientific assumptions.
-- Sect. 2.2.3 reports 86.69% combined statement and branch coverage for the
-  archived release; the final tag and commit remain placeholders until the
-  revision archive is frozen.
+- Sect. 2.2.3 reports 86.68% combined statement and branch coverage for the
+  release-candidate commit, confirmed by GitHub Actions on Python 3.12; the
+  immutable `1.1.0rc2` tag identifies the archived source.
 - Appendix D and Table D1: compare the documented scope of the three tools.
 - The supporting evidence comprises 270 forward cases, 480 paired inversions,
   the L1/L2 sensitivity analysis, and case-level provenance.

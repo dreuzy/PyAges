@@ -243,6 +243,7 @@ def build(  # noqa: C901
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Build a validated article dependency transfer kit from the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workbook", type=Path, required=True)
     parser.add_argument("--xll", type=Path, required=True)

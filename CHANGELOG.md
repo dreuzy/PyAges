@@ -5,11 +5,11 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
-## 1.1.0rc2 - 2026-12-03
+## 1.1.0rc2 - 2026-12-09
 
-This is the current, not-yet-tagged second release candidate for PyAges 1.1.0.
-It contains only changes made after the immutable annotated `1.1.0rc1` tag at
-commit `af0c839c4441662b1e6ffb36be2d3b93a2faeeab`.
+This is the second release candidate for PyAges 1.1.0. It contains only changes
+made after the immutable annotated `1.1.0rc1` tag at commit
+`af0c839c4441662b1e6ffb36be2d3b93a2faeeab`.
 
 ### Added
 
