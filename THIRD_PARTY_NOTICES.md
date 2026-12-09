@@ -10,7 +10,7 @@ shipped with the exact package artifact being redistributed.
 This audit records the direct dependency versions qualified in
 `install/constraints.txt`, the packaging tools qualified in
 `install/bootstrap-constraints.txt`, and the NuGet versions declared in project
-files on 27 November 2026. The dependency declarations in `pyproject.toml`,
+files on 2 December 2026. The dependency declarations in `pyproject.toml`,
 .NET project files, and the upstream package artifacts remain authoritative.
 
 | Dependency | Qualified version | Upstream licence metadata |
@@ -27,7 +27,7 @@ files on 27 November 2026. The dependency declarations in `pyproject.toml`,
 | `pip-audit` | `2.10.1` | Apache-2.0 |
 | `pytest` | `9.2.0` | MIT |
 | `pytest-cov` | `7.1.0` | MIT |
-| `pyright` | `1.1.411` | MIT |
+| `pyright` | `1.1.414` | MIT |
 | `ruff` | `0.17.6` | MIT |
 | `twine` | `7.0.0` | Apache-2.0 |
 | `sphinx` | `9.1.1` | BSD-2-Clause |
