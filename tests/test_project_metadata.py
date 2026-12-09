@@ -267,6 +267,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "run_ploemeur_uncertainty_sensitivity.py",
             "run_remaining_non_ploemeur_simulations.py",
             "run_tracerlpm_article_campaign.py",
+            "smoke_tracerlpm_runtime.py",
             "update_manuscript_figures.py",
             "verify_forward.py",
         },
@@ -298,6 +299,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
         },
         "release": {
             "build_article_package.py",
+            "build_article_transfer_kit.py",
             "build_reproduction_archive.py",
             "build_zenodo_bundle.py",
             "promote_article_campaign.py",
@@ -372,6 +374,7 @@ def test_script_tests_mirror_entrypoint_families():
             "test_remaining_non_ploemeur_simulations.py",
             "test_reproduce_manuscript_figure2.py",
             "test_shifted_exponential_geometry.py",
+            "test_tracerlpm_smoke.py",
         },
         "qualification": {
             "test_benchmark_lpm_integration_regimes.py",
@@ -386,6 +389,7 @@ def test_script_tests_mirror_entrypoint_families():
             "test_run_usgs_tempered_campaign.py",
         },
         "release": {
+            "test_article_transfer_kit.py",
             "test_campaign_promotion.py",
             "test_external_evidence.py",
             "test_zenodo_bundle.py",

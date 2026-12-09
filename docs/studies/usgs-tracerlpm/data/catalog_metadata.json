@@ -3,8 +3,8 @@
     "deterministic_cases": 900,
     "historical_compatibility_without_standard_mcmc": 195,
     "missing_final_chain_sets": 0,
-    "not_qualified": 15,
-    "qualified": 690,
+    "not_qualified": 0,
+    "qualified": 705,
     "reader_facing_pages": 9,
     "standard_mcmc_cases": 705,
     "summary_figure_cases": 19,
@@ -15,7 +15,7 @@
     },
     "unavailable_individual_targets": 238
   },
-  "generated_on": "2026-12-08",
+  "generated_on": "2026-12-09",
   "missing_final_chain_cases": [],
   "schema_version": 2,
   "sources": {
@@ -39,6 +39,23 @@
         "progress_sha256": "C2C6C113717DE127FB4A02318A17760BB43D88FEF3EA3E06B56096B2382F9C28",
         "protocol_sha256": "47A3B42526631B90F166E5546BCD91F49C85ED4A7E50D18AAE575C6E3EEF7038",
         "root": "usgs_tempered_recovery_accessible_7_20261208"
+      },
+      {
+        "progress_sha256": "F69D7246E7E664D9C3D6AA8AB22498EE87681B67AF8CB730175BB05D5235DBF3",
+        "protocol_sha256": "C4882436DFA7CBD65F7A65CBEAAD352AC47BF524073E61FE12BEE862143A3C20",
+        "root": "usgs_tempered_recovery_promoted_7_20261208"
+      },
+      {
+        "progress_sha256": "7FB8D8156B16F51896C6CAAF6B38B7EEFBEE98EE231F8CC5435A48E3A6CA3B13",
+        "protocol_sha256": "1BFB55377B358A3F52B6BC209C0F98AA54299183E27B2F043E657ED6E4E380DC",
+        "root": "usgs_tempered_recovery_hard_remaining_20261208"
+      },
+      {
+        "completion_marker_sha256": "E7D52FE56740F70BF8A3EB79F21930B723C9FE20F4A3DB8CA4BC0716DD7CA301",
+        "final_summary_sha256": "A461AD413FFA46907ACDF0CB982B058A20612CA35D34FF61929CA8A49B17B2BC",
+        "progress_sha256": "2A7E91A05D573574FDA1122EFF9CA994C68084D8F88C2E38A4226C3DB6DB83DA",
+        "protocol_sha256": "F261C128FF2E5410ACB0CE644A97AD088185AE080D89415CB1D51CF3F43EE6F2",
+        "root": "usgs_tempered_hpaqp71_warm_extension_20261209"
       }
     ],
     "tempered_protocol_sha256": "17EB6EA8B7A2A6CE15AC74BBADB59289FE03BEC54BB6C11C78C278E2B6D28C1A",

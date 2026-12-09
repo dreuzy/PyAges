@@ -33,6 +33,31 @@ python -m scripts.article.reproduce_article run --output <campaign-dir> --profil
 python -m scripts.article.reproduce_article validate --output <campaign-dir> --profile publication-1.1 --identity pretag-candidate
 ```
 
+Pour préparer l'autre ordinateur sans recopier manuellement les dépendances,
+construire d'abord un kit d'actifs hors du dépôt :
+
+```powershell
+.\scripts\windows\prepare_article_transfer.ps1 `
+  -DreamArchive C:\pyages-runs\release-evidence\pyages-dreamzs-mh-rc1-m2-evidence-20261130.zip `
+  -OutputDirectory C:\pyages-runs\article-transfer-kit `
+  -ZipOutput C:\pyages-runs\article-transfer-kit.zip
+```
+
+Après clonage du même commit sur la machine cible, une seule commande vérifie
+le kit, copie les fichiers ignorés par Git, crée l'environnement Conda, installe
+PyAges, exécute le smoke TracerLPM puis le préflight :
+
+```powershell
+.\scripts\windows\bootstrap_article_machine.ps1 `
+  -AssetsPath D:\transfert\article-transfer-kit.zip `
+  -CampaignDirectory D:\pyages-runs\article-1.1
+```
+
+Le bootstrap ne lance jamais la campagne longue. Il refuse un fichier existant
+dont l'empreinte diffère. Excel desktop 64 bits, Conda/Miniforge et le SDK .NET
+8 doivent être installés au préalable ; le runner active ensuite Solver et
+charge directement le XLL qualifié.
+
 Le profil complet est conditionnellement portable, pas autonome : l'ordinateur
 de reprise doit être sous Windows avec Excel desktop 64 bits, Solver et .NET 8,
 et recevoir séparément le classeur quatre-traceurs qualifié, le XLL TracerLPM
@@ -43,10 +68,13 @@ manuelle du XLL dans Excel n'est nécessaire, car le runner le charge depuis
 `validation/tracerlpm/config/runner-config.article.example.yaml` vers un fichier
 `*.local.yaml`, conserver les chemins relatifs proposés, puis fournir ce fichier
 avec `--tracerlpm-config`. Le préflight contrôle les empreintes du classeur, du
-XLL et de l'archive DREAM avant tout calcul long. Tant que
-`article/external_evidence.yaml` reste à `pending-final-archive`, le profil
-`publication-1.1` complet doit échouer au préflight ; les sous-ensembles qui ne
-sélectionnent pas `dream_validate` restent exécutables.
+XLL et de l'archive DREAM avant tout calcul long. L'étape
+`tracerlpm_smoke` ouvre ensuite le classeur, charge le XLL exact et exécute un
+cas forward compatible avec le classeur quatre-traceurs avant la campagne
+Excel complète. Tant que
+`article/external_evidence.yaml` est à `frozen-awaiting-persistent-url` : le
+profil `publication-1.1` est exécutable pour une campagne candidate avec le ZIP
+figé, tandis que la release finale attend encore son URL pérenne ou son DOI.
 
 Ce parcours est la référence pour une nouvelle archive GMD. Il ne dépend pas
 des anciens dossiers `results/HYP-26-0172`; ceux-ci ne servent, le cas échéant,
@@ -61,8 +89,9 @@ développement et ne doivent jamais être utilisés pour le dépôt final.
 Le préflight exige également `PYTHONNOUSERSITE=1` afin qu'aucun paquet Python
 installé au niveau utilisateur ne puisse masquer l'environnement qualifié.
 
-Le protocole détaillé 1.1, les quatre contrats USGS, la preuve DREAM externe et
-la structure modulaire des archives sont décrits dans
+Le protocole détaillé 1.1, les contrats USGS portables et le contrat compact de
+la preuve article 900/705, la preuve DREAM externe et la structure modulaire
+des archives sont décrits dans
 [`REPRODUCTION_1_1.md`](REPRODUCTION_1_1.md).
 
 | Manuscript section | Case | Main output | Reproduce |

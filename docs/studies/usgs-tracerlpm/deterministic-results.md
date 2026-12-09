@@ -34,28 +34,28 @@ Boundary contact is recorded for 168 cases.
 
 | Study area | Deterministic | Posterior | Qualified |
 |---|---|---|---|
-| BISCPAS1 | 40 | 38 | 37 |
+| BISCPAS1 | 40 | 38 | 38 |
 | BNRCPAS1 | 8 | 5 | 5 |
 | BNRFPAS1 | 41 | 40 | 40 |
-| CACBPAS1 | 15 | 9 | 8 |
+| CACBPAS1 | 15 | 9 | 9 |
 | CLOWPAS1 | 58 | 53 | 53 |
 | CLPTPAS1 | 16 | 16 | 16 |
-| CMORPAS1 | 52 | 49 | 47 |
+| CMORPAS1 | 52 | 49 | 49 |
 | COPLPAS1 | 31 | 27 | 27 |
 | CVALPAS1 | 21 | 11 | 11 |
 | EDCBPAS1 | 2 | 2 | 2 |
 | EDTRPAS1 | 48 | 19 | 19 |
-| FLORPAS1 | 57 | 41 | 40 |
+| FLORPAS1 | 57 | 41 | 41 |
 | GLACPAS1 | 89 | 67 | 67 |
-| HPAQPAS1 | 31 | 31 | 28 |
+| HPAQPAS1 | 31 | 31 | 31 |
 | METXPAS1 | 80 | 71 | 71 |
 | NACPPASG | 42 | 42 | 42 |
 | NACPPASGA | 4 | 0 | 0 |
 | NACPPASGB | 9 | 0 | 0 |
 | OZRKPAS1 | 55 | 48 | 48 |
-| PDBRPAS1 | 56 | 53 | 47 |
+| PDBRPAS1 | 56 | 53 | 53 |
 | RGAQPAS1 | 36 | 32 | 32 |
-| SECPPASG | 40 | 40 | 39 |
+| SECPPASG | 40 | 40 | 40 |
 | SECPPASG-BW | 5 | 0 | 0 |
 | SECPPASG-C | 10 | 0 | 0 |
 | VRPDPAS1 | 54 | 11 | 11 |

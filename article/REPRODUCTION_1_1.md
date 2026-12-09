@@ -11,8 +11,9 @@ Le tag annoté `1.1.0rc1` est déjà publié ; il identifie uniquement le commit
 Les profils sont définis dans `article/reproduction_profiles.yaml` :
 
 - `core-1.0.2` conserve l'ordre des neuf étapes historiques ;
-- `publication-1.1` ajoute les analyses reviewer, la campagne USGS portable et
-  la validation de la preuve DREAM externe ;
+- `publication-1.1` ajoute les analyses reviewer, un smoke test TracerLPM/Excel
+  avant la campagne longue, la campagne USGS portable, la validation de la
+  preuve article USGS 900/705 et celle de la preuve DREAM externe ;
 - `postprocess-1.1` permet de reconstruire les produits dérivés à partir de
   campagnes numériques déjà terminées.
 
@@ -62,6 +63,18 @@ python -m scripts.article.reproduce_article validate `
 pour chaque étape la commande, le commit, le composant, la durée et les sorties
 attendues.
 
+### Amorçage d'une nouvelle machine
+
+Le kit de transfert contient uniquement les dépendances externes hash-lockées,
+pas une seconde copie du dépôt. Le construire sur la machine source avec
+`scripts/windows/prepare_article_transfer.ps1`, transférer son ZIP, puis lancer
+`scripts/windows/bootstrap_article_machine.ps1` depuis le checkout correspondant.
+Le manifeste du kit lie le classeur, le XLL, DREAM, la configuration locale,
+`install/environment.yml` et les registres du dépôt par SHA-256. Le bootstrap
+refuse les chemins sortant du kit, n'écrase jamais un actif différent et
+s'arrête après le smoke et le préflight. La campagne longue reste une décision
+séparée, lancée avec `scripts/windows/reproduce_article.ps1`.
+
 Le profil complet exige Windows, Excel desktop 64 bits avec Solver, le SDK
 .NET 8, le classeur quatre-traceurs qualifié et le XLL TracerLPM. Ces deux
 fichiers restent externes à Git. Depuis la racine du dépôt, les placer sous
@@ -77,6 +90,14 @@ l'archive scientifique extraite, le classeur et le XLL sont rangés sous
 `external/tracerlpm/` et sa configuration d'exemple utilise des chemins
 relatifs à la racine de l'archive.
 
+L'étape `tracerlpm_smoke` précède la campagne longue. Elle ouvre une instance
+Excel isolée, charge le XLL enregistré dans la configuration et exécute le cas
+forward quatre-traceurs de
+`validation/tracerlpm/samples/cases-four-tracer.yaml`. Son contrat
+enregistre les empreintes du classeur, du XLL, du cas, du runner et du résultat.
+Le solveur reste exercé par la campagne TracerLPM qui suit ; le smoke ne prétend
+pas constituer une inversion.
+
 ## Contrats USGS
 
 L'interface stable est :
@@ -88,7 +109,8 @@ python -m scripts.article.usgs assemble --campaign <usgs-dir>
 python -m scripts.article.usgs validate --campaign <usgs-dir>
 ```
 
-Le profil consomme exactement quatre manifestes sémantiques :
+La campagne portable 1 138 cas consomme exactement quatre manifestes
+sémantiques :
 
 1. `prepared_inputs_manifest.json` ;
 2. `run_contract.json` ;
@@ -99,6 +121,18 @@ Les dates, durées et informations de machine sont séparées dans les fichiers
 `*_execution.json`. Les quatre contrats ci-dessus sont copiés dans le paquet
 éditorial et les résultats complets, y compris les états MCMC retenus, restent
 dans l'archive scientifique.
+
+La preuve historique utilisée dans l'article est distincte : elle couvre les
+900 comparaisons déterministes, dont 705 cas avec postérieurs standards. Le
+catalogue compact versionné sous `docs/studies/usgs-tracerlpm/data/` enregistre
+désormais 705 cas qualifiés et aucun non qualifié. L'étape
+`usgs_article_validate` ne relance pas les anciens arbres de récupération : elle
+contrôle les populations, les clés, les sources de chaînes, les affirmations du
+rapport et leurs SHA-256, puis écrit
+`usgs/article_evidence/article_evidence_contract.json`. Les chaînes brutes et
+les grilles de reconstruction restent dans l'archive scientifique immuable. La
+campagne portable ci-dessus est la voie à recalculer sur une nouvelle machine ;
+le contrat 900/705 est la vérification figée des résultats historiques cités.
 
 ## Preuve DREAM externe
 
@@ -115,9 +149,10 @@ python -m scripts.release.validate_external_evidence `
   --output <dream-validation.json>
 ```
 
-Le validateur ne décompresse pas et n'exécute jamais l'archive. Le registre est
-actuellement `pending-final-archive` : une campagne complète doit donc attendre
-que le nom, la taille et le SHA-256 définitifs soient renseignés.
+Le validateur ne décompresse pas et n'exécute jamais l'archive. Le nom, la
+taille et le SHA-256 du ZIP sont figés dans le registre ; son statut
+`frozen-awaiting-persistent-url` autorise les campagnes candidates mais pas la
+release finale, qui exige encore l'URL pérenne ou le DOI du dépôt.
 Le préflight du profil complet applique ce contrôle immédiatement : il faut lui
 passer aussi `--dream-archive`, et non attendre l'étape `dream_validate` après
 les calculs numériques.
@@ -125,8 +160,9 @@ les calculs numériques.
 ## Paquet, archive et bundle modulaire
 
 Le registre `article/publication_artifacts.yaml` sélectionne les produits
-reviewer et les quatre contrats USGS qui rejoignent le paquet éditorial. Le
-constructeur d'archive conserve la campagne complète et le snapshot source.
+reviewer, le smoke TracerLPM, les quatre contrats USGS portables et le contrat
+compact 900/705 qui rejoignent le paquet éditorial. Le constructeur d'archive
+conserve la campagne complète et le snapshot source.
 
 Pour un transfert entre ordinateurs ou un dépôt Zenodo, le layout recommandé
 est `modular` :

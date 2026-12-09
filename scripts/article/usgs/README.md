@@ -77,7 +77,8 @@ valid completed campaign.
 `run_legacy_compatibility_mcmc.py` is a separate audit extension for 195
 corrected historical-compatibility cases. It is not exposed by the stable
 `python -m scripts.article.usgs` interface and is not a stage of
-`publication-1.1`.
+the portable lifecycle. `publication-1.1` validates its frozen article output
+with `usgs_article_validate`; it does not replay the external recovery trees.
 
 ## Consolidated deterministic comparison
 
@@ -185,6 +186,9 @@ python -m scripts.qualification.reconstruct_usgs_dimension_examples \
   --recovery-root /path/to/usgs_tempered_recovery_likely_19 \
   --recovery-root /path/to/usgs_tempered_recovery_pilot_23 \
   --recovery-root /path/to/usgs_tempered_recovery_accessible_7 \
+  --recovery-root /path/to/usgs_tempered_recovery_promoted_7 \
+  --recovery-root /path/to/usgs_tempered_recovery_hard_remaining \
+  --recovery-root /path/to/usgs_tempered_hpaqp71_warm_extension \
   --source /path/to/prepared_usgs_campaign \
   --output /path/to/usgs_tempered_full_233/objective_profiles_showcase_1d
 
@@ -198,6 +202,9 @@ python -m scripts.qualification.reconstruct_usgs_dimension_examples \
   --recovery-root /path/to/usgs_tempered_recovery_likely_19 \
   --recovery-root /path/to/usgs_tempered_recovery_pilot_23 \
   --recovery-root /path/to/usgs_tempered_recovery_accessible_7 \
+  --recovery-root /path/to/usgs_tempered_recovery_promoted_7 \
+  --recovery-root /path/to/usgs_tempered_recovery_hard_remaining \
+  --recovery-root /path/to/usgs_tempered_hpaqp71_warm_extension \
   --source /path/to/prepared_usgs_campaign \
   --output /path/to/usgs_tempered_full_233/objective_slices_showcase_3d
 ```
@@ -217,6 +224,9 @@ python -m scripts.qualification.reconstruct_usgs_dimension_examples \
   --recovery-root /path/to/usgs_tempered_recovery_likely_19 \
   --recovery-root /path/to/usgs_tempered_recovery_pilot_23 \
   --recovery-root /path/to/usgs_tempered_recovery_accessible_7 \
+  --recovery-root /path/to/usgs_tempered_recovery_promoted_7 \
+  --recovery-root /path/to/usgs_tempered_recovery_hard_remaining \
+  --recovery-root /path/to/usgs_tempered_hpaqp71_warm_extension \
   --source /path/to/prepared_usgs_campaign \
   --output /path/to/usgs_tempered_full_233/objective_slices_showcase_3d
 ```
@@ -231,11 +241,26 @@ python -m scripts.article.usgs.build_case_catalog \
   --recovery-root /path/to/usgs_tempered_recovery_likely_19 \
   --recovery-root /path/to/usgs_tempered_recovery_pilot_23 \
   --recovery-root /path/to/usgs_tempered_recovery_accessible_7 \
+  --recovery-root /path/to/usgs_tempered_recovery_promoted_7 \
+  --recovery-root /path/to/usgs_tempered_recovery_hard_remaining \
+  --recovery-root /path/to/usgs_tempered_hpaqp71_warm_extension \
   --output docs/studies/usgs-tracerlpm \
-  --generated-on 2026-12-07
+  --generated-on 2026-12-09
 ```
 
 The command checks the publication counts before writing: 900 deterministic
-cases, 705 standard posterior cases, 690 qualified posteriors and 15 cases not
-qualified at the largest tested budget. A changed scientific campaign must
-update these registered expectations and the manuscript together.
+cases and 705 standard posterior cases, all qualified after the registered
+targeted extensions. A changed scientific campaign must update these registered
+expectations and the manuscript together.
+
+The repository copy is checked without external raw chains by:
+
+```console
+python -m scripts.article.usgs.validate_article_evidence \
+  --output /path/to/article_evidence_contract.json
+```
+
+This validator requires the 900/705 populations, the 705 qualified cases, the
+registered warm-restart source and the matching reader-facing report. It hashes
+the compact catalogue and metadata for packaging; it is a frozen-evidence check,
+not a substitute for archiving the raw retained chains.

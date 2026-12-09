@@ -49,12 +49,13 @@ it does not replace hydrological interpretation or convergence review.
 
 | Campaign or stage family | Principal module | Hydrological purpose |
 | --- | --- | --- |
-| `forward`, `tracerlpm` | `validation.tracerlpm.benchmark.scripts.compare_pyages`, `run_tracerlpm_article_campaign.py` | Compare tracer convolution results with an independent forward calculation and with TracerLPM |
+| `forward`, `tracerlpm_smoke`, `tracerlpm` | `validation.tracerlpm.benchmark.scripts.compare_pyages`, `smoke_tracerlpm_runtime.py`, `run_tracerlpm_article_campaign.py` | Compare tracer convolution results, exercise the qualified four-tracer Excel/XLL path on one official workbook sample, then run the complete TracerLPM campaign |
 | `objective_*` | TracerLPM benchmark modules under `validation/` | Test whether L1 or L2 objective choice changes the inferred groundwater-age solution |
 | `shifted_exponential`, `shifted_geometry`, `shifted_discretization` | `run_final_shifted_exponential.py` and `postprocess_shifted_exponential_*.py` | Recover mean transit time and the young-water delay, then test posterior geometry and time discretization |
 | `holten_h4`, `holten_prior` | `run_final_holten_h4.py`, `run_holten_prior_robustness.py` | Infer four age fractions from complementary tracers and quantify sensitivity to the compositional prior |
 | `ploemeur_shifted`, `ploemeur_ig`, `ploemeur_uncertainty` | `run_ploemeur_*.py` | Compare transit-time models and observational-error assumptions for the Ploemeur wells |
 | `usgs_*` | `scripts.article.usgs` | Reconstruct and run the USGS/TracerLPM groundwater-age database through a portable, contract-based workflow |
+| `usgs_article_validate` | `scripts.article.usgs.validate_article_evidence` | Validate the checked-in 900-case catalogue and the 705/705 qualified posterior evidence used by the article without replaying historical recovery trees |
 | `dream_validate` | `scripts.release.validate_external_evidence` | Verify the identity and checksum of the separately produced DREAM comparison |
 | `package`, `archive` | release builders under `scripts/release/` | Freeze the traceable editorial package and scientific archive |
 
@@ -73,7 +74,13 @@ histories.
 
 The separate `run_legacy_compatibility_mcmc.py` extension reruns 195 corrected
 historical-compatibility cases. It is an audit campaign, not one of the four
-stable `usgs_*` stages and not currently part of `publication-1.1`.
+stable portable `usgs_*` stages. The `publication-1.1` profile instead runs
+`usgs_article_validate`, which checks the frozen article catalogue: 900
+deterministic cases, 705 standard posterior cases, 705 qualified and zero
+unqualified. It records file hashes and source selection in a compact contract.
+This verifies the historical article evidence but does not claim to regenerate
+its external recovery trees; a new computer reruns the separate portable
+1,138-case campaign.
 
 A new complete MCMC calculation is not needed merely to check that the
 programmed route still exists. Use three levels of evidence:

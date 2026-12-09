@@ -5,6 +5,14 @@ schema_version: 1
 # adds the 1.1 reviewer and USGS components without pretending that the full
 # campaign tree is a publication-facing package.
 components:
+  tracerlpm-runtime:
+    artifacts:
+      - id: tracerlpm_runtime_smoke_contract
+        source: tracerlpm_smoke/smoke_contract.json
+        destination: provenance/source_manifests/tracerlpm_runtime_smoke.json
+        category: provenance
+        description: Functional Excel, macro, ActiveX and exact-XLL smoke contract.
+
   objective-l1-l2:
     artifacts:
       - id: objective_paired_results
@@ -99,6 +107,34 @@ components:
         destination: provenance/source_manifests/usgs_validation.json
         category: provenance
         description: Portable USGS campaign validation contract.
+
+  usgs-article-evidence:
+    artifacts:
+      - id: usgs_article_evidence_contract
+        source: usgs/article_evidence/article_evidence_contract.json
+        destination: provenance/source_manifests/usgs_article_evidence.json
+        category: provenance
+        description: Semantic validation of the article's 900-case and 705-posterior evidence.
+      - id: usgs_article_catalog_metadata
+        repository_source: docs/studies/usgs-tracerlpm/data/catalog_metadata.json
+        destination: tables/usgs_article_catalog_metadata.json
+        category: table
+        description: Counts and source hashes for the final 705-of-705 posterior catalogue.
+      - id: usgs_article_case_catalog_csv
+        repository_source: docs/studies/usgs-tracerlpm/data/case_catalog.csv
+        destination: supporting_data/usgs_article_case_catalog.csv
+        category: supporting_data
+        description: Compact reader-facing table for all 900 deterministic cases.
+      - id: usgs_article_case_catalog_jsonl
+        repository_source: docs/studies/usgs-tracerlpm/data/case_catalog.jsonl
+        destination: supporting_data/usgs_article_case_catalog.jsonl
+        category: supporting_data
+        description: Complete structured evidence for the 900 cases and 705 posteriors.
+      - id: usgs_article_posterior_report
+        repository_source: docs/studies/usgs-tracerlpm/posterior-results.md
+        destination: reports/usgs_posterior_results.md
+        category: report
+        description: Final posterior qualification summary, including the warm restart.
 
   dream-external:
     artifacts:

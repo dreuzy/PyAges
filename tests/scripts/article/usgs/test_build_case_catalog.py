@@ -16,11 +16,94 @@ from scripts.article.usgs.build_case_catalog import (
     _case_studies_markdown,
     _copy_figures,
     _excluded_markdown,
+    _extension_sources,
     _index_markdown,
     _interactive_3d_markup,
     _load_interactive_payloads,
     _public_unavailable_ledger,
 )
+from scripts.article.usgs.validate_article_evidence import DEFAULT_CATALOG
+from scripts.article.usgs.validate_article_evidence import (
+    validate as validate_article_evidence,
+)
+
+
+def test_warm_extension_replaces_one_case_with_combined_qualified_chains(
+    tmp_path,
+) -> None:
+    root = tmp_path / "warm"
+    root.mkdir()
+    progress = {
+        "status": "qualified",
+        "candidate_key": "HPAQPAS1-71__L1163",
+        "qualified_usgs": True,
+    }
+    final = {
+        **progress,
+        "max_rhat": 1.030948,
+        "min_bulk_ess": 202.725,
+        "min_tail_ess": 973.405,
+        "retained_draws_per_chain": 80_003,
+    }
+    (root / "progress.json").write_text(json.dumps(progress), encoding="utf-8")
+    (root / "final_summary.json").write_text(json.dumps(final), encoding="utf-8")
+    (root / "protocol.json").write_text(
+        json.dumps({"candidate_key": "HPAQPAS1-71__L1163", "ensembles": 6}),
+        encoding="utf-8",
+    )
+    (root / "COMPLETE.marker").write_text("status=qualified\n", encoding="utf-8")
+    for ensemble in range(1, 7):
+        chain = (
+            root
+            / "combined"
+            / "runs"
+            / "HPAQPAS1-71__L1163"
+            / f"ensemble_{ensemble:03d}"
+            / "cold_chain.csv.gz"
+        )
+        chain.parent.mkdir(parents=True)
+        chain.write_bytes(b"chain")
+
+    sources = _extension_sources(root, "targeted recovery campaign")
+
+    source = sources["HPAQPAS1-71__L1163"]
+    assert source["stage"] == "warm-restart tempered extension"
+    assert source["algorithm"] == "adaptive parallel tempering warm restart"
+    assert source["qualified"] is True
+    assert source["samples_per_ensemble"] == 80_003
+    assert len(source["chain_files"]) == 6
+
+
+def test_warm_extension_rejects_non_terminal_progress(tmp_path) -> None:
+    root = tmp_path / "warm"
+    root.mkdir()
+    (root / "progress.json").write_text(
+        json.dumps(
+            {
+                "status": "running",
+                "candidate_key": "HPAQPAS1-71__L1163",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="not complete and qualified"):
+        _extension_sources(root, "targeted recovery campaign")
+
+
+def test_checked_in_article_catalog_is_the_final_705_of_705_contract() -> None:
+    report = validate_article_evidence(DEFAULT_CATALOG)
+
+    assert report["status"] == "valid", report["errors"]
+    assert report["counts"] == {
+        "deterministic_cases": 900,
+        "standard_mcmc_cases": 705,
+        "qualified": 705,
+        "not_qualified": 0,
+        "historical_compatibility_without_standard_mcmc": 195,
+        "missing_final_chain_sets": 0,
+        "warm_restart_cases": ["HPAQPAS1-71__L1163"],
+    }
 
 
 def test_public_unavailable_ledger_drops_machine_local_case_paths() -> None:

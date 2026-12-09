@@ -53,6 +53,41 @@ def test_forward_stage_uses_the_versioned_qualification_config(tmp_path):
     )
 
 
+def test_publication_profile_runs_tracerlpm_functional_smoke_before_campaign(
+    tmp_path,
+):
+    tracer_config = tmp_path / "tracerlpm.yaml"
+    stages = reproduce_article._stage_map(
+        tmp_path,
+        workers=1,
+        tracer_config=tracer_config,
+        allow_dirty=False,
+        profile="publication-1.1",
+        identity="pretag-candidate",
+    )
+
+    selected = reproduce_article._profile_stages("publication-1.1")
+    assert selected.index("tracerlpm_smoke") < selected.index("tracerlpm")
+    smoke = stages["tracerlpm_smoke"]
+    assert smoke.component == "tracerlpm-runtime"
+    assert smoke.command[:3] == (
+        reproduce_article.sys.executable,
+        "-m",
+        "scripts.article.smoke_tracerlpm_runtime",
+    )
+    assert smoke.command[smoke.command.index("--config") + 1] == str(tracer_config)
+    assert smoke.expected == (tmp_path / "tracerlpm_smoke/smoke_contract.json",)
+
+    smoke_cases = reproduce_article.ROOT / (
+        "validation/tracerlpm/samples/cases-four-tracer.yaml"
+    )
+    payload = reproduce_article.yaml.safe_load(smoke_cases.read_text(encoding="utf-8"))
+    assert payload[0]["x_axis"] == "CFC-11"
+    assert payload[0]["y_axis"] == "SF6"
+    assert len(payload[0]["expected_model1_sha256"]) == 64
+    assert len(payload[0]["expected_model2_sha256"]) == 64
+
+
 def test_archive_stage_requires_the_exact_release_tag(tmp_path):
     stages = reproduce_article._stage_map(
         tmp_path,
@@ -107,6 +142,34 @@ def test_publication_profile_consumes_the_four_stable_usgs_contracts(tmp_path):
             tmp_path / "usgs"
         )
     assert stages["usgs_validate"].command[-2:] == ("--level", "publication")
+
+
+def test_publication_profile_validates_the_article_specific_usgs_catalog(tmp_path):
+    stages = reproduce_article._stage_map(
+        tmp_path,
+        workers=3,
+        tracer_config=tmp_path / "tracerlpm.yaml",
+        allow_dirty=False,
+        profile="publication-1.1",
+        identity="pretag-candidate",
+    )
+
+    stage = stages["usgs_article_validate"]
+    assert stage.component == "usgs-article-evidence"
+    assert stage.command[:3] == (
+        reproduce_article.sys.executable,
+        "-m",
+        "scripts.article.usgs.validate_article_evidence",
+    )
+    assert stage.command[stage.command.index("--catalog-root") + 1] == str(
+        reproduce_article.ROOT / "docs/studies/usgs-tracerlpm"
+    )
+    assert stage.expected == (
+        tmp_path / "usgs/article_evidence/article_evidence_contract.json",
+    )
+    assert "usgs_article_validate" in reproduce_article._profile_stages(
+        "publication-1.1"
+    )
 
 
 def test_pretag_candidate_does_not_require_a_git_tag(monkeypatch):
@@ -200,6 +263,27 @@ def test_reproduction_environment_rejects_enabled_user_site(monkeypatch):
         "Python user-site packages are enabled; set PYTHONNOUSERSITE=1 before "
         "launching the article campaign"
     ) in errors
+
+
+def test_ploemeur_ig_stage_rejects_ambient_protocol_overrides(monkeypatch, tmp_path):
+    stages = reproduce_article._stage_map(
+        tmp_path,
+        workers=1,
+        tracer_config=tmp_path / "tracerlpm.yaml",
+        allow_dirty=False,
+        profile="publication-1.1",
+        identity="pretag-candidate",
+    )
+    variable = "PYAGES_PLOEMEUR_IG_PRODUCTION_STEPS"
+    monkeypatch.setenv(variable, "20")
+
+    errors = reproduce_article._check_parameter_overrides(stages, ("ploemeur_ig",))
+
+    assert errors == [
+        "stage ploemeur_ig forbids ambient parameter override "
+        f"{variable}; remove it before running the article campaign"
+    ]
+    assert reproduce_article._check_parameter_overrides(stages, ("forward",)) == []
 
 
 def test_dream_evidence_is_rejected_by_preflight_before_long_stages():

@@ -49,14 +49,14 @@ wrapper so that published invocations continue to work.
 
 | Group | Main scripts | Scientific role |
 | --- | --- | --- |
-| Full orchestration | `reproduce_article.py`, `run_full.py`, `run_case.py` | Preflight, execute, resume and validate publication campaigns |
+| Full orchestration | `reproduce_article.py`, `smoke_tracerlpm_runtime.py`, `run_full.py`, `run_case.py` | Preflight, exercise Excel/XLL, execute, resume and validate publication campaigns |
 | Synthetic shifted exponential | `run_final_shifted_exponential.py` | Recover known mean-age scale and piston-flow delay from synthetic tracer concentrations |
 | Holten aquifer | `run_final_holten_h4.py` | Infer four groundwater age fractions from ³H, tritiogenic ³He, ⁸⁵Kr and ³⁹Ar |
 | Ploemeur aquifer | `run_ploemeur_shifted_exponential_final.py` | Compare full-record and 2014–2015 CFC calibrations for wells F09 and F11 |
 | Robustness | `run_holten_prior_robustness.py`, `run_ploemeur_uncertainty_sensitivity.py`, `run_ploemeur_targeted_ig_reproduction.py` | Test sensitivity to priors, observation errors and transit-time model choice |
 | Derived products | `postprocess_*.py`, `build_*.py`, `update_manuscript_figures.py` | Read completed calculations; create tables, figures, reports or manuscript assets |
 | Scientific audits | `audit_*.py`, `campaign_comparison.py`, `verify_forward.py` | Compare evidence without launching the main MCMC campaigns |
-| USGS/TracerLPM database | `usgs/` | Reconstruct 1,138 retained groundwater-age cases, then shard, execute, assemble and validate the portable campaign |
+| USGS/TracerLPM database | `usgs/` | Reconstruct and run the portable 1,138-case campaign; validate the frozen 900/705 article evidence separately |
 
 Names containing `final` identify the protocol retained for the manuscript;
 they do not mean that newer exploratory scripts should overwrite their output.
@@ -86,5 +86,8 @@ different commits or numerical settings in one directory.
 - Seeds, numerical settings, source/input hashes and artifact hashes are stored
   in campaign manifests.  `resume` skips only stages whose declared products
   are still present.
+- `tracerlpm_smoke` must succeed before the long Excel stage; the checked-in
+  USGS catalogue must pass `usgs_article_validate` with 900 deterministic and
+  705/705 qualified posterior cases.
 - The complete profile also needs the separately supplied TracerLPM/Excel and
   DREAM evidence described in [`article/README.md`](../../article/README.md).

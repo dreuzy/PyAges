@@ -8,8 +8,8 @@ evidence:
     required_for_claims:
       - reviewer-1-major-comment-2
     archive:
-      filename: null
-      bytes: null
-      sha256: null
+      filename: pyages-dreamzs-mh-rc1-m2-evidence-20261130.zip
+      bytes: 1600182
+      sha256: 49D24466D0D6E49D7913981E0D62F3B7904256D84E7D4D6667468D54DE9D9BD0
       persistent_url: null
-    status: pending-final-archive
+    status: frozen-awaiting-persistent-url

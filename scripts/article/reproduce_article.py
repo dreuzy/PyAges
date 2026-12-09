@@ -45,6 +45,13 @@ DIAGNOSTIC_CONTRACT = (
     "pyages.calibration.methods.mh.diagnostics:"
     "rank_normalized_folded_rhat_bulk_tail_ess:v1"
 )
+PLOEMEUR_IG_OVERRIDE_VARIABLES = (
+    "PYAGES_PLOEMEUR_IG_PILOT_STEPS",
+    "PYAGES_PLOEMEUR_IG_PRODUCTION_STEPS",
+    "PYAGES_PLOEMEUR_IG_WARMUP_STEPS",
+    "PYAGES_PLOEMEUR_IG_AUTO_EXTENSION_STEPS",
+    "PYAGES_PLOEMEUR_IG_MAX_AUTO_EXTENSIONS",
+)
 REPRODUCTION_ENVIRONMENT = ROOT / "install/environment.yml"
 PROFILE_REGISTRY = ROOT / "article/reproduction_profiles.yaml"
 PUBLICATION_ARTIFACTS = ROOT / "article/publication_artifacts.yaml"
@@ -60,6 +67,7 @@ class Stage:
     command: tuple[str, ...]
     expected: tuple[Path, ...]
     component: str = "article-core"
+    forbidden_environment: tuple[str, ...] = ()
 
 
 def _profile_registry() -> dict[str, object]:
@@ -152,6 +160,20 @@ def _stage_map(
                 str(ROOT / "validation/tracerlpm/benchmark/configs/campaign.yaml"),
             ),
             (output / "forward/summary.json", output / "forward/case_results.csv"),
+        ),
+        "tracerlpm_smoke": Stage(
+            "tracerlpm_smoke",
+            (
+                python,
+                "-m",
+                "scripts.article.smoke_tracerlpm_runtime",
+                "--output",
+                str(output / "tracerlpm_smoke"),
+                "--config",
+                str(tracer_config),
+            ),
+            (output / "tracerlpm_smoke/smoke_contract.json",),
+            "tracerlpm-runtime",
         ),
         "tracerlpm": Stage(
             "tracerlpm",
@@ -356,6 +378,7 @@ def _stage_map(
                 str(shifted_summary),
             ),
             (output / "ploemeur_physical_ig/manifest.json",),
+            forbidden_environment=PLOEMEUR_IG_OVERRIDE_VARIABLES,
         ),
         "ploemeur_uncertainty": Stage(
             "ploemeur_uncertainty",
@@ -434,6 +457,20 @@ def _stage_map(
             ),
             (output / "usgs/validation/validation_contract.json",),
             "usgs-selected",
+        ),
+        "usgs_article_validate": Stage(
+            "usgs_article_validate",
+            (
+                python,
+                "-m",
+                "scripts.article.usgs.validate_article_evidence",
+                "--catalog-root",
+                str(ROOT / "docs/studies/usgs-tracerlpm"),
+                "--output",
+                str(output / "usgs/article_evidence/article_evidence_contract.json"),
+            ),
+            (output / "usgs/article_evidence/article_evidence_contract.json",),
+            "usgs-article-evidence",
         ),
         "dream_validate": Stage(
             "dream_validate",
@@ -670,6 +707,21 @@ def _check_reproduction_environment() -> tuple[dict[str, str], list[str]]:
     return observed, errors
 
 
+def _check_parameter_overrides(
+    stages: dict[str, Stage], selected: tuple[str, ...]
+) -> list[str]:
+    """Reject ambient variables that would alter a registered article protocol."""
+    errors: list[str] = []
+    for stage_name in selected:
+        for variable in stages[stage_name].forbidden_environment:
+            if variable in os.environ:
+                errors.append(
+                    f"stage {stage_name} forbids ambient parameter override "
+                    f"{variable}; remove it before running the article campaign"
+                )
+    return errors
+
+
 def _check_stage_entrypoints(
     stages: dict[str, Stage], selected: tuple[str, ...]
 ) -> tuple[dict[str, str], list[str]]:
@@ -792,6 +844,7 @@ def preflight(
         errors.extend(evidence_errors)
     environment, environment_errors = _check_reproduction_environment()
     errors.extend(environment_errors)
+    errors.extend(_check_parameter_overrides(stages, selected))
     entrypoints, entrypoint_errors = _check_stage_entrypoints(stages, selected)
     errors.extend(entrypoint_errors)
     errors.extend(
@@ -1073,6 +1126,14 @@ def _run_stage(stage: Stage, log: Path) -> int:
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8", newline="\n") as stream:
         stream.write(f"[{_now()}] {subprocess.list2cmdline(stage.command)}\n")
+        forbidden = [name for name in stage.forbidden_environment if name in os.environ]
+        if forbidden:
+            stream.write(
+                f"[{_now()}] refused ambient parameter overrides: "
+                + ", ".join(forbidden)
+                + "\n"
+            )
+            return 2
         environment = os.environ.copy()
         environment["PYTHONNOUSERSITE"] = "1"
         process = subprocess.Popen(

@@ -29,8 +29,8 @@ import pandas as pd
 
 EXPECTED_DIRECT_CASES = 900
 EXPECTED_STANDARD_MCMC_CASES = 705
-EXPECTED_QUALIFIED_CASES = 690
-EXPECTED_NON_QUALIFIED_CASES = 15
+EXPECTED_QUALIFIED_CASES = 705
+EXPECTED_NON_QUALIFIED_CASES = 0
 
 DERIVED_COLUMNS = ("mean", "std", "p10", "p25", "p50", "p75", "p90")
 _PRIVATE_UNAVAILABLE_COLUMNS = ("case_json",)
@@ -301,6 +301,72 @@ def _source(
     }
 
 
+def _extension_sources(root: Path, stage_name: str) -> dict[str, dict[str, Any]]:
+    """Load either a multi-case replay or a one-case warm-restart campaign."""
+    progress_path = root / "progress.json"
+    progress = _read_json(progress_path)
+    if progress.get("phase") == "complete":
+        cases = progress.get("cases")
+        if not isinstance(cases, dict):
+            raise TypeError(f"Missing case map in {progress_path}")
+        sources: dict[str, dict[str, Any]] = {}
+        for key, raw_entry in cases.items():
+            if not isinstance(raw_entry, dict):
+                raise TypeError(f"Invalid progress entry for {key}")
+            directory = _extension_directory(root, str(key), raw_entry)
+            summary_path = directory / "case_summary.json"
+            diagnostics = dict(raw_entry)
+            if summary_path.is_file():
+                diagnostics.update(_read_json(summary_path))
+            sources[str(key)] = _source(
+                stage=stage_name,
+                algorithm=str(
+                    diagnostics.get("algorithm", "adaptive parallel tempering")
+                ),
+                qualified=_bool(raw_entry.get("qualified_usgs")),
+                diagnostics=diagnostics,
+                chain_files=_glob_tempered_chains(directory / "runs", str(key)),
+                samples_per_ensemble=_integer(raw_entry.get("samples")),
+            )
+        return sources
+
+    key = _text(progress.get("candidate_key"))
+    if key is None or progress.get("status") != "qualified":
+        raise ValueError(f"Campaign is not complete and qualified: {root}")
+    complete_marker = root / "COMPLETE.marker"
+    final_path = root / "final_summary.json"
+    if not complete_marker.is_file() or not final_path.is_file():
+        raise FileNotFoundError(
+            f"Warm-restart campaign lacks its terminal evidence: {root}"
+        )
+    final = _read_json(final_path)
+    protocol = _read_json(root / "protocol.json")
+    if (
+        final.get("status") != "qualified"
+        or _text(final.get("candidate_key")) != key
+        or _text(protocol.get("candidate_key")) != key
+        or not _bool(final.get("qualified_usgs"))
+    ):
+        raise ValueError(f"Warm-restart final summary is not qualified: {final_path}")
+    chain_files = _glob_tempered_chains(root / "combined" / "runs", key)
+    expected_ensembles = _integer(protocol.get("ensembles"))
+    if expected_ensembles is None or len(chain_files) != expected_ensembles:
+        raise ValueError(
+            f"Warm-restart campaign exposes {len(chain_files)} combined cold chains, "
+            f"expected {expected_ensembles}: {root}"
+        )
+    return {
+        key: _source(
+            stage="warm-restart tempered extension",
+            algorithm="adaptive parallel tempering warm restart",
+            qualified=True,
+            diagnostics=final,
+            chain_files=chain_files,
+            samples_per_ensemble=_integer(final.get("retained_draws_per_chain")),
+        )
+    }
+
+
 def _build_mcmc_sources(  # noqa: C901
     audit: pd.DataFrame,
     tempered_root: Path,
@@ -370,30 +436,7 @@ def _build_mcmc_sources(  # noqa: C901
         *((root, "targeted recovery campaign") for root in recovery_roots),
     ]
     for root, stage_name in extension_roots:
-        progress = _read_json(root / "progress.json")
-        if progress.get("phase") != "complete":
-            raise ValueError(f"Campaign is not complete: {root}")
-        cases = progress.get("cases")
-        if not isinstance(cases, dict):
-            raise TypeError(f"Missing case map in {root / 'progress.json'}")
-        for key, raw_entry in cases.items():
-            if not isinstance(raw_entry, dict):
-                raise TypeError(f"Invalid progress entry for {key}")
-            directory = _extension_directory(root, str(key), raw_entry)
-            summary_path = directory / "case_summary.json"
-            diagnostics = dict(raw_entry)
-            if summary_path.is_file():
-                diagnostics.update(_read_json(summary_path))
-            sources[str(key)] = _source(
-                stage=stage_name,
-                algorithm=str(
-                    diagnostics.get("algorithm", "adaptive parallel tempering")
-                ),
-                qualified=_bool(raw_entry.get("qualified_usgs")),
-                diagnostics=diagnostics,
-                chain_files=_glob_tempered_chains(directory / "runs", str(key)),
-                samples_per_ensemble=_integer(raw_entry.get("samples")),
-            )
+        sources.update(_extension_sources(root, stage_name))
 
     qualified = {key for key, value in sources.items() if value["qualified"]}
     non_qualified = set(sources) - qualified
@@ -1055,6 +1098,18 @@ def _posterior_results_markdown(
         for record in qualified
         if record["mcmc"]["min_tail_ess"] is not None
     )
+    if not_qualified:
+        retention_note = [
+            f"The {len(not_qualified)} non-qualified cases are retained in the complete evidence tables.",
+            "Their status describes effective sampling at the tested budget, not",
+            "deterministic failure or absence of a low-objective region.",
+        ]
+    else:
+        retention_note = [
+            "All sampled cases met the numerical gates and are retained in the complete evidence tables.",
+            "These gates describe effective sampling at the tested budget; they do not",
+            "replace the separate deterministic comparison.",
+        ]
     lines = [
         _GENERATED_NOTICE,
         "",
@@ -1089,9 +1144,7 @@ def _posterior_results_markdown(
             ],
         ),
         "",
-        f"The {len(not_qualified)} non-qualified cases are retained in the complete evidence tables.",
-        "Their status describes effective sampling at the tested budget, not",
-        "deterministic failure or absence of a low-objective region.",
+        *retention_note,
         "",
     ]
     figure_count = sum(len(figures) for figures in figures_by_dimension.values())
@@ -1734,6 +1787,19 @@ def build_catalog(  # noqa: C901
                     "root": root.name,
                     "protocol_sha256": _sha256(root / "protocol.json"),
                     "progress_sha256": _sha256(root / "progress.json"),
+                    **(
+                        {
+                            "final_summary_sha256": _sha256(
+                                root / "final_summary.json"
+                            ),
+                            "completion_marker_sha256": _sha256(
+                                root / "COMPLETE.marker"
+                            ),
+                        }
+                        if (root / "final_summary.json").is_file()
+                        and (root / "COMPLETE.marker").is_file()
+                        else {}
+                    ),
                 }
                 for root in recovery_roots
             ],

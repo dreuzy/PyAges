@@ -39,6 +39,7 @@ profiles:
     target_release: "1.1.0"
     stages:
       - forward
+      - tracerlpm_smoke
       - tracerlpm
       - objective_l1
       - objective_l2
@@ -56,16 +57,19 @@ profiles:
       - usgs_run
       - usgs_assemble
       - usgs_validate
+      - usgs_article_validate
       - dream_validate
       - package
       - archive
     components:
       - article-core
+      - tracerlpm-runtime
       - objective-l1-l2
       - shifted-geometry
       - shifted-discretization
       - ploemeur-uncertainty
       - usgs-selected
+      - usgs-article-evidence
       - dream-external
 
   postprocess-1.1:
@@ -78,10 +82,12 @@ profiles:
       - shifted_geometry
       - usgs_assemble
       - usgs_validate
+      - usgs_article_validate
       - dream_validate
       - package
     components:
       - objective-l1-l2
       - shifted-geometry
       - usgs-selected
+      - usgs-article-evidence
       - dream-external

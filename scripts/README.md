@@ -245,6 +245,22 @@ workbook and XLL, and the frozen DREAM archive. Start from
 `validation/tracerlpm/config/runner-config.article.example.yaml`; the preflight
 checks all three external files before long-running stages start.
 
+For a machine-to-machine transfer, create a code-free dependency kit and then
+bootstrap the matching checkout:
+
+```powershell
+.\scripts\windows\prepare_article_transfer.ps1 `
+  -DreamArchive <dream-archive> -OutputDirectory <kit-dir> `
+  -ZipOutput <kit.zip>
+.\scripts\windows\bootstrap_article_machine.ps1 `
+  -AssetsPath <kit.zip> -CampaignDirectory <campaign-dir>
+```
+
+The kit builder validates all external hashes before copying. The bootstrap
+checks repository-contract hashes, creates the pinned Conda environment, loads
+the copied assets, runs the functional TracerLPM smoke and stops after the full
+preflight; it never starts the long article stages.
+
 The published `1.0` archive uses version DOI `10.5281/zenodo.22150863`. Its
 final uploadable bundle can be reproduced from the validated campaign with:
 

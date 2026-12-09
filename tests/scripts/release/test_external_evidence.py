@@ -82,7 +82,7 @@ def test_external_evidence_rejects_changed_archive_and_missing_final_url(
     assert "external archive SHA-256 mismatch" in report["errors"]
 
 
-def test_repository_dream_registry_remains_explicitly_pending():
+def test_repository_dream_registry_freezes_archive_before_persistent_deposit():
     report = validate_external_evidence.validate(
         validate_external_evidence.Path(validate_external_evidence.__file__)
         .resolve()
@@ -94,5 +94,11 @@ def test_repository_dream_registry_remains_explicitly_pending():
     )
 
     assert report["status"] == "invalid"
-    assert "external archive filename has not been frozen" in report["errors"]
+    assert report["declared_archive"] == {
+        "filename": "pyages-dreamzs-mh-rc1-m2-evidence-20261130.zip",
+        "bytes": 1_600_182,
+        "sha256": ("49D24466D0D6E49D7913981E0D62F3B7904256D84E7D4D6667468D54DE9D9BD0"),
+        "persistent_url": None,
+    }
+    assert report["errors"] == ["external archive path was not supplied"]
     assert report["execution_performed"] is False

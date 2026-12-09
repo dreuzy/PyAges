@@ -1,6 +1,6 @@
 # Response to reviewers — PyAges 1.1
 
-Date: 8 December 2026
+Date: 9 December 2026
 
 <!-- Internal editorial workflow, not for submission:
 Follow `final_response_submission_process_1.1.md`. Before posting individual
@@ -23,9 +23,9 @@ USGS–TracerLPM interpretations. The study treats those interpretations as
 conditional reference calculations rather than independent age measurements,
 reproduces all 900 eligible forward calculations, and separates forward
 agreement from deterministic parameter recovery and posterior identifiability.
-Of the 705 standard-replay cases examined by MCMC, 690 met the adopted
-split-R-hat and effective-sample-size criteria after adapting the sampling
-settings to posterior difficulty. The revised Discussion uses this evidence to
+All 705 standard-replay cases examined by MCMC met the common
+split-$\widehat R$ and effective-sample-size criteria after common tempering
+and diagnostic-guided extensions for difficult posteriors. The revised Discussion uses this evidence to
 position PyAges as a reproducible framework in which forward calculations,
 point estimation, posterior uncertainty, and diagnostic limitations are kept
 distinct.
@@ -77,6 +77,9 @@ directly:
   interfaces, and route from model definitions to inference.
 - The Discussion relates the formulation and modular design to controlled
   changes in scientific assumptions.
+- Sect. 2.2.3 reports 86.69% combined statement and branch coverage for the
+  archived release; the final tag and commit remain placeholders until the
+  revision archive is frozen.
 - Appendix D and Table D1: compare the documented scope of the three tools.
 - The supporting evidence comprises 270 forward cases, 480 paired inversions,
   the L1/L2 sensitivity analysis, and case-level provenance.
@@ -103,7 +106,10 @@ evaluated the same PyAges posterior target, observations, bounds, dispersed
 starts, and target-evaluation budgets. Three independent four-chain runs were
 performed for a one-parameter control and a correlated two-parameter case at
 2,500 transitions per chain; the latter was also tested at 10,000 transitions.
-Both samplers were assessed with split-R-hat < 1.01 and bulk and tail ESS > 300.
+Both samplers were assessed with split-$\widehat R$ < 1.01 and bulk and tail
+ESS > 300. This deliberately stricter, test-specific gate is distinct from the
+common manuscript interpretation criteria of split-$\widehat R$ ≤ 1.10 and
+bulk and tail ESS ≥ 100.
 
 At the short budget, MH qualified in 3/3 one-parameter runs and 1/3 correlated
 runs, compared with 2/3 and 0/3 for DREAMzs. In the correlated case, the median
@@ -122,16 +128,16 @@ prespecified convergence checks used for MH.
 
 We also distinguish rapid estimation from full posterior qualification. In the
 USGS study, deterministic optimization was sub-minute, whereas the complete
-tempered MCMC procedure typically required several minutes. The split-R-hat and
-ESS targets are deliberately demanding; shorter chains and relaxed targets may
-be used when approximate exploratory results are sufficient.
+tempered MCMC procedure typically required several minutes. Shorter chains and
+relaxed diagnostic targets may be used when approximate exploratory results
+are sufficient.
 
 ### Manuscript changes and evidence
 
 - Bayesian methods: specify the MH proposal, multiple-chain design, and
   diagnostic interpretation; DREAM is defined at first occurrence.
-- Sect. 3.3 and the field applications retain the campaign-specific split-R-hat
-  and ESS evidence.
+- Sect. 3.3 and the field applications use the common split-$\widehat R$ ≤ 1.10
+  and bulk and tail ESS ≥ 100 interpretation criteria.
 - Sect. 4.3 reports measured deterministic and tempered-MCMC runtimes and
   states how the diagnostic targets may be relaxed for faster approximate
   analyses.
@@ -178,17 +184,16 @@ observations, bounds, starts, Powell optimizer, and numerical settings fixed.
 TracerLPM was not rerun.
 
 Relative L2 gave a smaller mean-age error in 288 cases, versus 187 for L1 and
-five ties; median errors were 1.8 and 2.1 yr (Holm-adjusted paired Wilcoxon
-p = 2.7 × 10⁻⁶). The second-parameter results did not differ significantly
-(p = 0.181). Relative L1 reduced the median between-software mean-age
-difference from 0.51 to 0.32 yr but did not remove the larger discrepancies.
-Thus, the objective explains part, but not all, of the cross-software
-difference, and neither objective is uniformly superior.
+five ties; median errors were 1.8 and 2.1 yr. Recovery of the second parameter
+did not differ clearly between the objectives. Relative L1 reduced the median
+between-software mean-age difference from 0.51 to 0.32 yr but did not remove
+the larger discrepancies. Thus, the objective explains part, but not all, of
+the cross-software difference, and neither objective is uniformly superior.
 
 ### Manuscript changes and evidence
 
-- Methods and Results: add the controlled L1/L2 design, paired tests, and
-  parameter-recovery results.
+- Methods and Results: add the controlled L1/L2 design, paired recovery counts,
+  medians, and parameter-recovery results.
 - Appendix B: reports Table B1, Figure B1, boundary counts, and the six retained
   local-minimization exceptions.
 - The complete paired results are mapped to `s3_1_tracerlpm`.
@@ -216,14 +221,14 @@ See DOI: 10.1002/2017WR020906.
 We characterized the shifted-exponential posterior using the retained PyAges
 1.0.2 samples; no chain was rerun. The 18 ordinary configurations use the five
 final 10,000-iteration chains (39,995 retained samples), and case 10 uses only
-the five extended 20,000-iteration chains (79,995 samples). MTT = μ + t0 was
+the five extended 20,000-iteration chains (79,995 samples). MTT = μ + t₀ was
 calculated for every paired draw.
 
 Across the 19 configurations, the median Pearson and Spearman correlations
-between μ and t0 are −0.951 and −0.949. Median posterior standard deviations
-relative to the generating values are 32.1% for μ, 26.6% for t0, and 8.6% for
+between μ and t₀ are −0.951 and −0.949. Median posterior standard deviations
+relative to the generating values are 32.1% for μ, 26.6% for t₀, and 8.6% for
 MTT; the corresponding relative half-widths of the 10–90% intervals are 40.8%,
-34.2%, and 11.0%. Thus, μ and t0 compensate along an equifinal ridge, while
+34.2%, and 11.0%. Thus, μ and t₀ compensate along an equifinal ridge, while
 MTT is better constrained. In case 9, Pearson r = −0.9711 and the MTT median is
 40.27 yr (10–90% interval: 37.90–43.74 yr).
 
@@ -234,8 +239,8 @@ added as methodological context, not as evidence of multimodality here.
 
 ### Manuscript changes and evidence
 
-- Sect. 3.3 and Figure 3: quantify the dependence and show the joint ridge,
-  marginals, and derived MTT posterior for case 9.
+- Sect. 3.3 and Figure 3: quantify the dependence and show the joint ridge
+  together with overlaid μ, t₀, and MTT marginals for case 9.
 - Sect. 3.3 integrates the smoothing and chain-sensitivity assessment and the
   19-case conclusion; Zhang et al. (2018) was added.
 - The full post-processing is mapped to `s3_2_shifted_exponential`.
@@ -308,7 +313,7 @@ r = 0.10, 0.20, and 0.30 for the four Ploemeur calibrations, holding all other
 inputs and MCMC settings fixed. The 20% value is presented as a pragmatic
 intermediate scale, not a universal instrumental precision or optimum.
 
-All 12 ensembles met the convergence criteria (maximum split-R-hat = 1.00453;
+All 12 ensembles met the convergence criteria (maximum split-$\widehat R$ = 1.00453;
 minimum bulk and tail ESS = 1,526 and 1,483). Across 10–30%, the ordering of the
 full-record and 2014–2015 calibrations was unchanged at both wells. At F09, the
 full-record t50 medians were 1.55, 4.18, and 6.48 yr, versus 15.12, 13.29, and
@@ -347,7 +352,7 @@ is a reporting convention, not a claim that the mean is generally inferior.
 
 Marginal medians are not combined as a joint optimum. Derived quantities are
 computed for every retained draw before summarization; for example,
-MTT(s) = μ(s) + t0(s). Joint samples and distributional figures retain the
+MTT(s) = μ(s) + t₀(s). Joint samples and distributional figures retain the
 uncertainty and dependence information.
 
 ### Manuscript changes and evidence
@@ -358,7 +363,7 @@ uncertainty and dependence information.
 
 ## Reviewer 1 — Minor comments
 
-All 13 minor comments are closed in tracked revision r050. The comments are
+All 13 minor comments are closed in tracked revision r094. The comments are
 reproduced verbatim in blue.
 
 ### Minor comment 1 — meaning of “within 0.02”
@@ -434,7 +439,7 @@ literature in addition to the more recent references.
 </div>
 
 Gelman and Rubin (1992) is now cited alongside Vehtari et al. (2021). The
-methods briefly define split-R-hat and ESS and interpret each value against the
+methods briefly define split-$\widehat R$ and ESS and interpret each value against the
 threshold specified for its campaign.
 
 ### Minor comment 7 — module interactions
@@ -631,11 +636,12 @@ tracer-grid edges and was about 6, 70, and 570 times faster on the test machine.
 These hardware- and implementation-dependent values are not general speedup
 factors.
 
-The analysis was extended to 41 parameter sets from all 12 continuous LPM
+The broader analysis covered 41 parameter sets from all 12 continuous LPM
 families. At a 0.1% target, 38 cases reached the requested accuracy with at
 most 500,000 cells, whereas three cases with boundary peaks or heavy tails did
-not. Very fine regular grids were mainly required when a support boundary
-moved or the density formed a sharp but integrable boundary peak. Conversely,
+not. Cases in which the density changed abruptly or was sharply peaked near a
+support boundary required very fine grids because their sampled density was
+sensitive to grid alignment or converged slowly near the endpoint. Conversely,
 narrow inverse-Gaussian and lognormal cases with smooth internal peaks reached
 the target with 500 cells. The result is therefore controlled numerical
 performance in specified difficult regimes, not a universal timing advantage.
@@ -776,34 +782,28 @@ The growing frequency of larger offsets with model dimension, despite complete
 forward agreement, indicates flat or alternative minima and parameter
 compensation rather than disagreement between the forward implementations.
 
-Posterior sampling was evaluated for the 705 standard-replay cases. Chain
-length, proposal scale and covariance, valley-aligned proposals, and parallel
-tempering were adapted to numerical difficulty; 690 cases (97.9%) met the
-adopted split-R-hat and effective-sample-size criteria. The 27 qualifications
-added after the 663-case endpoint came from diagnostic-led recovery of the 42
-remaining cases and are not presented as an equal-cost sampler comparison. The
-best MCMC sample was
-within 5% of at least one deterministic optimum in 685 cases, including 665
-within 1%. Thus, optimization and MCMC located the same low-objective regions
-while serving different purposes: point estimation and characterization of the
-surrounding compatible parameter region.
+Posterior sampling was evaluated for the 705 standard-replay cases using the
+common criteria of maximum rank-normalized split-$\widehat R$ ≤ 1.10 and
+minimum bulk and tail ESS ≥ 100. Ordinary multi-chain MH qualified 470 cases,
+and the common adaptive-tempering protocol qualified 642. Diagnostic-guided
+proposal and run extensions raised the final total to all 705 cases: all 464
+one-parameter inversions, all 223 two-parameter inversions, and all 18
+three-parameter inversions met the criteria.
+Because the later stages were targeted to the remaining difficult posteriors,
+the successive totals are not presented as an equal-cost sampler comparison.
 
-Qualification was not interpreted as evidence of a narrow or unique
-posterior. The typical relative half-width of the least-constrained parameter
-was 3%, but about 14% of the qualified inversions contained at least one
-parameter with a relative half-width above 50%, and strong parameter
-compensation remained common. Even so, about 70% of those inversions
-retained at least one well-constrained derived travel-time quantity. The study
-therefore distinguishes numerical qualification, parameter identifiability,
-and uncertainty in derived groundwater-age quantities.
+Qualification was not interpreted as evidence that every parameter was
+separately identifiable. Strong compensation remained common, whereas derived
+travel-time quantities or parameter combinations could remain much better
+constrained. The study therefore distinguishes numerical qualification,
+parameter identifiability, and uncertainty in groundwater-age summaries.
 
 The revised section also reports the practical cost: median computation times
 were 0.29 s per case for deterministic optimization and 244 s for the complete
 tempered MCMC procedure on the stated laptop and eight-worker configuration.
-The diagnostic targets are deliberately demanding and can be relaxed together
-with chain length when faster approximate results are sufficient. Case-level
-inputs, solutions, diagnostics, qualification status, and unsuccessful cases
-are exposed through the online catalogue and versioned reproduction record.
+Case-level inputs, solutions, diagnostics, and final qualification status are
+exposed through the online catalogue and
+versioned reproduction record.
 
 ### Manuscript changes and evidence
 
@@ -818,38 +818,29 @@ are exposed through the online catalogue and versioned reproduction record.
 - Appendix D now includes the USGS study in the version-specific evidence map;
   the two USGS references were added to the bibliography.
 - Source files, compatibility decisions, parameter mappings, configurations,
-  deterministic outputs, chains, diagnostics, and unsuccessful cases are
+  deterministic outputs, chains, diagnostics, and intermediate extension attempts are
   retained in the reproducibility records.
 
 The revised Sect. 4.3 reports the consolidated result directly:
 
-> For the 705 standard-replay cases, the sampling settings—chain length,
-> proposal scale and covariance, valley-aligned proposals and, where needed,
-> parallel tempering—were adapted to the numerical difficulty of each case;
-> 690 cases (97.9%) met the adopted split-R-hat and effective-sample-size
-> criteria. The deterministic and MCMC results were globally coherent: the
-> best MCMC sample was within 5% of at least one deterministic optimum in 685
-> cases, including 665 cases within 1%, based on the normalized RMS parameter
-> distance.
+> Of the 705 standard-replay inversions, 470 met the common numerical criteria
+> with ordinary multi-chain MH, 642 after the common tempering protocol, and
+> all 705 after diagnostic-guided proposal and run extensions. All 464
+> one-parameter inversions, all 223 two-parameter inversions, and all 18
+> three-parameter inversions met the criteria.
 
 It also states the interpretation rather than leaving it implicit:
 
-> In most qualified inversions, even this parameter was relatively precise:
-> its typical relative half-width was 3%, although about 14% of the inversions
-> contained at least one parameter with a relative half-width above 50%.
-> Strong parameter compensation remained common, with correlations above 0.90
-> in about 36% of the multi-parameter inversions. Nevertheless, about 70% of
-> the inversions containing a weakly constrained parameter
-> retained at least one well-constrained derived travel-time quantity. Thus,
-> uncertain individual parameters do not necessarily imply an uncertain
-> groundwater-age estimate.
+> The Bayesian analyses show that derived travel-time quantities and parameter
+> combinations can remain well constrained even when individual model
+> parameters are broad or strongly correlated.
 
 ## Reviewer 2 — Minor comments
 
-All three corrections are present in tracked revision r050; the comments are
+All three corrections are present in tracked revision r094; the comments are
 reproduced verbatim in blue.
 
-### Minor comment 1 — missing `t0` symbols in Table 4
+### Minor comment 1 — missing $t_0$ symbols in Table 4
 
 <div style="color: #0000FF;">
 
@@ -860,8 +851,8 @@ the manuscript.
 
 </div>
 
-The missing `t0` symbols were restored in Table 4; the caption now consistently
-uses `mu`, `t0`, and `MTT = mu + t0`.
+The missing $t_0$ symbols were restored in Table 4; the caption now consistently
+uses $\mu$, $t_0$, and $\mathrm{MTT} = \mu + t_0$.
 
 ### Minor comment 2 — Appendix cross-reference
 
