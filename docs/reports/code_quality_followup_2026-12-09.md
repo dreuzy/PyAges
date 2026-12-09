@@ -35,8 +35,8 @@ comparaison TracerLPM.
 
 1. Le seuil local de `python run_tests.py coverage` est passé de 75 % à
    **85 %**, identique au seuil CI et à la documentation.
-2. L'inventaire généré recense maintenant **2 401 cas standard**, **18 cas
-   extensifs**, **2 419 cas cœur**, **74 cas TracerLPM** et **2 493 cas pytest
+2. L'inventaire généré recense maintenant **2 414 cas standard**, **18 cas
+   extensifs**, **2 432 cas cœur**, **74 cas TracerLPM** et **2 506 cas pytest
    documentés** au total.
 3. Le nouveau mode `python run_tests.py repository-coverage` mesure séparément
    `pyages`, `scripts`, `sites`, `examples` et `validation`, sans seuil bloquant,
@@ -83,7 +83,7 @@ arbitraire et il rend moins visibles les limites de chaque preuve.
 À actualiser avec les résultats du tag publié :
 
 > Software quality was assessed through complementary automated and scientific
-> qualification layers. The installable Python package was checked with 2,401
+> qualification layers. The installable Python package was checked with 2,414
 > standard pytest cases, 18 opt-in extensive cases, and 74 cross-software
 > TracerLPM validation cases. Statement and branch coverage were measured
 > separately, with an enforced combined threshold of 85%. Ruff linting, Pyright
