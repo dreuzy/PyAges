@@ -42,6 +42,11 @@ from scripts.qualification import (  # noqa: E402
 )
 
 ENSEMBLES = 6
+TEMPERATURES = 8
+MAX_TEMPERATURE = 1_000.0
+STAGE_SAMPLES = 20_000
+MAX_STAGES = 3
+BURN_IN = 0.2
 
 
 def _utc_now() -> str:
@@ -343,11 +348,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--key", required=True)
     parser.add_argument("--workers", type=int, default=6)
-    parser.add_argument("--temperatures", type=int, default=8)
-    parser.add_argument("--max-temperature", type=float, default=1_000.0)
-    parser.add_argument("--stage-samples", type=int, default=20_000)
-    parser.add_argument("--max-stages", type=int, default=3)
-    parser.add_argument("--burn-in", type=float, default=0.2)
+    parser.add_argument("--temperatures", type=int, default=TEMPERATURES)
+    parser.add_argument("--max-temperature", type=float, default=MAX_TEMPERATURE)
+    parser.add_argument("--stage-samples", type=int, default=STAGE_SAMPLES)
+    parser.add_argument("--max-stages", type=int, default=MAX_STAGES)
+    parser.add_argument("--burn-in", type=float, default=BURN_IN)
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("workers must be positive")

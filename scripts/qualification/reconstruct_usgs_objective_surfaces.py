@@ -38,6 +38,13 @@ if str(ROOT) not in sys.path:
 from scripts.article.usgs import objective, runtime  # noqa: E402
 from scripts.article.usgs.common import sha256_file  # noqa: E402
 
+PUBLISHED_LABEL = "Published"
+BEST_TARGET_TEMPERATURE_DRAW_LABEL = "Best target-temperature draw"
+TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL = (
+    "Target-temperature posterior median"
+)
+RELATIVE_L1_LOG_SCALE_LABEL = "Relative L1 objective J (%) — log scale"
+
 
 def _read_json(path: Path) -> dict[str, Any]:
     value = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -169,7 +176,7 @@ def _tempered_points(
         (campaign / "tempered" / "runs" / key).glob("ensemble_*/cold_chain.csv.gz")
     )
     if not paths:
-        raise FileNotFoundError(f"no tempered cold chains for {key}")
+        raise FileNotFoundError(f"no target-temperature chains for {key}")
     frames: list[pd.DataFrame] = []
     for path in paths:
         ensemble = int(path.parent.name.rsplit("_", 1)[-1])
@@ -183,9 +190,13 @@ def _tempered_points(
     pooled = pd.concat(frames, ignore_index=True)
     best = pooled.loc[pooled["relative_l1_percent"].idxmin()]
     points = {
-        "Publié": {name: float(published[name]) for name in names},
-        "Meilleur tempered": {name: float(best[name]) for name in names},
-        "Médiane tempered": {name: float(pooled[name].median()) for name in names},
+        PUBLISHED_LABEL: {name: float(published[name]) for name in names},
+        BEST_TARGET_TEMPERATURE_DRAW_LABEL: {
+            name: float(best[name]) for name in names
+        },
+        TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL: {
+            name: float(pooled[name].median()) for name in names
+        },
     }
     cold = pooled.loc[:, list(names) + ["relative_l1_percent", "ensemble", "draw"]]
     cold = cold.replace([np.inf, -np.inf], np.nan).dropna()
@@ -312,9 +323,9 @@ def _plot_markers(
     points: Mapping[str, Mapping[str, float]],
 ) -> None:
     styles = {
-        "Publié": ("o", "white"),
-        "Meilleur tempered": ("*", "red"),
-        "Médiane tempered": ("D", "cyan"),
+        PUBLISHED_LABEL: ("o", "white"),
+        BEST_TARGET_TEMPERATURE_DRAW_LABEL: ("*", "red"),
+        TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL: ("D", "cyan"),
     }
     for label, point in points.items():
         if label.startswith("Direct L1"):
@@ -376,12 +387,12 @@ def _solution_zoom_limits(
     x_coordinates = [
         float(point[names[0]])
         for label, point in points.items()
-        if label != "Médiane tempered"
+        if label != TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL
     ]
     y_coordinates = [
         float(point[names[1]])
         for label, point in points.items()
-        if label != "Médiane tempered"
+        if label != TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL
     ]
     minimum_cold = float(cold_samples["relative_l1_percent"].min())
     good_cold = cold_samples.loc[
@@ -427,8 +438,8 @@ def _draw_surface(
         cmap="viridis_r",
         norm=LogNorm(vmin=lower, vmax=upper),
     )
-    figure.colorbar(full, ax=axes[0], label="J relatif L1 (%) — échelle log")
-    axes[0].set_title("Domaine physique complet")
+    figure.colorbar(full, ax=axes[0], label=RELATIVE_L1_LOG_SCALE_LABEL)
+    axes[0].set_title("Full physical domain")
     clipped = np.minimum(values, low_cap)
     low = axes[1].pcolormesh(
         x_values,
@@ -438,8 +449,8 @@ def _draw_surface(
         cmap="viridis_r",
         norm=Normalize(vmin=lower, vmax=low_cap),
     )
-    figure.colorbar(low, ax=axes[1], label=f"J (%) plafonné à {low_cap:.3g}")
-    axes[1].set_title("Faibles valeurs sur le domaine complet")
+    figure.colorbar(low, ax=axes[1], label=f"J (%) clipped at {low_cap:.3g}")
+    axes[1].set_title("Low objective values over the full domain")
     zoom = axes[2].pcolormesh(
         x_values,
         y_values,
@@ -448,10 +459,10 @@ def _draw_surface(
         cmap="viridis_r",
         norm=LogNorm(vmin=lower, vmax=upper),
     )
-    figure.colorbar(zoom, ax=axes[2], label="J relatif L1 (%) — échelle log")
+    figure.colorbar(zoom, ax=axes[2], label=RELATIVE_L1_LOG_SCALE_LABEL)
     axes[2].set_xlim(*zoom_x)
     axes[2].set_ylim(*zoom_y)
-    axes[2].set_title(f"Zoom automatique — 5 % plus faibles (J ≤ {low_threshold:.3g})")
+    axes[2].set_title(f"Automatic zoom — lowest 5% (J ≤ {low_threshold:.3g})")
     solution = axes[3].pcolormesh(
         x_values,
         y_values,
@@ -460,10 +471,12 @@ def _draw_surface(
         cmap="viridis_r",
         norm=LogNorm(vmin=lower, vmax=upper),
     )
-    figure.colorbar(solution, ax=axes[3], label="J relatif L1 (%) — échelle log")
+    figure.colorbar(solution, ax=axes[3], label=RELATIVE_L1_LOG_SCALE_LABEL)
     axes[3].set_xlim(*solution_x)
     axes[3].set_ylim(*solution_y)
-    axes[3].set_title("Zoom — solutions directes et meilleur tempered")
+    axes[3].set_title(
+        "Zoom — direct solutions and best target-temperature draw"
+    )
     for axis in axes:
         axis.set_xlabel(names[0])
         axis.set_ylabel(names[1])
@@ -475,7 +488,7 @@ def _draw_surface(
             c="white",
             edgecolors="none",
             alpha=0.16,
-            label="Tirages froids tempered",
+            label="Target-temperature draws",
             rasterized=True,
             zorder=4,
         )
@@ -484,7 +497,8 @@ def _draw_surface(
     axes[0].legend(loc="best", fontsize=8)
     figure.suptitle(
         f"{key} — {result['lpm_name']} — {result['final_class']}\n"
-        f"traceurs : {result['tracers']} — grille objective complète {len(x_values)}×{len(y_values)}"
+        f"tracers: {result['tracers']} — full objective grid "
+        f"{len(x_values)}×{len(y_values)}"
     )
     temporary = destination.with_name(destination.stem + ".tmp.png")
     figure.savefig(temporary, dpi=180)
@@ -532,7 +546,8 @@ def _draw_chain_surface(
     direct_and_best = {
         label: point
         for label, point in points.items()
-        if label == "Meilleur tempered" or label.startswith("Direct")
+        if label == BEST_TARGET_TEMPERATURE_DRAW_LABEL
+        or label.startswith("Direct")
     }
     surface = None
     for axis, ensemble, color in zip(axes.flat, ensembles, colors, strict=False):
@@ -562,9 +577,9 @@ def _draw_chain_surface(
         axis.set_xlabel(names[0])
         axis.set_ylabel(names[1])
         axis.set_title(
-            f"Ensemble {ensemble} — n={len(chain)} — "
+            f"Ensemble {ensemble} — n={len(chain)}\n"
             f"J min={chain['relative_l1_percent'].min():.3g}, "
-            f"médiane={chain['relative_l1_percent'].median():.3g}"
+            f"median={chain['relative_l1_percent'].median():.3g}"
         )
         axis.grid(alpha=0.15)
     for axis in list(axes.flat)[len(ensembles) :]:
@@ -573,12 +588,13 @@ def _draw_chain_surface(
         figure.colorbar(
             surface,
             ax=list(axes.flat[: len(ensembles)]),
-            label="J relatif L1 (%) — échelle log",
+            label=RELATIVE_L1_LOG_SCALE_LABEL,
             shrink=0.8,
         )
     figure.suptitle(
-        f"{key} — chaînes froides séparées sur la fonction objective\n"
-        f"même fenêtre pour les six ensembles : 5 % plus faibles "
+        f"{key} — target-temperature chains shown separately on the "
+        f"objective surface\n"
+        f"same window for all six ensembles: lowest 5% "
         f"(J ≤ {low_threshold:.3g}) — {result['final_class']}"
     )
     temporary = destination.with_name(destination.stem + ".tmp.png")
@@ -645,7 +661,7 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:
     grid_path = case_output / "objective_surface_grid.npz"
     previous = _read_json(complete_path) if complete_path.is_file() else {}
     if (
-        previous.get("format_version") == 6
+        previous.get("format_version") == 8
         and figure_path.is_file()
         and chain_figure_path.is_file()
         and chain_summary_path.is_file()
@@ -728,7 +744,7 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:
     temporary_chain_summary.replace(chain_summary_path)
     minimum_index = np.unravel_index(np.nanargmin(values), values.shape)
     metadata: dict[str, Any] = {
-        "format_version": 6,
+        "format_version": 8,
         "candidate_key": key,
         "status": "complete",
         "lpm_name": result["lpm_name"],
@@ -792,13 +808,17 @@ def _summary_frame(rows: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
                     "grid_minimum_relative_l1_percent"
                 ],
                 "published_relative_l1_percent": row["special_point_objectives"][
-                    "Publié"
+                    PUBLISHED_LABEL
                 ],
-                "best_tempered_relative_l1_percent": row["special_point_objectives"][
-                    "Meilleur tempered"
+                "best_target_temperature_draw_relative_l1_percent": row[
+                    "special_point_objectives"
+                ][
+                    BEST_TARGET_TEMPERATURE_DRAW_LABEL
                 ],
-                "tempered_median_relative_l1_percent": row["special_point_objectives"][
-                    "Médiane tempered"
+                "target_temperature_posterior_median_relative_l1_percent": row[
+                    "special_point_objectives"
+                ][
+                    TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL
                 ],
                 "direct_l1_relative_l1_percent": direct_score(row, "Direct L1"),
                 "direct_chi2_relative_l1_percent": direct_score(row, "Direct χ²"),
@@ -815,13 +835,22 @@ def _summary_frame(rows: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
 
 def _readme(frame: pd.DataFrame, resolution: int) -> str:
     lines = [
-        "# Surfaces objectives 2D complètes",
+        "# Complete 2D objective surfaces",
         "",
-        f"Chaque carte évalue l’objectif exact sur une grille physique {resolution}×{resolution} couvrant toutes les bornes de calibration.",
+        f"Each map evaluates the exact objective on a {resolution}×{resolution} "
+        "physical grid spanning the full calibration bounds.",
         "",
-        "Les quatre panneaux montrent le domaine complet en échelle logarithmique, les faibles valeurs sur ce même domaine, un zoom automatique, puis un zoom fin centré sur les solutions. Le nuage blanc représente les chaînes froides. Une seconde figure sépare les six chaînes sur une fenêtre commune de la vallée afin de rendre visibles leur couverture et leur mélange. Les marqueurs indiquent les paramètres publiés, les solutions directes L1 et χ², le meilleur échantillon tempered et la médiane tempered.",
+        "The four panels show the full domain on a logarithmic scale, low "
+        "objective values over that domain, an automatic zoom, and a close-up "
+        "centered on the solutions. The white cloud represents target-temperature "
+        "draws. A second figure separates the six target-temperature chains over "
+        "a common window of the objective valley to show their coverage and "
+        "mixing. Markers identify the published parameters, the direct L1 and "
+        "χ² solutions, the best target-temperature draw, and the "
+        "target-temperature posterior median.",
         "",
-        "| Cas | LPM | Classe | J direct L1 (%) | J direct χ² (%) | J tempered min. (%) | Carte | Chaînes froides | Données |",
+        "| Case | LPM | Class | Direct L1 J (%) | Direct χ² J (%) | Minimum "
+        "target-temperature J (%) | Surface | Target-temperature chains | Data |",
         "|---|---|---|---:|---:|---:|---|---|---|",
     ]
     for row in frame.itertuples(index=False):
@@ -829,7 +858,7 @@ def _readme(frame: pd.DataFrame, resolution: int) -> str:
             f"| `{row.candidate_key}` | {row.lpm_name} | {row.final_class} | "
             f"{row.direct_l1_relative_l1_percent:.6g} | "
             f"{row.direct_chi2_relative_l1_percent:.6g} | "
-            f"{row.best_tempered_relative_l1_percent:.6g} | "
+            f"{row.best_target_temperature_draw_relative_l1_percent:.6g} | "
             f"[{row.candidate_key}/objective_surface_full.png]({row.candidate_key}/objective_surface_full.png) | "
             f"[{row.candidate_key}/objective_surface_by_chain.png]({row.candidate_key}/objective_surface_by_chain.png) | "
             f"[{row.candidate_key}/objective_surface_grid.npz]({row.candidate_key}/objective_surface_grid.npz) |"
@@ -837,7 +866,9 @@ def _readme(frame: pd.DataFrame, resolution: int) -> str:
     lines.extend(
         [
             "",
-            "> Une grille, même fine, n’est pas un optimiseur : un minimum MCMC hors nœuds peut être inférieur au minimum de grille. Les fichiers NPZ conservent les axes et toutes les valeurs pour des analyses ultérieures.",
+            "> A grid, even a fine one, is not an optimizer: a sampled minimum "
+            "between grid nodes can be lower than the grid minimum. The NPZ files "
+            "retain the axes and all objective values for subsequent analyses.",
             "",
         ]
     )

@@ -36,6 +36,13 @@ made after the immutable annotated `1.1.0rc1` tag at commit
 - Added a four-stage USGS campaign contract (`prepare`, `run`, `assemble`, and
   `validate`) with stable semantic manifests separated from machine-specific
   execution records.
+- Added one resumable USGS qualification orchestrator and portable Windows
+  launcher. They can run the standard 1,138-case campaign and generate its
+  audit before running the common tempering campaign, applying the registered
+  case-specific recovery plans and conditional warm restart, recording the
+  full escalation route for all 235 initially unqualified cases, and creating
+  a terminal success marker only after all 705 posterior cases pass the
+  1.10/100/100 diagnostic gates.
 - Added modular scientific-archive assembly so article, USGS, retained-chain,
   and external-evidence modules can be transferred and verified independently.
 

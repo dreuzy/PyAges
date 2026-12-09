@@ -191,6 +191,34 @@ six workers by default. Both launchers require all paths as arguments and write
 their PID and log locations to `launcher.json`; they contain no machine-local
 paths.
 
+For a complete recalculation, use the global qualified-campaign orchestrator
+instead of launching those stages by hand. It first runs or resumes the
+ordinary 1,138-case USGS campaign and generates its audit, then runs the common
+233-case tempering campaign, applies every registered per-case escalation in
+order, skips cases that already pass, and performs the registered warm restart
+for `HPAQPAS1-71__L1163` only when necessary. It succeeds only when the complete
+705-case posterior cohort meets the 1.10/100/100 gates:
+
+```powershell
+.\scripts\qualification\launch_usgs_qualified_campaign.ps1 `
+  -Python ..\pyages-runs\venv-tempering\Scripts\python.exe `
+  -Source ..\pyages-runs\usgs-prepared-source `
+  -RecentMh ..\pyages-runs\usgs-mh-proposals\case_candidate_summary.csv `
+  -Output ..\pyages-runs\usgs-qualified `
+  -Workers 8 `
+  -RunStandard
+```
+
+The generated ordinary audit is written to `standard_case_audit.csv`. To reuse
+an already audited ordinary campaign, omit `-RunStandard` and pass
+`-Audit <case_analysis_complete.csv>` instead. The output also contains
+`registered_case_routes.json` with the full escalation parameters for each of
+the 235 initially unqualified cases, one subdirectory per numerical rescue
+stage, `case_status.csv`, and a terminal `COMPLETE.marker` only after 705/705
+qualification. Repeating the same command resumes compatible partial stages.
+With an existing audit, add `-PlanOnly` to validate inputs and materialize the
+complete workflow without starting numerical work.
+
 The post-processing tools each write a deterministic Markdown analysis beside
 the campaign evidence:
 

@@ -12,9 +12,10 @@ It is illustrative rather than a substitute for the complete evidence tables.
 Each figure evaluates the relative L1 objective on a 301 x 301 grid over the
 full registered parameter domain. From left to right, the panels show the full
 log-scaled surface, its low-objective region, an automatic zoom and a fine zoom
-around the solutions. White points are cold-chain draws from the graphical
-parallel-tempering reconstruction. Markers locate the published coordinates,
-the direct L1 and chi-square optima, the best tempered draw and its median.
+around the solutions. White points are target-temperature draws from the
+graphical parallel-tempering reconstruction. Markers locate the published coordinates,
+the direct L1 and chi-square optima, the best target-temperature draw and the
+target-temperature posterior median.
 The numerical tables use the final selected chain set, including later ESS or
 priority extensions where applicable; they supersede the illustrative cloud
 for final diagnostics and intervals.
