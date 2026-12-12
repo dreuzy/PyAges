@@ -92,6 +92,23 @@ chain seeds still give independent random streams. Files below `archive/` keep
 historical experiment settings for provenance; they are not referenced by the
 matrix and are never inputs to the finalized production chain.
 
+## Two explicit reproducibility targets
+
+The study keeps two targets separate because they answer different questions:
+
+- the ten-row matrix is the maintained, current scientific study and uses the
+  current physical-parameter workflows;
+- `article_compat` reruns only the canonical F09/F11 shifted-exponential and
+  inverse-Gaussian calculations needed to test proximity to the resubmitted
+  article. Its IG calculation preserves the historical SciPy-coordinate prior
+  after conversion to physical coordinates, including the `2/S` Jacobian.
+
+The second target is not silently substituted into the first. Its versioned
+reference values and stochastic tolerances live in
+`expected/reference_metrics.yaml`, and
+`scripts/validate_article_proximity.py` consumes only compact new-run summaries.
+It never uses old posterior chains as inputs.
+
 ## Commands
 
 Run all enabled simulations, build the derived tables and figures, and perform
@@ -135,6 +152,27 @@ Validate the matrix and referenced YAML files without running a calibration:
 ```powershell
 python -m sites.ploemeur.studies.HYP-26-0172.scripts.validate_study
 ```
+
+Inspect the complete article-compatible command plan without starting a
+calculation:
+
+```powershell
+python -m sites.ploemeur.studies.HYP-26-0172.scripts.run_article_compat
+```
+
+Run the localized article-compatible campaign and its quantitative
+non-regression validation:
+
+```powershell
+python -m sites.ploemeur.studies.HYP-26-0172.scripts.run_article_compat `
+  --phase all --workers 2
+```
+
+Its default root is `results/HYP-26-0172/article_compat`. A partially completed
+IG calculation can be continued, after the shifted-exponential summary exists,
+with `--phase resume`. `--phase validate` reruns only the compact comparison.
+Use a new `--output` root for a genuinely fresh campaign; `--phase all` refuses
+to overwrite a non-empty root.
 
 List the commands selected for Figure 6:
 
@@ -208,6 +246,20 @@ results/HYP-26-0172/runs/<experiment_id>/
 |-- input_checksums.json
 |-- environment.txt
 `-- workflow/                 # native PyAges results
+```
+
+The additional targets remain isolated below the same ignored study root:
+
+```text
+results/HYP-26-0172/
+|-- smoke/                    # short software-path qualification
+|-- article_compat/
+|   |-- shifted_exponential/
+|   |-- inverse_gaussian/
+|   `-- validation/           # CSV, JSON, Markdown, and checksum manifest
+|-- runs/                     # current production matrix
+|-- derived/
+`-- figures/
 ```
 
 Each native `Metropolis_Hastings/` case contains the convergence audit and the
@@ -293,6 +345,12 @@ python -m sites.ploemeur.studies.HYP-26-0172.postprocessing.validate_submission_
    `postprocessing/build_observation_figures.py`.
 7. Validate submission TIFF files with
    `postprocessing/validate_submission_figures.py`.
+
+For article proximity, use the separate `run_article_compat` entry point and
+retain `validation/proximity_summary.json` together with the two calculation
+manifests. A `PASS` means convergence, numerical IG equivalence, declared age
+tolerances, and the article's qualitative orderings all pass. It does not mean
+that the model assumptions have been independently validated.
 
 Record the Git revision and environment manifests produced with each run.
 Historical pre-matrix configurations are retained under `archive/` only to

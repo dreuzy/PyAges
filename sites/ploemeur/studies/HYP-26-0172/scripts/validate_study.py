@@ -6,9 +6,34 @@
 
 from __future__ import annotations
 
-from sites.ploemeur.workflows.ploemeur_workflow import validate_workflow_params
+from pyages.concentrations import Concentrations
+from sites.ploemeur.observations.ploemeur import observation_path
+from sites.ploemeur.workflows.ploemeur_workflow import (
+    load_observations_well_dates,
+    validate_workflow_params,
+)
 
 from .study_common import load_matrix, load_yaml, resolve_repo_path, split_field
+
+
+def validate_observations(
+    experiment_id: str, params: dict, wells: list[str]
+) -> list[str]:
+    """Return observation-loading errors before any calibration is launched."""
+
+    errors = []
+    well_dates = load_observations_well_dates(params)
+    for well in wells:
+        date_range = well_dates[well]
+        dates = f"{date_range['start']}_{date_range['end']}"
+        path = observation_path(well, dates)
+        try:
+            Concentrations.from_file(path)
+        except (FileNotFoundError, TypeError, ValueError) as exc:
+            errors.append(
+                f"{experiment_id}: invalid observations for {well} at {path}: {exc}"
+            )
+    return errors
 
 
 def validate_row(row: dict[str, str]) -> list[str]:
@@ -33,6 +58,8 @@ def validate_row(row: dict[str, str]) -> list[str]:
         errors.append(
             f"{experiment_id}: matrix wells {expected_wells} != YAML wells {actual_wells}"
         )
+
+    errors.extend(validate_observations(experiment_id, params, actual_wells))
 
     expected_errors = [float(value) for value in split_field(row["relative_errors"])]
     actual_errors = [float(value) for value in params["observations"]["conc_error_rel"]]

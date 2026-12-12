@@ -15,10 +15,12 @@ Use the two canonical local guides in the repository:
 
 - [`sites/ploemeur/README.md`](https://github.com/dreuzy/PyAges/blob/main/sites/ploemeur/README.md)
   describes the site workflow, data lifecycle, configuration, and quick run;
+- {doc}`ploemeur-hyp-26-0172` is the operational Read the Docs guide for the
+  long-term CFC study, including the distinction between the current matrix and
+  article-compatible reproduction, smoke and production commands, quantitative
+  acceptance, output isolation, and restart procedure;
 - [`sites/ploemeur/studies/HYP-26-0172/README.md`](https://github.com/dreuzy/PyAges/blob/main/sites/ploemeur/studies/HYP-26-0172/README.md)
-  describes the experiment matrix, dry-run and execution commands, manifests,
-  derived tables, publication figures, restart procedure, and interpretation
-  limits for the long-term CFC study.
+  retains the detailed experiment-to-figure and native output contracts.
 
 The main site workflow can be inspected without starting a calibration:
 

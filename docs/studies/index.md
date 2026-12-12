@@ -26,5 +26,6 @@ starts with `sites/`.
 :maxdepth: 1
 
 ploemeur
+ploemeur-hyp-26-0172
 usgs-tracerlpm/index
 ```

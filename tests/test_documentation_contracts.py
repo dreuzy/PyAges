@@ -348,12 +348,19 @@ def test_site_studies_are_discoverable_without_becoming_packaged_api() -> None:
     running = (ROOT / "docs/user-guide/running-examples.md").read_text(encoding="utf-8")
     studies = (ROOT / "docs/studies/index.md").read_text(encoding="utf-8")
     ploemeur = (ROOT / "docs/studies/ploemeur.md").read_text(encoding="utf-8")
+    cfc_campaign = (ROOT / "docs/studies/ploemeur-hyp-26-0172.md").read_text(
+        encoding="utf-8"
+    )
     local = (ROOT / "sites/ploemeur/README.md").read_text(encoding="utf-8")
 
     assert "studies/index" in index
     assert "not copied into the installed" in running
     assert "not installed in the PyAges" in studies
+    assert "ploemeur-hyp-26-0172" in studies
     assert "sites/ploemeur/studies/HYP-26-0172/README.md" in ploemeur
+    assert "run_article_compat" in cfc_campaign
+    assert "results/HYP-26-0172/article_compat" in cfc_campaign
+    assert "2/S" in cfc_campaign
     assert "not installed with the `pyages` wheel" in local
 
 
