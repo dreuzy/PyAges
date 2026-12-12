@@ -117,6 +117,9 @@ jobs:
       - run: python -m pip install --upgrade -r install/bootstrap-constraints.txt
       - run: python -m pip install -c install/constraints.txt -e ".[dev,tempering]"
       - run: python -m pip check
+      - name: Type-check the optional pyPESTO qualification integration
+        if: matrix.os == 'ubuntu-24.04' && matrix.python-version == '3.12'
+        run: python -m pyright scripts/qualification/benchmark_usgs_pypesto_tempering.py
       - name: Exercise the real optional adaptive-tempering backend
         run: >-
           python -m pytest -q

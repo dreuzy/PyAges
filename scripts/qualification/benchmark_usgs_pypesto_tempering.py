@@ -182,6 +182,19 @@ class InstrumentedAdaptiveParallelTemperingSampler(AdaptiveParallelTemperingSamp
         self.beta_history.append(np.array(self.betas, copy=True))
 
 
+def _negative_log_posterior(
+    sampler: InstrumentedAdaptiveMetropolisSampler,
+) -> NegativeLogPosterior:
+    """Return the initialized PyAges objective from one inner sampler."""
+
+    if sampler.problem is None:
+        raise RuntimeError("pyPESTO inner sampler is not initialized")
+    objective = getattr(sampler.problem.objective, "fun", None)
+    if not isinstance(objective, NegativeLogPosterior):
+        raise TypeError("pyPESTO inner sampler does not contain the PyAges objective")
+    return objective
+
+
 @dataclass(frozen=True, slots=True)
 class EnsembleTask:
     source: Path
@@ -421,15 +434,16 @@ def _run_ensemble(task: EnsembleTask) -> dict[str, Any]:
     edge_acceptance = (
         np.mean(swap_history, axis=0) if swap_history.size else np.empty(0, dtype=float)
     )
-    proposal_attempts = [int(item.proposal_attempts) for item in sampler.samplers]
-    proposal_acceptances = [int(item.proposal_acceptances) for item in sampler.samplers]
+    inner_samplers = cast(
+        Sequence[InstrumentedAdaptiveMetropolisSampler], sampler.samplers
+    )
+    proposal_attempts = [int(item.proposal_attempts) for item in inner_samplers]
+    proposal_acceptances = [int(item.proposal_acceptances) for item in inner_samplers]
     target_evaluations = [
-        int(cast(NegativeLogPosterior, item.problem.objective.fun).evaluations)
-        for item in sampler.samplers
+        int(_negative_log_posterior(item).evaluations) for item in inner_samplers
     ]
     failed_evaluations = [
-        int(cast(NegativeLogPosterior, item.problem.objective.fun).failed_evaluations)
-        for item in sampler.samplers
+        int(_negative_log_posterior(item).failed_evaluations) for item in inner_samplers
     ]
     summary: dict[str, Any] = {
         "candidate_key": task.key,
