@@ -23,7 +23,7 @@ import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Sequence, cast
+from typing import TYPE_CHECKING, Any, Mapping, Sequence, cast
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -37,9 +37,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.qualification import (  # noqa: E402
-    benchmark_usgs_pypesto_tempering as benchmark,
-)
+if TYPE_CHECKING:
+    from scripts.qualification.benchmark_usgs_pypesto_tempering import EnsembleTask
 
 ENSEMBLES = 6
 TEMPERATURES = 8
@@ -94,8 +93,15 @@ def _cold_path(root: Path, key: str, ensemble: int) -> Path:
     return root / "runs" / key / f"ensemble_{ensemble:03d}" / "cold_chain.csv.gz"
 
 
-def _ensemble_worker(task: benchmark.EnsembleTask) -> dict[str, Any]:
-    return benchmark._run_ensemble(task)
+def _load_benchmark() -> Any:
+    """Import the optional pyPESTO benchmark only when tempering starts."""
+    from scripts.qualification import benchmark_usgs_pypesto_tempering
+
+    return benchmark_usgs_pypesto_tempering
+
+
+def _ensemble_worker(task: EnsembleTask) -> dict[str, Any]:
+    return cast(dict[str, Any], _load_benchmark()._run_ensemble(task))
 
 
 def _combined_frames(
@@ -167,6 +173,7 @@ def _validate_inputs(
     key: str,
     temperatures: int,
 ) -> list[str]:
+    benchmark = _load_benchmark()
     pilot = benchmark._pilot_payload(reference, key)
     names = [str(name) for name in cast(Sequence[object], pilot["free_parameters"])]
     if len(cast(Sequence[object], pilot["final_states"])) < ENSEMBLES:
@@ -185,6 +192,7 @@ def _validate_inputs(
 
 
 def run(args: argparse.Namespace) -> int:
+    benchmark = _load_benchmark()
     source = args.source.resolve()
     reference = args.reference.resolve()
     resume_from = args.resume_from.resolve()

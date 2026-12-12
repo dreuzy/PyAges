@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 
 import pandas as pd
 import pytest
@@ -18,6 +20,30 @@ from scripts.qualification.run_usgs_tempered_campaign import (
     _analysis_markdown,
     build_campaign_order,
 )
+
+
+def test_orchestrator_import_does_not_require_optional_pypesto() -> None:
+    script = """
+import sys
+
+class BlockPypesto:
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "pypesto" or fullname.startswith("pypesto."):
+            raise ModuleNotFoundError("blocked optional pypesto import")
+        return None
+
+sys.meta_path.insert(0, BlockPypesto())
+from scripts.qualification import run_usgs_qualified_campaign
+assert run_usgs_qualified_campaign.EXPECTED_TARGET_CASES == 705
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert completed.returncode == 0, completed.stderr
 
 
 def _row(index: int, dimension: int) -> dict[str, object]:
