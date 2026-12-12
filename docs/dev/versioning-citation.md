@@ -3,19 +3,19 @@
 ## Current pretag release-candidate identity
 
 PyAges has one current, not-yet-tagged release-candidate identity:
-``1.1.0rc2``. The following values must agree:
+``1.1.0rc3``. The following values must agree:
 
 - `pyages/_version.py`, the installed package, and `pyages --version`;
 - `CITATION.cff` and the current changelog heading;
 - the README and Sphinx release metadata;
 - the candidate version recorded by every new article reproduction profile.
 
-For the current pretag candidate these all use ``1.1.0rc2``. Every calculation
-also records the exact Git commit and environment used. No ``1.1.0rc2`` tag
+For the current pretag candidate these all use ``1.1.0rc3``. Every calculation
+also records the exact Git commit and environment used. No ``1.1.0rc3`` tag
 exists yet; until its release gate passes, the commit is required to identify
 the source exactly and artifacts remain non-publishable. The annotated
-``1.1.0rc1`` tag is already published at
-``af0c839c4441662b1e6ffb36be2d3b93a2faeeab`` and remains immutable. The
+``1.1.0rc2`` tag is already published at
+``52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d`` and remains immutable. The
 historical article campaign launcher remains pinned to ``1.0.2`` and is
 deliberately not synchronized with a new software candidate.
 
@@ -41,12 +41,14 @@ lines:
 - ``1.0.2`` identifies the later stable maintenance release;
 - ``1.1.0rc1`` identifies the first release candidate, published as an
   annotated tag at commit ``af0c839c4441662b1e6ffb36be2d3b93a2faeeab``;
+- ``1.1.0rc2`` identifies the second release candidate, published as an
+  annotated tag at commit ``52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d``;
 - no release or candidate tag is moved or rewritten.
 
 The historical ``1.0`` campaign became citable only after its clean, reviewed
 commit was tagged and its release/archive gates passed. Its manifests keep the
 version and commit that actually generated or accepted each retained result;
-they are not relabelled as ``1.1.0rc2``.
+they are not relabelled as ``1.1.0rc3``.
 
 ### Historical reuse of the `1.0` tag name
 
@@ -74,10 +76,10 @@ The published article archive has version-specific DOI
 concept DOI
 [`10.5281/zenodo.22150862`](https://doi.org/10.5281/zenodo.22150862). Cite the
 version DOI for the immutable `1.0` campaign. These identifiers do not describe
-the later `1.0.1` or `1.0.2` releases, the tagged `1.1.0rc1` candidate, or the
-current untagged `1.1.0rc2` candidate.
+the later `1.0.1` or `1.0.2` releases, the tagged `1.1.0rc1` and `1.1.0rc2`
+candidates, or the current untagged `1.1.0rc3` candidate.
 
-The current ``CITATION.cff`` therefore identifies ``1.1.0rc2`` without reusing
+The current ``CITATION.cff`` therefore identifies ``1.1.0rc3`` without reusing
 the ``1.0`` version DOI. No placeholder or anticipated DOI belongs in that
 file. Add a DOI only when it identifies the same immutable source release and
 its landing metadata has been checked. If the manuscript has a separate DOI,
@@ -120,7 +122,7 @@ Such a promotion is acceptable only when all of the following hold:
 6. the editorial package includes the promotion document, and the final archive
    records ``numerical_provenance_mode: maintainer-functional-equivalence``;
 7. the release commit itself carries the annotated tag for the release being
-   promoted (``1.1.0rc2`` only after the current candidate gate passes), and
+   promoted (``1.1.0rc3`` only after the current candidate gate passes), and
    all package, archive, and Zenodo validation gates pass without development
    flags.
 

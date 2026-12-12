@@ -12,13 +12,13 @@ checkout may be ahead of the last successful online build; the exact
 documentation for uncommitted work is the version under `docs/` in that
 checkout.
 
-Project version: **PyAges 1.1.0rc2**. This is the current, untagged pre-release
+Project version: **PyAges 1.1.0rc3**. This is the current, untagged pre-release
 candidate identity for the configuration, calibration, reporting, extension,
 and code-quality work in this source tree; it is not the final 1.1.0 release.
 Public interfaces, scientific workflows, and validation gates are documented
 and tested. The exact source used for a calculation must be identified by the
-Git commit until an annotated `1.1.0rc2` tag is created. The published
-`1.1.0rc1` tag remains the immutable identity of the preceding candidate.
+Git commit until an annotated `1.1.0rc3` tag is created. The published
+`1.1.0rc2` tag remains the immutable identity of the preceding candidate.
 
 Developing from source? Start with the
 [ten-minute developer setup](docs/dev/getting-started.md) and then follow the
@@ -44,8 +44,8 @@ version-specific DOI
 [`10.5281/zenodo.22150863`](https://doi.org/10.5281/zenodo.22150863). See the
 [citation guidance](docs/reference/citation.md) for the distinction between
 the archived `1.0` campaign, the published `1.0.1` maintenance release, the
-`1.0.2` maintenance release, tagged `1.1.0rc1` candidate, and current untagged
-`1.1.0rc2` candidate. Release changes
+`1.0.2` maintenance release, tagged `1.1.0rc1` and `1.1.0rc2` candidates, and
+current untagged `1.1.0rc3` candidate. Release changes
 are recorded in the
 [changelog](CHANGELOG.md) and the current
 [configuration reference](docs/user-guide/configuration.md).
@@ -70,7 +70,7 @@ Or activate it on macOS/Linux:
 source .venv/bin/activate
 ```
 
-Install the PyAges 1.1.0rc2 candidate from this checkout:
+Install the PyAges 1.1.0rc3 candidate from this checkout:
 
 ```bash
 python -m pip install .
@@ -100,7 +100,7 @@ published stable compatible release. Once published, this candidate requires
 an explicit prerelease request:
 
 ```
-python -m pip install --pre pyages==1.1.0rc2
+python -m pip install --pre pyages==1.1.0rc3
 ```
 
 ## Quickstart (fast, no source examples required)

@@ -92,7 +92,7 @@ def test_installed_dependency_check_rejects_stale_editable_metadata(monkeypatch)
 
     assert installed_dependency_errors() == [
         "installed project version does not match the source checkout: "
-        "pyages==1.2.0, expected 1.1.0rc2"
+        "pyages==1.2.0, expected 1.1.0rc3"
     ]
 
 
@@ -136,12 +136,12 @@ def test_dependabot_groups_dependency_updates_by_qualification_scope():
 
 
 def test_release_identity_is_aligned():
-    assert release_identity_errors("1.1.0rc2") == []
-    assert release_identity_errors("1.1.0rc1") == [
-        "tag/version mismatch: tag=1.1.0rc1, package=1.1.0rc2"
+    assert release_identity_errors("1.1.0rc3") == []
+    assert release_identity_errors("1.1.0rc2") == [
+        "tag/version mismatch: tag=1.1.0rc2, package=1.1.0rc3"
     ]
-    assert release_identity_errors("v1.1.0rc2") == [
-        "tag/version mismatch: tag=v1.1.0rc2, package=1.1.0rc2"
+    assert release_identity_errors("v1.1.0rc3") == [
+        "tag/version mismatch: tag=v1.1.0rc3, package=1.1.0rc3"
     ]
 
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -386,7 +386,7 @@ def test_script_tests_mirror_entrypoint_families():
             "test_multichain_archive.py",
             "test_qualify_mh_proposals.py",
             "test_reconstruct_usgs_dimension_examples.py",
-                "test_reconstruct_usgs_objective_surfaces.py",
+            "test_reconstruct_usgs_objective_surfaces.py",
             "test_run_calibration_benchmark.py",
             "test_run_usgs_tempered_campaign.py",
         },

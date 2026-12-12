@@ -5,6 +5,27 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
+## 1.1.0rc3 - 2026-12-12
+
+This is the third release candidate for PyAges 1.1.0. It contains only changes
+made after the immutable annotated `1.1.0rc2` tag at commit
+`52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d`.
+
+### Added
+
+- Added one resumable USGS qualification orchestrator and portable Windows
+  launcher. They can run the standard 1,138-case campaign and generate its
+  audit before running the common tempering campaign, applying the registered
+  case-specific recovery plans and conditional warm restart, recording the
+  full escalation route for all 235 initially unqualified cases, and creating
+  a terminal success marker only after all 705 posterior cases pass the
+  1.10/100/100 diagnostic gates.
+
+### Changed
+
+- Standardized the USGS objective-surface labels in scientific English and
+  regenerated the corresponding representative two-dimensional figures.
+
 ## 1.1.0rc2 - 2026-12-09
 
 This is the second release candidate for PyAges 1.1.0. It contains only changes
@@ -36,13 +57,6 @@ made after the immutable annotated `1.1.0rc1` tag at commit
 - Added a four-stage USGS campaign contract (`prepare`, `run`, `assemble`, and
   `validate`) with stable semantic manifests separated from machine-specific
   execution records.
-- Added one resumable USGS qualification orchestrator and portable Windows
-  launcher. They can run the standard 1,138-case campaign and generate its
-  audit before running the common tempering campaign, applying the registered
-  case-specific recovery plans and conditional warm restart, recording the
-  full escalation route for all 235 initially unqualified cases, and creating
-  a terminal success marker only after all 705 posterior cases pass the
-  1.10/100/100 diagnostic gates.
 - Added modular scientific-archive assembly so article, USGS, retained-chain,
   and external-evidence modules can be transferred and verified independently.
 

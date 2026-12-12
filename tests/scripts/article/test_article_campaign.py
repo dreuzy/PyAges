@@ -102,8 +102,8 @@ def test_archive_stage_requires_the_exact_release_tag(tmp_path):
     assert "--allow-untagged" not in command
 
 
-def test_current_profiles_use_rc2_without_relabelling_the_historical_profile():
-    assert reproduce_article.__version__ == "1.1.0rc2"
+def test_current_profiles_use_rc3_without_relabelling_the_historical_profile():
+    assert reproduce_article.__version__ == "1.1.0rc3"
     assert reproduce_article._profile("publication-1.1")["source_version"] == (
         reproduce_article.__version__
     )

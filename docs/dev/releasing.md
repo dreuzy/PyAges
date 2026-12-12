@@ -15,42 +15,43 @@ review is preferred but is not a release prerequisite.
 
 ## Release-candidate sequence
 
-The first candidate for the next minor release uses the PEP 440 version and
-exact Git tag `1.1.0rc1`; it is not the final `1.1.0` release. That annotated
-tag is already published at commit
-`af0c839c4441662b1e6ffb36be2d3b93a2faeeab` and must remain immutable. All
-corrections made after that commit belong to `1.1.0rc2`, which is currently an
-untagged pretag candidate. To prepare it:
+The first two candidates for the next minor release use the PEP 440 versions
+and exact Git tags `1.1.0rc1` and `1.1.0rc2`; neither is the final `1.1.0`
+release. Both annotated tags are already published and must remain immutable.
+The second candidate identifies commit
+`52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d`. All corrections made after that
+commit belong to `1.1.0rc3`, which is currently an untagged pretag candidate.
+To prepare it:
 
 1. integrate the intended corrections on the dedicated candidate branch and
    resolve every tracked and untracked file intentionally;
 2. keep the package, citation, README, changelog heading, article reproduction
-   profiles, and active documentation aligned at `1.1.0rc2` (the development
+   profiles, and active documentation aligned at `1.1.0rc3` (the development
    classifier remains beta for an RC);
 3. transfer a pretag candidate identified by its full commit and candidate ID,
    then pass the second-computer gate below;
 4. run the complete release gate below from the resulting clean commit;
-5. only after those gates pass, create the annotated tag `1.1.0rc2` on that
+5. only after those gates pass, create the annotated tag `1.1.0rc3` on that
    exact commit and dispatch the read-only **Release candidate** workflow with
    the same tag;
-6. retain both candidates' distributions and qualification archives without
+6. retain all candidates' distributions and qualification archives without
    moving, deleting, or reusing either tag.
 
 Corrections found after a candidate tag is published produce a new clean commit
-and the next RC tag (for example, `1.1.0rc3` after a tagged `1.1.0rc2`). The
+and the next RC tag. The
 final release is a separate `1.1.0` commit and tag, with its stable classifier
 and final release metadata. A candidate tag is never renamed or force-moved to
 become the final release.
 
 ## Pretag candidates and the second-computer gate
 
-The package may already report `1.1.0rc2` while the final candidate commit is
+The package may already report `1.1.0rc3` while the final candidate commit is
 still being assembled. Until the annotated tag exists, such an artifact is a
 **pretag candidate**, not a release candidate that can be published. Identify
 each transferred build with a review identifier such as
-`rc2-pretag-c001`, the full Git SHA, and the final target `1.1.0`. A later
-untagged commit becomes `c002`. The RC number is already `rc2` because `rc1`
-has been tagged; the candidate number does not advance again unless `rc2` is
+`rc3-pretag-c001`, the full Git SHA, and the final target `1.1.0`. A later
+untagged commit becomes `c002`. The RC number is already `rc3` because `rc2`
+has been tagged; the candidate number does not advance again unless `rc3` is
 also tagged.
 
 The draft qualification archive records this distinction in its publication
@@ -58,7 +59,7 @@ record:
 
 ```text
 artifact_status: pretag-candidate
-candidate_id: rc2-pretag-c001
+candidate_id: rc3-pretag-c001
 target_release: 1.1.0
 publishable: false
 ```
@@ -94,7 +95,7 @@ external pytest directory, build fresh distributions, and seal a non-publishable
 candidate archive:
 
 ```powershell
-$candidate = "rc2-pretag-c001"
+$candidate = "rc3-pretag-c001"
 $evidence = "D:\pyages-candidates\$candidate"
 New-Item -ItemType Directory -Force $evidence | Out-Null
 
@@ -284,7 +285,7 @@ python -m scripts.qualification.build_ci_multichain_archive \
   --basetemp /path/to/external-pytest-basetemp \
   --dist-dir dist \
   --mode draft \
-  --candidate-id rc2-pretag-c001 \
+  --candidate-id rc3-pretag-c001 \
   --target-release 1.1.0 \
   --output /path/to/pyages-multichain-qualification-draft.zip
 ```

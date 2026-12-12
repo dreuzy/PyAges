@@ -1,3 +1,7 @@
+# Copyright (c) 2021-2026 Centre national de la recherche scientifique (CNRS)
+# Contributor: Jean-Raynald de Dreuzy
+# SPDX-License-Identifier: CECILL-2.1
+
 """Regression tests for English USGS objective-surface labels."""
 
 from __future__ import annotations
@@ -12,26 +16,23 @@ from scripts.qualification import reconstruct_usgs_objective_surfaces as surface
 def test_visible_objective_surface_labels_are_scientific_english() -> None:
     source = Path(surfaces.__file__).read_text(encoding="utf-8")
     obsolete_labels = (
-        "Domaine physique " "complet",
-        "Faibles valeurs sur le domaine " "complet",
-        "Zoom " "automatique",
-        "Tirages froids " "tempered",
+        "Domaine physique complet",
+        "Faibles valeurs sur le domaine complet",
+        "Zoom automatique",
+        "Tirages froids tempered",
         "Publi\u00e9",
-        "Meilleur " "tempered",
-        "M\u00e9diane " "tempered",
-        "traceurs" " :",
-        "grille objective " "compl\u00e8te",
-        "\u00e9chelle " "log",
-        "plafonn\u00e9 " "\u00e0",
-        "cha\u00eenes " "froides",
+        "Meilleur tempered",
+        "M\u00e9diane tempered",
+        "traceurs :",
+        "grille objective compl\u00e8te",
+        "\u00e9chelle log",
+        "plafonn\u00e9 \u00e0",
+        "cha\u00eenes froides",
     )
 
     assert not any(label in source for label in obsolete_labels)
     assert surfaces.PUBLISHED_LABEL == "Published"
-    assert (
-        surfaces.BEST_TARGET_TEMPERATURE_DRAW_LABEL
-        == "Best target-temperature draw"
-    )
+    assert surfaces.BEST_TARGET_TEMPERATURE_DRAW_LABEL == "Best target-temperature draw"
     assert (
         surfaces.TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL
         == "Target-temperature posterior median"

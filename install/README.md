@@ -107,7 +107,7 @@ conda install -c conda-forge spyder imageio ffmpeg av imageio-ffmpeg
 ```
 
 The distribution, import package, and CLI share the same `pyages` name. The
-current source version is `1.1.0rc2`; install that exact candidate checkout with:
+current source version is `1.1.0rc3`; install that exact candidate checkout with:
 
 ```bash
 python -m pip install .
@@ -117,6 +117,6 @@ pyages check
 Package-index availability does not define the version of a source checkout.
 Use the editable commands above when developing or qualifying an exact commit.
 If the candidate is published on a package index, select it deliberately with
-`python -m pip install --pre pyages==1.1.0rc2`; an ordinary unpinned install
+`python -m pip install --pre pyages==1.1.0rc3`; an ordinary unpinned install
 continues to prefer the newest stable release. Python code continues to use
 `import pyages`.

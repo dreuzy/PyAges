@@ -35,7 +35,7 @@ profiles:
 
   publication-1.1:
     description: Complete PyAges 1.1 article and reviewer-evidence campaign.
-    source_version: "1.1.0rc2"
+    source_version: "1.1.0rc3"
     target_release: "1.1.0"
     stages:
       - forward
@@ -74,7 +74,7 @@ profiles:
 
   postprocess-1.1:
     description: Derived publication products from already completed numerical campaigns.
-    source_version: "1.1.0rc2"
+    source_version: "1.1.0rc3"
     target_release: "1.1.0"
     stages:
       - objective_pairing

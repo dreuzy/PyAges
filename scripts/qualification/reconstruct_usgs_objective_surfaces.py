@@ -40,9 +40,7 @@ from scripts.article.usgs.common import sha256_file  # noqa: E402
 
 PUBLISHED_LABEL = "Published"
 BEST_TARGET_TEMPERATURE_DRAW_LABEL = "Best target-temperature draw"
-TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL = (
-    "Target-temperature posterior median"
-)
+TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL = "Target-temperature posterior median"
 RELATIVE_L1_LOG_SCALE_LABEL = "Relative L1 objective J (%) — log scale"
 
 
@@ -191,9 +189,7 @@ def _tempered_points(
     best = pooled.loc[pooled["relative_l1_percent"].idxmin()]
     points = {
         PUBLISHED_LABEL: {name: float(published[name]) for name in names},
-        BEST_TARGET_TEMPERATURE_DRAW_LABEL: {
-            name: float(best[name]) for name in names
-        },
+        BEST_TARGET_TEMPERATURE_DRAW_LABEL: {name: float(best[name]) for name in names},
         TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL: {
             name: float(pooled[name].median()) for name in names
         },
@@ -474,9 +470,7 @@ def _draw_surface(
     figure.colorbar(solution, ax=axes[3], label=RELATIVE_L1_LOG_SCALE_LABEL)
     axes[3].set_xlim(*solution_x)
     axes[3].set_ylim(*solution_y)
-    axes[3].set_title(
-        "Zoom — direct solutions and best target-temperature draw"
-    )
+    axes[3].set_title("Zoom — direct solutions and best target-temperature draw")
     for axis in axes:
         axis.set_xlabel(names[0])
         axis.set_ylabel(names[1])
@@ -546,8 +540,7 @@ def _draw_chain_surface(
     direct_and_best = {
         label: point
         for label, point in points.items()
-        if label == BEST_TARGET_TEMPERATURE_DRAW_LABEL
-        or label.startswith("Direct")
+        if label == BEST_TARGET_TEMPERATURE_DRAW_LABEL or label.startswith("Direct")
     }
     surface = None
     for axis, ensemble, color in zip(axes.flat, ensembles, colors, strict=False):
@@ -812,14 +805,10 @@ def _summary_frame(rows: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
                 ],
                 "best_target_temperature_draw_relative_l1_percent": row[
                     "special_point_objectives"
-                ][
-                    BEST_TARGET_TEMPERATURE_DRAW_LABEL
-                ],
+                ][BEST_TARGET_TEMPERATURE_DRAW_LABEL],
                 "target_temperature_posterior_median_relative_l1_percent": row[
                     "special_point_objectives"
-                ][
-                    TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL
-                ],
+                ][TARGET_TEMPERATURE_POSTERIOR_MEDIAN_LABEL],
                 "direct_l1_relative_l1_percent": direct_score(row, "Direct L1"),
                 "direct_chi2_relative_l1_percent": direct_score(row, "Direct χ²"),
                 "runtime_seconds": row["runtime_seconds"],

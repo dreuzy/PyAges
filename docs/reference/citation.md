@@ -1,12 +1,12 @@
 # Citing PyAges
 
 For software functionality, cite the exact PyAges source used. This source tree
-has the untagged pre-release candidate identity `1.1.0rc2`; its machine-readable
+has the untagged pre-release candidate identity `1.1.0rc3`; its machine-readable
 citation is `CITATION.cff` at the repository root and is kept synchronized with
 the package version and changelog by automated tests. Until an annotated
-`1.1.0rc2` tag exists, calculations from this candidate must cite its exact Git
+`1.1.0rc3` tag exists, calculations from this candidate must cite its exact Git
 commit as well as the version. Calculations made from the immutable annotated
-`1.1.0rc1` tag continue to cite that earlier candidate. Package-index
+`1.1.0rc2` tag continue to cite that earlier candidate. Package-index
 availability is not a separate software version.
 
 The immutable software and reproducibility archive associated with the
@@ -23,11 +23,11 @@ the version-specific DOI when citing the archived article calculations. The
 archived source is the reviewed commit identified by tag `1.0`.
 
 The Zenodo DOI is not added to `CITATION.cff` because that file now describes
-the `1.1.0rc2` candidate, while the published Zenodo record identifies the
+the `1.1.0rc3` candidate, while the published Zenodo record identifies the
 immutable `1.0` archive. A later software archive may be added only with its
 own version-specific DOI after that archive and its landing metadata exist.
 
-## Citing the current 1.1.0rc2 candidate
+## Citing the current 1.1.0rc3 candidate
 
 For results generated from `main` or from a manuscript campaign, report both:
 

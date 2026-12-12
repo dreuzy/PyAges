@@ -1,10 +1,10 @@
 # Couche de reproductibilité du manuscrit PyAges
 
 > **Identité courante.** Le profil complet est désormais `publication-1.1`.
-> Avec le paquet `1.1.0rc2` non encore tagué, il doit être exécuté sous
+> Avec le paquet `1.1.0rc3` non encore tagué, il doit être exécuté sous
 > l'identité `pretag-candidate`. Le profil `core-1.0.2` reste enregistré comme
 > contrat historique et ses manifestes ne doivent pas être réécrits.
-> Le tag annoté `1.1.0rc1` identifie le candidat précédent et reste immuable.
+> Le tag annoté `1.1.0rc2` identifie le candidat précédent et reste immuable.
 
 Ce répertoire est une couche d'accès aux calculs du manuscrit. Il ne contient
 ni copie du code scientifique de `pyages`, ni copie des données distribuées de
@@ -81,7 +81,7 @@ des anciens dossiers `results/HYP-26-0172`; ceux-ci ne servent, le cas échéant
 qu'à une comparaison historique distincte.
 
 `pretag-candidate` permet les transferts et essais avant tag, mais reste marqué
-non publiable. Après création du tag annoté exact `1.1.0rc2`, reconstruire avec
+non publiable. Après création du tag annoté exact `1.1.0rc3`, reconstruire avec
 `release-candidate`. L'identité `final-release` est réservée à la version
 `1.1.0`, à son tag annoté et au bundle Zenodo doté d'un DOI réservé.
 `--allow-dirty` et `--allow-untagged` restent réservés aux contrôles de

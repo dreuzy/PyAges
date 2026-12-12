@@ -1,10 +1,10 @@
 # Reproduction portable de l'article — profil 1.1
 
-Ce document décrit le contrat de travail du candidat `1.1.0rc2`. Il ne déclare
-pas une release publiée : tant que le tag annoté `1.1.0rc2` n'existe pas,
+Ce document décrit le contrat de travail du candidat `1.1.0rc3`. Il ne déclare
+pas une release publiée : tant que le tag annoté `1.1.0rc3` n'existe pas,
 l'identité est `pretag-candidate` et tous les artefacts restent non publiables.
-Le tag annoté `1.1.0rc1` est déjà publié ; il identifie uniquement le commit
-`af0c839c4441662b1e6ffb36be2d3b93a2faeeab` et ne doit pas être déplacé.
+Le tag annoté `1.1.0rc2` est déjà publié ; il identifie uniquement le commit
+`52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d` et ne doit pas être déplacé.
 
 ## Profils et identités
 
