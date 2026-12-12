@@ -72,6 +72,7 @@ def _files(root: Path):
 
 
 def tree_fingerprint(root: Path) -> TreeFingerprint:
+    """Return a deterministic content fingerprint for a directory tree."""
     if not root.is_dir():
         raise FileNotFoundError(root)
     digest = hashlib.sha256()
@@ -197,6 +198,7 @@ def build_promotion(
     attestation: str,
     attestation_source: str,
 ) -> dict[str, object]:
+    """Build the immutable promotion record for a qualified campaign."""
     campaign = campaign.resolve()
     manifest_path = campaign / "campaign_manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -292,6 +294,7 @@ def build_promotion(
 
 
 def write_promotion(path: Path, payload: dict[str, object]) -> None:
+    """Write a promotion record atomically."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=path.parent, delete=False, suffix=".tmp"
@@ -351,6 +354,7 @@ def validate_promotion(
     expected_head: str | None = None,
     expected_tag: str | None = None,
 ) -> dict[str, object]:
+    """Validate and return an existing campaign promotion record."""
     campaign = campaign.resolve()
     path = promotion_path or campaign / PROMOTION_NAME
     payload = require_mapping(
@@ -372,6 +376,7 @@ def validate_promotion(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Create or validate a campaign promotion record from CLI options."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("create", "validate"))
     parser.add_argument("--campaign", type=Path, required=True)

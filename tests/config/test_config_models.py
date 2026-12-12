@@ -15,7 +15,8 @@ import pyages.config.models as config_models
 from pyages.config.models import (
     DeterministicInversionCfg,
     MetropolisHastingsCfg,
-    MHPilotCfg,
+    MHProposalCfg,
+    MHProposalTuningCfg,
     SimplexCfg,
     SingleDateConfig,
     SingleDateDataCfg,
@@ -471,6 +472,15 @@ def test_mh_seed_is_single_and_nullable() -> None:
 
     assert MetropolisHastingsCfg(seed=0).seed == 0
     assert MetropolisHastingsCfg(seed=None).seed is None
+    assert MetropolisHastingsCfg().max_convolution_error_rejections == 0
+    assert (
+        MetropolisHastingsCfg(
+            max_convolution_error_rejections=3
+        ).max_convolution_error_rejections
+        == 3
+    )
+    with pytest.raises(ValidationError, match="greater than or equal to 0"):
+        MetropolisHastingsCfg(max_convolution_error_rejections=-1)
 
 
 def test_mh_configuration_uses_one_common_strict_surface() -> None:
@@ -478,7 +488,7 @@ def test_mh_configuration_uses_one_common_strict_surface() -> None:
     assert defaults.chains == 1
     assert defaults.seed == 12345
     assert defaults.initialization.strategy == "bounds_stratified"
-    assert defaults.pilot.enabled is False
+    assert defaults.proposal_tuning.enabled is False
 
     config = MetropolisHastingsCfg.model_validate(
         {
@@ -487,7 +497,7 @@ def test_mh_configuration_uses_one_common_strict_surface() -> None:
             "chains": 4,
             "seed": 42,
             "initialization": {"strategy": "bounds_stratified"},
-            "pilot": {
+            "proposal_tuning": {
                 "enabled": True,
                 "nsteps": 100,
                 "proposal_multiplier": "auto",
@@ -502,7 +512,7 @@ def test_mh_configuration_uses_one_common_strict_surface() -> None:
 
     assert config.chains == 4
     assert config.seed == 42
-    assert config.pilot.proposal_multiplier == "auto"
+    assert config.proposal_tuning.proposal_multiplier == "auto"
 
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         MetropolisHastingsCfg(monitor=True)
@@ -521,11 +531,12 @@ def test_mh_configuration_rejects_boolean_seed() -> None:
         lambda: MetropolisHastingsCfg(seed=True),
         lambda: MetropolisHastingsCfg(thinning=True),
         lambda: MetropolisHastingsCfg(chains=True),
+        lambda: MetropolisHastingsCfg(max_convolution_error_rejections=True),
         lambda: MetropolisHastingsCfg(initialization={"max_attempts": True}),
-        lambda: MetropolisHastingsCfg(pilot={"nsteps": True}),
-        lambda: MetropolisHastingsCfg(pilot={"burn_in": True}),
-        lambda: MetropolisHastingsCfg(pilot={"relative_ridge": True}),
-        lambda: MetropolisHastingsCfg(pilot={"proposal_multiplier": True}),
+        lambda: MetropolisHastingsCfg(proposal_tuning={"nsteps": True}),
+        lambda: MetropolisHastingsCfg(proposal_tuning={"burn_in": True}),
+        lambda: MetropolisHastingsCfg(proposal_tuning={"relative_ridge": True}),
+        lambda: MetropolisHastingsCfg(proposal_tuning={"proposal_multiplier": True}),
         lambda: MetropolisHastingsCfg(diagnostics={"max_rhat": True}),
         lambda: MetropolisHastingsCfg(diagnostics={"min_bulk_ess": True}),
         lambda: MetropolisHastingsCfg(nsteps=True),
@@ -619,13 +630,112 @@ def test_multichain_configuration_requires_enough_diagnostic_draws() -> None:
         )
 
 
-def test_pilot_configuration_requires_covariance_draws_and_finite_scale() -> None:
+def test_tempered_fallback_is_explicit_and_schedule_checked() -> None:
+    assert MetropolisHastingsCfg().tempered_fallback.enabled is False
+    configured = MetropolisHastingsCfg(
+        nsteps=20,
+        burn_in=0.0,
+        thinning=1,
+        chains=2,
+        diagnostics={
+            "max_rhat": 1.1,
+            "min_bulk_ess": 1.0,
+            "min_tail_ess": 1.0,
+        },
+        tempered_fallback={
+            "enabled": True,
+            "temperatures": 4,
+            "samples": 20,
+            "burn_in": 0.0,
+            "max_temperature": 50.0,
+        },
+    )
+
+    assert configured.tempered_fallback.temperatures == 4
+    assert configured.tempered_fallback.max_temperature == 50.0
+    with pytest.raises(ValueError, match="at least two ensembles"):
+        MetropolisHastingsCfg(tempered_fallback={"enabled": True})
+    with pytest.raises(ValueError, match="require_convergence"):
+        MetropolisHastingsCfg(
+            nsteps=20,
+            burn_in=0.0,
+            thinning=1,
+            chains=2,
+            diagnostics={
+                "max_rhat": 1.1,
+                "min_bulk_ess": 1.0,
+                "min_tail_ess": 1.0,
+                "require_convergence": False,
+            },
+            tempered_fallback={
+                "enabled": True,
+                "samples": 20,
+                "burn_in": 0.0,
+            },
+        )
+
+
+def test_proposal_tuning_and_proposal_configuration_are_strict() -> None:
     with pytest.raises(ValidationError, match="two covariance draws"):
-        MHPilotCfg(enabled=True, nsteps=4, burn_in=0.5)
+        MHProposalTuningCfg(enabled=True, nsteps=4, burn_in=0.5)
     with pytest.raises(ValidationError, match="positive or 'auto'"):
-        MHPilotCfg(proposal_multiplier=float("nan"))
+        MHProposalTuningCfg(proposal_multiplier=float("nan"))
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-        MHPilotCfg(covariance_mode="pooled_within_chain")
+        MHProposalTuningCfg(covariance_mode="pooled_within_chain")
+    with pytest.raises(ValidationError, match="boolean"):
+        MHProposalCfg(
+            strategy="multiple_step_sizes",
+            step_size_multipliers=(True, 1.0),
+            step_size_probabilities=(0.5, 0.5),
+        )
+    with pytest.raises(ValidationError, match="sum to one"):
+        MHProposalCfg(
+            strategy="multiple_step_sizes",
+            step_size_multipliers=(0.5, 1.0, 2.0),
+            step_size_probabilities=(0.2, 0.7, 0.2),
+        )
+    with pytest.raises(ValidationError, match="match the multipliers"):
+        MHProposalCfg(
+            strategy="multiple_step_sizes",
+            step_size_multipliers=(0.5, 1.0),
+            step_size_probabilities=(1.0,),
+        )
+    with pytest.raises(ValidationError, match="proposal_tuning.enabled=true"):
+        MetropolisHastingsCfg(proposal={"coordinates": "bounded_logit"})
+    with pytest.raises(ValidationError, match="proposal_tuning.enabled=true"):
+        MetropolisHastingsCfg(proposal={"strategy": "multiple_step_sizes"})
+    with pytest.raises(ValidationError, match="only with"):
+        MHProposalCfg(step_size_multipliers=(0.5, 1.0))
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        MHProposalCfg(parameter_transform="bounded_logit")
+
+
+@pytest.mark.parametrize(
+    ("legacy_field", "value"),
+    [
+        ("production_proposal_kind", "multi_scale_correlated"),
+        ("parameter_transform", "logit_bounds"),
+        ("scale_factors", [0.25, 1.0, 3.0]),
+        ("scale_weights", [0.2, 0.7, 0.1]),
+    ],
+)
+def test_unreleased_proposal_names_are_not_legacy_aliases(
+    legacy_field,
+    value,
+) -> None:
+    """Reject the discarded draft vocabulary instead of maintaining aliases."""
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        MetropolisHastingsCfg.model_validate(
+            {
+                "proposal_tuning": {"enabled": True},
+                "proposal": {legacy_field: value},
+            }
+        )
+
+
+def test_pilot_is_not_a_hidden_alias_for_proposal_tuning() -> None:
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        MetropolisHastingsCfg.model_validate({"pilot": {"enabled": True}})
 
 
 def test_temporal_relative_error_must_be_strictly_positive() -> None:

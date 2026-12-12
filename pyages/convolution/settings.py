@@ -22,6 +22,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 from numbers import Real
+from typing import Literal
+
+ConvolutionBackend = Literal["continuous", "legacy_tracerlpm_dm"]
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,14 @@ class ConvolutionSettings:
         Multiplier of machine epsilon used to clip round-off-sized negative CDF
         differences or partial moments. Larger inconsistencies remain errors;
         the default multiplier is ``64``.
+    integration_backend : {"continuous", "legacy_tracerlpm_dm"}
+        Numerical convolution convention. The default retains PyAges's modern
+        continuous calculation. The legacy value reproduces TracerLPM 1.1's
+        dispersion-model loop when the LPM is inverse Gaussian.
+    extended_history_tail_probability : float
+        Probability omitted when an explicitly extended oldest history value
+        requires a finite numerical age cap. It must lie strictly between zero
+        and one; the default is ``1e-12``.
 
     Notes
     -----
@@ -99,6 +110,8 @@ class ConvolutionSettings:
     max_subdivisions: int = 20
     max_bins: int = 20_000
     floating_weight_epsilon_factor: float = 64.0
+    integration_backend: ConvolutionBackend = "continuous"
+    extended_history_tail_probability: float = 1.0e-12
 
     def __post_init__(self) -> None:
         """Reject non-finite, negative, or non-integral controls."""
@@ -109,12 +122,24 @@ class ConvolutionSettings:
             "relative_tolerance",
             "linear_curvature_factor",
             "floating_weight_epsilon_factor",
+            "extended_history_tail_probability",
         ):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, Real):
                 raise TypeError(f"{name} must be a real number")
             if not isfinite(value) or value < 0.0:
                 raise ValueError(f"{name} must be finite and non-negative")
+        if not 0.0 < self.extended_history_tail_probability < 1.0:
+            raise ValueError(
+                "extended_history_tail_probability must lie strictly between 0 and 1"
+            )
+        if self.integration_backend not in (
+            "continuous",
+            "legacy_tracerlpm_dm",
+        ):
+            raise ValueError(
+                "integration_backend must be 'continuous' or 'legacy_tracerlpm_dm'"
+            )
         # Booleans are integers in Python; reject them explicitly because they
         # are nonsensical resource limits.
         for name, minimum in (("max_subdivisions", 0), ("max_bins", 1)):
@@ -126,6 +151,7 @@ class ConvolutionSettings:
 DEFAULT_CONVOLUTION_SETTINGS = ConvolutionSettings()
 
 __all__ = [
+    "ConvolutionBackend",
     "ConvolutionSettings",
     "DEFAULT_CONVOLUTION_SETTINGS",
 ]

@@ -9,6 +9,7 @@ Examples:
   python run_tests.py standard detail
   python run_tests.py extensive
   python run_tests.py coverage
+  python run_tests.py repository-coverage
   python run_tests.py validation
   python run_tests.py collect
   python run_tests.py standard update
@@ -19,10 +20,43 @@ import subprocess
 import sys
 from collections.abc import Sequence
 
-PRIMARY_SCOPES = {"standard", "extensive", "coverage", "validation", "collect"}
+PRIMARY_SCOPES = {
+    "standard",
+    "extensive",
+    "coverage",
+    "repository-coverage",
+    "validation",
+    "collect",
+}
 MODIFIERS = {"detail", "update"}
 VALID_MODES = PRIMARY_SCOPES | MODIFIERS
 TRACERLPM_TESTS = "validation/tracerlpm/benchmark/tests"
+
+
+def _add_coverage_scope(command: list[str], scope: str, verbosity: str) -> None:
+    """Append package or repository-wide coverage arguments."""
+    command.extend(
+        [
+            verbosity,
+            "tests",
+            "--cov=pyages",
+            "--cov-branch",
+            "--cov-report=term-missing",
+        ]
+    )
+    if scope == "coverage":
+        command.extend(["--cov-report=xml", "--cov-fail-under=85"])
+        return
+    command.extend(
+        [
+            TRACERLPM_TESTS,
+            "--cov=scripts",
+            "--cov=sites",
+            "--cov=examples",
+            "--cov=validation",
+            "--cov-report=xml:repository-coverage.xml",
+        ]
+    )
 
 
 def build_pytest_command(modes: Sequence[str]) -> list[str]:
@@ -51,18 +85,8 @@ def build_pytest_command(modes: Sequence[str]) -> list[str]:
         command.extend(["--collect-only", verbosity, "tests"])
     elif scope == "validation":
         command.extend([verbosity, TRACERLPM_TESTS])
-    elif scope == "coverage":
-        command.extend(
-            [
-                verbosity,
-                "tests",
-                "--cov=pyages",
-                "--cov-branch",
-                "--cov-report=term-missing",
-                "--cov-report=xml",
-                "--cov-fail-under=75",
-            ]
-        )
+    elif scope in {"coverage", "repository-coverage"}:
+        _add_coverage_scope(command, scope, verbosity)
     else:
         command.extend([verbosity, "tests"])
         if scope == "extensive":
@@ -84,7 +108,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=sorted(VALID_MODES),
         metavar="MODE",
         help=(
-            "one scope (standard, extensive, coverage, validation, collect) "
+            "one scope (standard, extensive, coverage, repository-coverage, "
+            "validation, collect) "
             "plus optional detail or update"
         ),
     )

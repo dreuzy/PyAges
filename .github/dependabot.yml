@@ -3,8 +3,8 @@ updates:
   - package-ecosystem: pip
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
+      interval: monthly
+    open-pull-requests-limit: 6
     groups:
       scientific-runtime:
         patterns:
@@ -12,6 +12,7 @@ updates:
           - scipy
           - pandas
           - matplotlib
+          - pypesto
       application-runtime:
         patterns:
           - pyyaml
@@ -21,6 +22,7 @@ updates:
       developer-tooling:
         patterns:
           - build
+          - psutil
           - pip-audit
           - pytest
           - pytest-cov
@@ -46,5 +48,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      github-actions:
+        patterns:
+          - "*"

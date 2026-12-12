@@ -1,7 +1,7 @@
 # Li (Lithium) Tracer Configuration
 #
-# This file configures the Lithium tracer for groundwater age dating.
-# Lithium is used as a geochemical tracer with in-situ production.
+# This definition represents an ideal linear accumulation response. It is not
+# a transferable model of lithium release in real aquifers.
 #
 # Author: Jean-Raynald de Dreuzy
 # Date: 2026-01-18 (YAML conversion)
@@ -13,6 +13,7 @@
 # Unit of concentration measurement
 # mol/l = molar concentration
 unit: mol/l
+qualification: illustrative
 
 # =============================================================================
 # Recharge Configuration
@@ -45,3 +46,21 @@ production_rate: 1
 # For Lithium with geoproduction, these are explicitly defined
 datemin: 1950
 datemax: 2020
+
+scientific_scope:
+  model: ideal_linear_accumulation
+  role: synthetic age-sensitivity and calibration example
+  equation: C(age) = q * age, with q = 1 mol/l/year
+  included:
+    - constant in-situ accumulation rate
+    - stable accumulated solute
+  excluded:
+    - lithium concentration at recharge
+    - lithology-dependent dissolution and release rates
+    - sorption, secondary-mineral formation, salinity, temperature, and mixing
+    - lithium isotope fractionation
+  limitation: >-
+    The response equals numerical water age in mol/l for q = 1. This is useful
+    as a synthetic linear clock but is not a calibrated lithium model for any
+    aquifer and must not be interpreted as one.
+  source: project-authored idealized response; no universal Li production rate

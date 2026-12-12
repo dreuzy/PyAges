@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any, Iterable, Literal
+
+from packaging.version import InvalidVersion, Version
 
 from pyages import __version__
 from scripts.common.provenance import git_output
@@ -69,6 +72,7 @@ from scripts.qualification._archive_verification import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
+_CANDIDATE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
 
 def _validate_extracted_semantics(root: Path, manifest: dict[str, Any]) -> None:
@@ -96,8 +100,61 @@ def _write_git_archive(destination: Path, head: str) -> None:
     )
 
 
+def _candidate_identity(
+    mode: Literal["draft", "publishable"],
+    expected_tag: str | None,
+    head: str,
+    candidate_id: str | None,
+    target_release: str | None,
+) -> tuple[str, str, str]:
+    """Return validated artifact status, candidate ID, and final target."""
+    package_version = Version(__version__)
+    if target_release is None:
+        target_release = package_version.base_version
+    try:
+        parsed_target = Version(target_release)
+    except InvalidVersion as error:
+        raise ValueError(f"Invalid target release: {target_release!r}") from error
+    if (
+        str(parsed_target) != target_release
+        or parsed_target.is_prerelease
+        or parsed_target.is_devrelease
+        or parsed_target.local is not None
+        or parsed_target.base_version != package_version.base_version
+    ):
+        raise ValueError(
+            "Target release must be the canonical final version for the running "
+            f"package: {package_version.base_version!r}"
+        )
+    if candidate_id is None:
+        candidate_id = (
+            expected_tag
+            if mode == "publishable"
+            else f"pretag-{__version__}-{head[:12]}"
+        )
+    if not isinstance(candidate_id, str) or not _CANDIDATE_ID.fullmatch(candidate_id):
+        raise ValueError(
+            "Candidate ID must contain only letters, digits, dot, underscore, or "
+            "hyphen and must be at most 128 characters"
+        )
+    if mode == "publishable" and candidate_id != expected_tag:
+        raise ValueError("Publishable candidate ID must equal the expected release tag")
+    artifact_status = (
+        "pretag-candidate"
+        if mode == "draft"
+        else "release-candidate"
+        if package_version.is_prerelease
+        else "release"
+    )
+    return artifact_status, candidate_id, target_release
+
+
 def _publication_state(
-    mode: Literal["draft", "publishable"], expected_tag: str | None
+    mode: Literal["draft", "publishable"],
+    expected_tag: str | None,
+    *,
+    candidate_id: str | None = None,
+    target_release: str | None = None,
 ) -> dict[str, Any]:
     head = _git_text("rev-parse", "HEAD")
     status = _git_text("status", "--porcelain=v1", "--untracked-files=all")
@@ -120,10 +177,16 @@ def _publication_state(
         blockers.append(
             f"Expected tag {expected_tag!r} does not identify version {__version__!r}"
         )
+    artifact_status, candidate_id, target_release = _candidate_identity(
+        mode, expected_tag, head, candidate_id, target_release
+    )
     if mode == "publishable" and blockers:
         raise RuntimeError("Archive is not publishable: " + "; ".join(blockers))
     return {
         "mode": mode,
+        "artifact_status": artifact_status,
+        "candidate_id": candidate_id,
+        "target_release": target_release,
         "publishable": mode == "publishable",
         "publishable_criteria_met": not blockers,
         "blockers": blockers,
@@ -150,7 +213,12 @@ def _recheck_publishable_state(
     """Reject a source-state change between initial validation and ZIP sealing."""
     if publication.get("mode") != "publishable":
         return
-    confirmed = _publication_state("publishable", expected_tag)
+    confirmed = _publication_state(
+        "publishable",
+        expected_tag,
+        candidate_id=publication["candidate_id"],
+        target_release=publication["target_release"],
+    )
     if confirmed != publication:
         raise RuntimeError(
             "Git publication state changed while the qualification archive was built"
@@ -200,13 +268,53 @@ def _write_environment(destination: Path, extra_files: Iterable[Path]) -> list[s
         text=True,
         check=True,
     ).stdout
-    normalized_freeze = "\n".join(
-        sorted(line.strip() for line in freeze.splitlines() if line.strip())
-    )
+    freeze_lines = []
+    for raw_line in freeze.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("-e ") and "pyages" in line.lower():
+            line = f"pyages=={__version__}"
+        freeze_lines.append(line)
+    normalized_freeze = "\n".join(sorted(freeze_lines))
     (destination / "pip-freeze.txt").write_text(
         normalized_freeze + "\n", encoding="utf-8", newline="\n"
     )
+    installed = subprocess.run(
+        [sys.executable, "-m", "pip", "list", "--format=json"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    installed_payload = json.loads(installed)
+    for item in installed_payload:
+        if "editable_project_location" in item:
+            item.pop("editable_project_location")
+            item["editable"] = True
+    installed_payload.sort(key=lambda item: str(item.get("name", "")).lower())
+    (destination / "pip-list.json").write_text(
+        json.dumps(installed_payload, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    dependency_check = subprocess.run(
+        [sys.executable, "-m", "pip", "check"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if dependency_check.returncode:
+        detail = (dependency_check.stdout + dependency_check.stderr).strip()
+        raise RuntimeError(f"Cannot archive an inconsistent environment: {detail}")
+    (destination / "pip-check.txt").write_text(
+        dependency_check.stdout.strip() + "\n", encoding="utf-8", newline="\n"
+    )
     runtime = {
+        "machine": platform.machine(),
+        "operating_system": platform.system(),
+        "operating_system_release": platform.release(),
         "python_implementation": platform.python_implementation(),
         "python_version": platform.python_version(),
         "platform": platform.platform(),
@@ -215,7 +323,12 @@ def _write_environment(destination: Path, extra_files: Iterable[Path]) -> list[s
     (destination / "runtime.json").write_text(
         json.dumps(runtime, sort_keys=True, indent=2) + "\n", encoding="utf-8"
     )
-    names = ["environment/pip-freeze.txt", "environment/runtime.json"]
+    names = [
+        "environment/pip-check.txt",
+        "environment/pip-freeze.txt",
+        "environment/pip-list.json",
+        "environment/runtime.json",
+    ]
     for index, source in enumerate(extra_files, start=1):
         target = destination / f"extra-{index:03d}-{source.name}"
         _copy_file(source.resolve(), target)
@@ -242,6 +355,10 @@ def _archive_readme(publication: dict[str, Any]) -> str:
     return f"""{heading}
 
 {warning}
+
+- Candidate identity: `{publication["candidate_id"]}`
+- Target final release: `{publication["target_release"]}`
+- Artifact status: `{publication["artifact_status"]}`
 
 Publication blockers recorded by the builder:
 
@@ -309,6 +426,8 @@ def build_archive(  # noqa: C901 - transactional assembly has explicit gates
     output: Path,
     mode: Literal["draft", "publishable"],
     expected_tag: str | None = None,
+    candidate_id: str | None = None,
+    target_release: str | None = None,
     environment_files: Iterable[Path] = (),
 ) -> Path:
     """Build one immutable ZIP from qualified multi-chain result trees."""
@@ -336,7 +455,12 @@ def build_archive(  # noqa: C901 - transactional assembly has explicit gates
         if output == result or result in output.parents or output in result.parents:
             raise ValueError("Archive output and result trees must be separate")
 
-    publication = _publication_state(mode, expected_tag)
+    publication = _publication_state(
+        mode,
+        expected_tag,
+        candidate_id=candidate_id,
+        target_release=target_release,
+    )
     result_summaries = [_validate_result_tree(path) for path in result_paths]
     yaml_digests = {sha256(path) for path in yaml_paths}
     for summary in result_summaries:
@@ -496,6 +620,36 @@ def verify_archive(  # noqa: C901 - rechecks container and scientific evidence
             raise RuntimeError("Unsupported qualification archive schema")
         if manifest.get("archive_kind") != "pyages-multichain-qualification":
             raise RuntimeError("Qualification archive kind is invalid")
+        publication = manifest.get("publication")
+        if not isinstance(publication, dict):
+            raise RuntimeError("Qualification archive publication record is invalid")
+        try:
+            package_version = Version(str(manifest.get("pyages_version")))
+        except InvalidVersion as error:
+            raise RuntimeError(
+                "Qualification archive candidate version is invalid"
+            ) from error
+        expected_status = (
+            "pretag-candidate"
+            if publication.get("mode") == "draft"
+            else "release-candidate"
+            if package_version.is_prerelease
+            else "release"
+        )
+        candidate_id = publication.get("candidate_id")
+        if (
+            publication.get("artifact_status") != expected_status
+            or not isinstance(candidate_id, str)
+            or not _CANDIDATE_ID.fullmatch(candidate_id)
+            or publication.get("target_release") != package_version.base_version
+            or (
+                publication.get("mode") == "publishable"
+                and candidate_id != publication.get("expected_tag")
+            )
+        ):
+            raise RuntimeError(
+                "Qualification archive candidate identity is inconsistent"
+            )
         _validate_publication_record(manifest)
         entries = _validated_archive_entries(manifest)
         expected_names = {item["path"] for item in entries} | {
@@ -541,6 +695,8 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--output", type=Path, required=True)
     build.add_argument("--mode", choices=("draft", "publishable"), required=True)
     build.add_argument("--expected-tag")
+    build.add_argument("--candidate-id")
+    build.add_argument("--target-release")
     verify = subparsers.add_parser("verify", help="verify a qualification ZIP")
     verify.add_argument("archive", type=Path)
     args = parser.parse_args(argv)
@@ -561,6 +717,8 @@ def main(argv: list[str] | None = None) -> int:
         output=args.output,
         mode=args.mode,
         expected_tag=args.expected_tag,
+        candidate_id=args.candidate_id,
+        target_release=args.target_release,
     )
     print(f"Built {args.mode} multi-chain qualification archive: {built}")
     return 0

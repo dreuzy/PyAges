@@ -1,0 +1,26 @@
+schema_version: 1
+objective:
+  name: relative_l1
+  loss: l1
+  scale: relative
+  relative_floor: 1.0e-12
+likelihood:
+  name: relative_l1_percent_laplace
+  family: laplace
+  relative_scale: 0.02
+  log_target: -solver_objective / 2
+mcmc:
+  chains: 6
+  pilot_steps: 1500
+  production_steps: 5000
+  burn_in: 0.20
+  thinning: 5
+  proposal_reduction: 0.25
+  proposal_multiplier: 0.25 * 2.38 / sqrt(d)
+  start_policy: published coordinates plus five deterministic Halton interior points
+  seed_policy: sha256(candidate_key) plus stage and chain offsets
+  uses_previous_optimization: false
+qualification:
+  max_split_rhat: 1.10
+  min_bulk_ess: 100.0
+  min_tail_ess: 100.0

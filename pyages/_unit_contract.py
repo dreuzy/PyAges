@@ -41,6 +41,7 @@ _CANONICAL_UNITS = (
     "fraction_modern",
     "fraction_initial",
     "mol/l",
+    "mg/L",
     "mol",
     "Bq/L",
     "dpm/ccKr",

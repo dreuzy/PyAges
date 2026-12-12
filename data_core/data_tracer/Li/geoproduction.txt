@@ -1,2 +1,3 @@
-production rate (mol/s)
+# Legacy illustrative value; the active YAML interprets time in years.
+production rate (mol/l/year)
 1

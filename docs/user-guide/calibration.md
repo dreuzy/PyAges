@@ -259,6 +259,11 @@ Both workflows expose the same `nsteps`, `burn_in`, `thinning`, `seed`, and
 
 ## Configure independent chains and proposal tuning
 
+Use {doc}`mcmc-strategies` when choosing among proposal tuning,
+`bounded_logit`, multiple step sizes, longer chains, and the optional tempered
+fallback. This section introduces the primary multi-chain configuration; the
+strategy guide maps observed failure symptoms to the appropriate escalation.
+
 Set `chains` above one in the common MH section. There is no separate enable
 switch or nested multi-chain configuration:
 
@@ -271,7 +276,7 @@ calibration:
     seed: 12345
     initialization:
       strategy: bounds_stratified
-    pilot:
+    proposal_tuning:
       enabled: true
       nsteps: 2000
       burn_in: 0.5
@@ -296,19 +301,22 @@ duplicate-start policies are not supported because they do not provide an
 independent convergence check.
 
 `seed` makes the entire run replayable. PyAges derives distinct
-streams for every chain and for initialization, pilot, and production. Set it
+streams for every chain and for initialization, proposal tuning, and production. Set it
 to `null` to generate a fresh root seed; the realized value is recorded so the
 run can still be replayed. The same field applies for every chain count; a sole
 production chain uses that exact seed.
 
-The pilot phase estimates one proposal covariance from all pilot chains after
-centering each chain separately. It therefore measures within-chain movement,
+`proposal_tuning` is a short pre-production phase that helps the numerical
+sampler move efficiently. It estimates one proposal covariance from all tuning
+chains after centering each chain separately. It therefore measures within-chain movement,
 does not borrow a covariance from the first chain, and does not confuse
 between-chain separation with proposal scale. A small diagonal ridge makes
 the estimate positive definite. The covariance and multiplier are then fixed
 for every production chain; `auto` uses the conventional
-$2.38/\sqrt{d}$ standard-deviation multiplier for $d$ parameters. Pilot draws
-are tuning data and are never pooled into the posterior.
+$2.38/\sqrt{d}$ standard-deviation multiplier for $d$ parameters. Tuning draws
+answer only how the sampler should move: they are never pooled into the
+posterior and do not change the observations, LPM, likelihood, prior, or
+calibration limits.
 
 This proposal covariance is separate from the prior. An independent prior is
 still evaluated only when `prior_option` is enabled; no production chain is
@@ -356,8 +364,8 @@ appropriate for a particular aquifer.
 The core MH interface supports componentwise, diagonal, correlated,
 sum/difference, and inverse-Gaussian transformed proposals. Scale and
 covariance fields are mutually exclusive and are validated against the chosen
-proposal. In the workflow-level run, all pilot chains contribute to one
-common covariance, which is fixed before production starts; pilot draws are
+proposal. In the workflow-level run, all proposal-tuning chains contribute to one
+common covariance, which is fixed before production starts; tuning draws are
 not production posterior draws.
 
 ## Read and qualify the result

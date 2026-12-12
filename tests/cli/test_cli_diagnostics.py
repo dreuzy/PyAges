@@ -15,8 +15,11 @@ from click.testing import CliRunner
 import pyages.cli.commands.check as check_cmd
 import pyages.cli.commands.run as run_cmd
 import pyages.config.paths as config_paths
+import pyages.lpm.checks as lpm_checks
 import pyages.lpm.core.registry as registry
 import pyages.lpm.factory as lpm_factory
+import pyages.tracer.checks as tracer_checks
+import pyages.tracer.registry as tracer_registry
 import pyages.tracer.tracer_from_data as tracer_from_data
 import pyages.workflows.single_date as single_date_workflow
 import pyages.workflows.temporal as temporal_workflow
@@ -77,21 +80,26 @@ def test_cli_lists_sorted_visible_tracers_with_verbose_metadata(
             self.unit = "TU" if name == "alpha" else "pptv"
             self.datemin = 1960.0
             self.datemax = 2020.0
+            self.is_recommended_for_age_inference = name == "alpha"
+            self.qualification = "qualified" if name == "alpha" else "illustrative"
 
     monkeypatch.setattr(config_paths, "DIRECTORY_TRACER_DATA", tmp_path)
     monkeypatch.setattr(tracer_from_data, "Tracer", FakeTracer)
     runner = CliRunner()
 
     compact = runner.invoke(list_group, ["tracers"])
-    verbose = runner.invoke(list_group, ["tracers", "--verbose"])
+    verbose = runner.invoke(list_group, ["tracers", "--all", "--verbose"])
 
     assert compact.exit_code == 0
-    assert compact.output.index("alpha") < compact.output.index("zeta")
+    assert "  - alpha" in compact.output
+    assert "  - zeta" not in compact.output
+    assert "Hidden non-qualified built-ins: zeta" in compact.output
     assert ".hidden" not in compact.output
     assert verbose.exit_code == 0
     assert f"Location: {tmp_path}" in verbose.output
     assert "unit: TU" in verbose.output
     assert "range: 1960-2020" in verbose.output
+    assert "qualification: illustrative" in verbose.output
 
 
 @pytest.mark.parametrize(
@@ -139,6 +147,44 @@ def test_cli_check_handles_a_missing_dependency(monkeypatch, capsys) -> None:
     assert "missing-package not installed" in capsys.readouterr().out
 
 
+def test_cli_check_filters_metadata_and_reports_dependency_versions(
+    monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(
+        check_cmd.metadata,
+        "requires",
+        lambda _name: [
+            "valid-package>=2",
+            "excluded-package; python_version < '2'",
+            "not a valid requirement !!!",
+        ],
+    )
+    monkeypatch.setattr(
+        check_cmd.metadata,
+        "version",
+        lambda name: {"valid-package": "2.5"}[name],
+    )
+
+    result = check_cmd._check_dependencies(verbose=False)
+
+    assert result == check_cmd.CheckResult(passed=1)
+    assert "1 version constraints satisfied" in capsys.readouterr().out
+
+
+def test_cli_check_reports_an_unsatisfied_dependency_version(
+    monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(
+        check_cmd.metadata, "requires", lambda _name: ["old-package>=2"]
+    )
+    monkeypatch.setattr(check_cmd.metadata, "version", lambda _name: "1.5")
+
+    result = check_cmd._check_dependencies(verbose=True)
+
+    assert result == check_cmd.CheckResult(failed=1)
+    assert "does not satisfy >=2" in capsys.readouterr().out
+
+
 def test_cli_check_registry_and_tracer_details(monkeypatch, tmp_path, capsys) -> None:
     (tmp_path / "cfc11").mkdir()
     monkeypatch.setattr(lpm_factory, "list_available_lpms", lambda: ["exp", "ig"])
@@ -165,6 +211,87 @@ def test_cli_check_registry_failure_is_reported(monkeypatch, capsys) -> None:
 
     assert result == check_cmd.CheckResult(failed=1)
     assert "registry unavailable" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("kind", "status", "providers"),
+    [
+        ("lpm", "conflict", ("built-in", "plugin")),
+        ("tracer", "invalid", ("broken-plugin",)),
+    ],
+)
+def test_cli_check_reports_registry_catalog_problems(
+    kind, status, providers, monkeypatch, capsys
+) -> None:
+    item = SimpleNamespace(status=status, name="ambiguous", providers=providers)
+    if kind == "lpm":
+        monkeypatch.setattr(lpm_factory, "list_available_lpms", lambda: ["exp"])
+        monkeypatch.setattr(registry, "list_lpm_catalog", lambda: [item])
+        result = check_cmd._check_lpm_registry(verbose=False)
+    else:
+        monkeypatch.setattr(tracer_registry, "list_available_tracers", lambda: ["h3"])
+        monkeypatch.setattr(tracer_registry, "list_tracer_catalog", lambda: [item])
+        result = check_cmd._check_tracers(verbose=False)
+
+    assert result == check_cmd.CheckResult(failed=1)
+    output = capsys.readouterr().out
+    assert status in output
+    assert "ambiguous" in output
+    assert providers[0] in output
+
+
+def test_cli_check_reports_tracer_registry_failure(monkeypatch, capsys) -> None:
+    def broken_registry():
+        raise RuntimeError("tracers unavailable")
+
+    monkeypatch.setattr(tracer_registry, "list_available_tracers", broken_registry)
+
+    result = check_cmd._check_tracers(verbose=False)
+
+    assert result == check_cmd.CheckResult(failed=1)
+    assert "tracers unavailable" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("subcommand", "checker_module", "failed", "warnings", "exit_code", "message"),
+    [
+        ("lpm", lpm_checks, False, 0, 0, "model satisfies"),
+        ("lpm", lpm_checks, False, 1, 0, "model passed with 1"),
+        ("lpm", lpm_checks, True, 0, 1, "model does not satisfy"),
+        ("tracer", tracer_checks, False, 0, 0, "tracer satisfies"),
+        ("tracer", tracer_checks, False, 1, 0, "tracer passed with 1"),
+        ("tracer", tracer_checks, True, 0, 1, "tracer does not satisfy"),
+    ],
+)
+def test_cli_resource_checks_render_findings_and_terminal_status(
+    subcommand,
+    checker_module,
+    failed,
+    warnings,
+    exit_code,
+    message,
+    monkeypatch,
+) -> None:
+    report = SimpleNamespace(
+        findings=[
+            SimpleNamespace(check="contract", message="accepted", level="OK"),
+            SimpleNamespace(check="scope", message="advisory", level="WARNING"),
+            SimpleNamespace(check="reference", message="rejected", level="ERROR"),
+        ],
+        failed=failed,
+        warnings=warnings,
+    )
+    monkeypatch.setattr(
+        checker_module, f"check_{subcommand}", lambda *_args, **_kw: report
+    )
+
+    result = CliRunner().invoke(check_cmd.check, [subcommand, "sample"])
+
+    assert result.exit_code == exit_code
+    assert "contract: accepted" in result.output
+    assert "scope: advisory" in result.output
+    assert "reference: rejected" in result.output
+    assert message in result.output
 
 
 def test_cli_run_rejects_non_positive_mh_steps(tmp_path) -> None:

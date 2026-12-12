@@ -18,7 +18,7 @@ calibration:
         - {mu: 5.0, shift: 5.0}
         - {mu: 5.0, shift: 5.0}
       max_attempts: 100
-    pilot: {enabled: true, nsteps: 2000, burn_in: 0.5, relative_ridge: 1.0e-6, proposal_multiplier: auto, save_samples: false}
+    proposal_tuning: {enabled: true, nsteps: 2000, burn_in: 0.5, relative_ridge: 1.0e-6, proposal_multiplier: auto, save_samples: false}
     diagnostics: {max_rhat: 1.01, min_bulk_ess: 300, min_tail_ess: 300, require_convergence: true}
 execution: {parallel: true, auto_proc_nb: false, proc_nb: 6}
 results: {use_default: false, directory: results/HYP-26-0172/runs/init_F11_young_seed24680/workflow}

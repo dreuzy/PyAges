@@ -12,13 +12,13 @@ checkout may be ahead of the last successful online build; the exact
 documentation for uncommitted work is the version under `docs/` in that
 checkout.
 
-Project version: **PyAges 1.0.2**. This is the single current release identity
-for the configuration, calibration, reporting, extension, and code-quality work
-in this source tree. Earlier development labels for parts of this work are
-obsolete: they do not identify a separate supported release. Public interfaces,
-scientific workflows, and validation gates are documented and tested. The exact
-source used for a calculation must be identified by the annotated `1.0.2` tag,
-or by its Git commit when the checkout contains later 1.0.2 work.
+Project version: **PyAges 1.1.0rc3**. This is the current, untagged pre-release
+candidate identity for the configuration, calibration, reporting, extension,
+and code-quality work in this source tree; it is not the final 1.1.0 release.
+Public interfaces, scientific workflows, and validation gates are documented
+and tested. The exact source used for a calculation must be identified by the
+Git commit until an annotated `1.1.0rc3` tag is created. The published
+`1.1.0rc2` tag remains the immutable identity of the preceding candidate.
 
 Developing from source? Start with the
 [ten-minute developer setup](docs/dev/getting-started.md) and then follow the
@@ -43,8 +43,10 @@ The complete `1.0` article archive is preserved on Zenodo under the
 version-specific DOI
 [`10.5281/zenodo.22150863`](https://doi.org/10.5281/zenodo.22150863). See the
 [citation guidance](docs/reference/citation.md) for the distinction between
-the archived `1.0` campaign, the published `1.0.1` maintenance release, and
-the current `1.0.2` source release. Release changes are recorded in the
+the archived `1.0` campaign, the published `1.0.1` maintenance release, the
+`1.0.2` maintenance release, tagged `1.1.0rc1` and `1.1.0rc2` candidates, and
+current untagged `1.1.0rc3` candidate. Release changes
+are recorded in the
 [changelog](CHANGELOG.md) and the current
 [configuration reference](docs/user-guide/configuration.md).
 
@@ -68,7 +70,7 @@ Or activate it on macOS/Linux:
 source .venv/bin/activate
 ```
 
-Install the current PyAges 1.0.2 source from this checkout:
+Install the PyAges 1.1.0rc3 candidate from this checkout:
 
 ```bash
 python -m pip install .
@@ -89,17 +91,16 @@ pyages check
 The distribution, Python import, and command all use the single identifier
 `pyages`. The wheel contains the reusable library, its CLI,
 and core model data. Repository examples and site studies remain in the Git
-source tree. PyPI still serves `1.0.1` until the separate package-index
-publication of 1.0.2 is complete; that availability lag does not change the
-version of this source tree. The older distribution is available from
-[PyPI](https://pypi.org/project/pyages/1.0.1/).
+source tree. Stable package-index availability does not change the version of
+this checkout. A prerelease artifact must be requested explicitly and should
+be pinned to the candidate version under review.
 
 Use `python -m pip install pyages` when deliberately selecting the newest
-published compatible release. Prerelease artifacts, if any, require an
-explicit prerelease request:
+published stable compatible release. Once published, this candidate requires
+an explicit prerelease request:
 
 ```
-python -m pip install --pre pyages
+python -m pip install --pre pyages==1.1.0rc3
 ```
 
 ## Quickstart (fast, no source examples required)
@@ -149,8 +150,8 @@ for validation rules and output details.
 
 ## Multi-chain MH qualification
 
-PyAges 1.0.2 includes opt-in multi-chain Metropolis--Hastings with
-dispersed starts, a separate pilot that learns one fixed proposal covariance,
+PyAges includes opt-in multi-chain Metropolis--Hastings with
+dispersed starts, a separate proposal-tuning phase that learns one fixed covariance,
 independent production streams, rank-normalized convergence diagnostics, and
 qualification-gated pooling.
 
@@ -171,10 +172,18 @@ python run_tests.py extensive
 ```
 
 See the
+[MCMC strategy and fallback guide](docs/user-guide/mcmc-strategies.md),
 [multi-chain guide](docs/user-guide/multichain-mh.md),
 [configuration reference](docs/user-guide/configuration.md),
 [output contract](docs/reference/outputs.md), and
 [qualification record](docs/reports/multichain-mh-qualification-2026-08-31.md).
+
+Ordinary MH remains the primary method. The disabled-by-default adaptive
+parallel-tempering fallback needs the optional backend:
+
+```bash
+python -m pip install "pyages[tempering]"
+```
 
 ## Installation and execution
 
@@ -199,14 +208,19 @@ The CLI provides quick access to common workflows once the package is installed.
 
 Main commands:
 - `pyages check` : validate installation, data paths, LPM registry, tracers.
-- `pyages list lpms|tracers` : list available models or tracers.
+- `pyages list lpms|tracers` : list available models or recommended tracers;
+  use `pyages list tracers --all --verbose` to inspect retained non-qualified
+  definitions and their status.
 - `pyages run <config.yaml>` : run the workflow declared by `workflow.kind`.
 - `pyages new config <directory>` : create a self-contained synthetic quickstart.
 - `pyages new lpm|tracer ...` : scaffold a new model or tracer template.
 
 External tracer datasets can be installed as Python packages and discovered
-through the same registry pattern as external LPMs. Existing built-in tracers
-remain available unchanged. See `docs/user-guide/external-tracers.md`.
+through the same registry pattern as external LPMs. Built-in tracer definitions
+carry separate implementation and scientific status metadata; non-qualified
+definitions remain accessible by exact name for reproducibility but are hidden
+from the ordinary catalogue. See `docs/user-guide/tracer-catalog.md` and
+`docs/user-guide/external-tracers.md`.
 
 Examples:
 ```

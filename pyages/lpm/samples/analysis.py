@@ -78,13 +78,22 @@ def select_model_realizations(
 def add_moment_columns(template: Any, frame: pd.DataFrame) -> pd.DataFrame:
     """Return a sample table enriched with one column per LPM moment."""
     moment_names = template.moments_name()
-    moment_values = []
+    base = frame.drop(columns=moment_names, errors="ignore").reset_index(drop=True)
+    if frame.empty:
+        moments = pd.DataFrame(columns=moment_names)
+        return pd.concat([base, moments], axis=1)
+
     model = copy.deepcopy(template)
-    for position in range(len(frame)):
-        model.load_sample(frame, selection="line", row=position)
+    parameter_names = model.get_param_names()
+    missing_columns = [name for name in parameter_names if name not in frame]
+    if missing_columns:
+        raise KeyError(f"Missing parameter columns: {missing_columns}")
+    parameter_rows = frame.loc[:, parameter_names].to_numpy(copy=False)
+    moment_values = []
+    for parameter_row in parameter_rows:
+        model.set_param_from_array(parameter_row)
         moment_values.append(model.moments())
 
-    base = frame.drop(columns=moment_names, errors="ignore").reset_index(drop=True)
     moments = pd.DataFrame(moment_values, columns=moment_names)
     return pd.concat([base, moments], axis=1)
 

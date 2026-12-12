@@ -287,11 +287,36 @@ density $q$, acceptance uses
 \quad u\sim U(0,1).
 ```
 
-Native and linear sum/difference fixed Gaussian proposals are symmetric. The
+Physical-coordinate and linear sum/difference fixed Gaussian proposals are symmetric. The
 ``scipy_ig_correlated`` proposal is symmetric in SciPy shape/scale/shift
 coordinates but not in physical $(M,S,t_0)$ coordinates. Since
 $|\partial(shape,scale)/\partial(M,S)|=2/S$, its Hastings correction is
 $\log(S_{proposed}/S_{current})$.
+
+The opt-in ``bounded_logit`` coordinates map each finite calibration interval
+$(a_j,b_j)$ to the real line,
+
+```{math}
+z_j=\log\frac{\theta_j-a_j}{b_j-\theta_j}.
+```
+
+Production evaluates the same physical target $\pi(\theta)$. A Gaussian random
+walk symmetric in $z$ therefore adds the exact correction
+
+```{math}
+\log\left|\frac{\partial z}{\partial\theta}(\theta)\right|
+-\log\left|\frac{\partial z}{\partial\theta}(\theta')\right|.
+```
+
+Exact-boundary starts are rejected because they have no finite logit
+coordinate. A finite transformed proposal that lies beyond the open interval
+representable by a physical floating-point value is rejected as an ordinary MH
+transition; it is never clipped onto a bound. Such rejections are counted in
+the chain metadata. The optional ``multiple_step_sizes`` strategy first
+selects a fixed, state-independent multiplier $f_k$, then proposes with covariance
+$f_k^2s^2\widehat\Sigma$. Because every Gaussian component is symmetric in the
+same coordinates, the mixture uses the same zero or Jacobian Hastings
+correction. Component attempts and acceptances are recorded separately.
 
 Multi-chain prior initialization is defined through bounded marginal
 operations owned by `Prior`. Normal quantiles use the exact truncated-normal
@@ -315,6 +340,12 @@ $\hat R$, effective sample size, and Monte Carlo uncertainty. Proposal
 qualification evidence is in {doc}`reports/mh_proposal_qualification` and the
 operational checklist is in {doc}`user-guide/calibration`.
 
+Managed runs count every posterior-target evaluation separately for proposal tuning and
+production chains. Transformed coordinates that cannot be represented as an
+interior physical float are rejected before target evaluation, so the recorded
+count—not merely `nsteps`—is the denominator for evaluation-efficiency
+comparisons.
+
 The implementation mirrors these mathematical boundaries.
 `GaussianIndependent` implements `LikelihoodSpec` and evaluates both the
 normalized total log likelihood and its per-observation terms.
@@ -329,20 +360,21 @@ the default enabled spec remains `GaussianIndependent`. Sampler parameter
 output records `likelihood_name` and JSON `likelihood_provenance`, including
 the mean/error parameterization and target-normalization convention.
 
-### Multi-chain pilot covariance and random streams
+### Multi-chain proposal-tuning covariance and random streams
 
-Let $\theta_{ct}$ be retained pilot draw $t$ from chain $c$, let $n_c$ be that
-chain's retained count, and let $\bar\theta_c$ be its own mean. The common
+Let $x_{ct}$ be retained tuning draw $t$ from chain $c$, let $n_c$ be that
+chain's retained count, and let $\bar x_c$ be its own mean. The common
 production proposal starts from the pooled within-chain covariance
 
 ```{math}
 \widehat\Sigma_w =
 \frac{\sum_c\sum_{t=1}^{n_c}
-(\theta_{ct}-\bar\theta_c)(\theta_{ct}-\bar\theta_c)^\mathsf{T}}
+(x_{ct}-\bar x_c)(x_{ct}-\bar x_c)^\mathsf{T}}
 {\sum_c(n_c-1)}.
 ```
 
-The separate centering is normative: between-chain differences in pilot
+Here $x=\theta$ for ``physical`` and $x=z(\theta)$ for ``bounded_logit``. The
+separate centering is normative: between-chain differences in tuning-chain
 location are not proposal variance. For dimension $d$, define
 
 ```{math}
@@ -361,9 +393,10 @@ $LL^\mathsf{T}=\widehat\Sigma$, each fixed production proposal is
 \qquad z\sim\mathcal N(0,I).
 ```
 
-Pilot samples do not enter the posterior. The covariance is frozen before
-production and is unrelated to the prior covariance. One `seed` feeds
-three child `SeedSequence` branches for initialization, pilot, and production,
+Proposal-tuning samples do not enter the posterior. The covariance, coordinate system,
+global multiplier, and optional scale-mixture factors and weights are frozen
+before production and are unrelated to the prior covariance. One `seed` feeds
+three child `SeedSequence` branches for initialization, proposal tuning, and production,
 then one child per chain. All realized seeds and starts are serialized. A null
 master seed is generated once and must be recovered from provenance to replay
 the run.
@@ -383,7 +416,7 @@ quantity, and qualification conventions are defined in
 | IG physical moments and shift | ``pyages/lpm/models/inverse_gaussian*.py`` | this page; {doc}`user-guide/adding-lpm` | ``tests/lpm/test_inverse_gaussian_analytics.py``; {doc}`scientific-migration-ig-decay` |
 | deterministic L1/L2 objectives and common comparison metrics | ``pyages/calibration/inversion.py``, ``problem.py``, and ``objective.py`` | {doc}`user-guide/calibration`; this page | ``tests/calibration/test_inversion.py``, ``test_objective_metrics.py``, and ``test_calibration_problem.py`` |
 | MH target, priors, proposals, and retention | ``pyages/calibration/methods/mh/sampler.py``, ``prior.py``, ``proposals.py``, and ``config.py`` | {doc}`user-guide/configuration`; this page | ``tests/calibration/test_calibration_scientific_contracts.py`` and ``test_mh_proposals.py``; {doc}`reports/mh_proposal_qualification` |
-| one-to-many-chain initialization, pilot covariance, diagnostics, and pooling gate | ``pyages/calibration/methods/mh/initialization.py``, ``pilot.py``, ``diagnostics.py``, ``runner.py``, and ``pyages/data_io/mh_results.py`` | {doc}`user-guide/multichain-mh`; this page | ``tests/calibration/test_mh_*.py`` and the four extensive example tests; {doc}`reports/multichain-mh-qualification-2026-08-31` |
+| one-to-many-chain initialization, proposal-tuning covariance, diagnostics, and pooling gate | ``pyages/calibration/methods/mh/initialization.py``, ``pilot.py``, ``diagnostics.py``, ``runner.py``, and ``pyages/data_io/mh_results.py`` | {doc}`user-guide/multichain-mh`; this page | ``tests/calibration/test_mh_*.py`` and the four extensive example tests; {doc}`reports/multichain-mh-qualification-2026-08-31` |
 
 For every published result, archive the PyAges release or commit, configuration,
 input checksums, random seeds, dependency versions, numerical settings, and raw

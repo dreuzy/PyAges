@@ -37,7 +37,11 @@ def test_mh_exposes_only_current_run_metric_names() -> None:
 
     assert method.acceptance_rate == 0.0
     assert method.runtime_seconds == 0.0
-    assert method.result_metadata() == {"acceptance_rate": 0.0}
+    assert method.result_metadata() == {
+        "acceptance_rate": 0.0,
+        "convolution_error_rejections": 0,
+        "target_evaluations": 0,
+    }
     assert not hasattr(method, "success_rate")
     assert not hasattr(method, "time_perform")
 

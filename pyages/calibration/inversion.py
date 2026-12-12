@@ -30,6 +30,7 @@ from pyages.calibration.objective import (
     scaled_residuals,
 )
 from pyages.calibration.problem import CalibrationProblem
+from pyages.convolution.errors import ConvolutionError
 
 if TYPE_CHECKING:
     from pyages.lpm.core.lpm_base import LpmBase
@@ -394,6 +395,8 @@ def _cached_objective(
     objective: ObjectiveSpec,
     observed: np.ndarray,
     errors: np.ndarray,
+    *,
+    penalize_convolution_errors: bool,
 ) -> Callable[[np.ndarray], float]:
     """Return a deterministic scalar objective for one private LPM copy.
 
@@ -409,8 +412,13 @@ def _cached_objective(
         if cache_key in cache:
             lpm.set_param_from_array(candidate)
             return cache[cache_key]
-        modeled = problem.predict_for_lpm(lpm, candidate)
-        value = objective.evaluate(observed, modeled, errors)
+        try:
+            modeled = problem.predict_for_lpm(lpm, candidate)
+            value = objective.evaluate(observed, modeled, errors)
+        except ConvolutionError:
+            if not penalize_convolution_errors:
+                raise
+            value = 1.0e100
         cache[cache_key] = value
         return value
 
@@ -479,6 +487,7 @@ class _PreparedInversion:
     parameter_names: tuple[str, ...]
     bounds: tuple[tuple[float, float], ...]
     options: Mapping[str, Any]
+    penalize_convolution_errors: bool
 
 
 def _run_inversion_attempt(
@@ -495,6 +504,7 @@ def _run_inversion_attempt(
         prepared.objective,
         prepared.observed,
         prepared.errors,
+        penalize_convolution_errors=prepared.penalize_convolution_errors,
     )
 
     attempt_start = perf_counter()
@@ -517,13 +527,18 @@ def _run_inversion_attempt(
     if valid:
         # Verify the physical forward model instead of trusting OptimizeResult.fun.
         verification_lpm = deepcopy(problem.lpm)
-        predictions = problem.predict_for_lpm(verification_lpm, candidate)
-        recomputed = prepared.objective.evaluate(
-            prepared.observed,
-            predictions,
-            prepared.errors,
-        )
-        valid = np.isfinite(recomputed)
+        try:
+            predictions = problem.predict_for_lpm(verification_lpm, candidate)
+            recomputed = prepared.objective.evaluate(
+                prepared.observed,
+                predictions,
+                prepared.errors,
+            )
+            valid = np.isfinite(recomputed)
+        except ConvolutionError:
+            if not prepared.penalize_convolution_errors:
+                raise
+            valid = False
     message = str(optimization.message)
     if recovery_message is not None:
         message = f"{recovery_message}; {message}"
@@ -633,6 +648,7 @@ def invert_lpm(
     optimizer: OptimizerName = "powell",
     starts: Sequence[ParameterValues] | None = None,
     options: Mapping[str, Any] | None = None,
+    penalize_convolution_errors: bool = False,
 ) -> InversionResult:
     """Invert one prepared LPM using an explicit deterministic objective.
 
@@ -656,6 +672,11 @@ def invert_lpm(
         Options for the selected SciPy method. Caller values override PyAges'
         deterministic tolerances and iteration limit; both inputs and recorded
         effective options are detached from the caller's mapping.
+    penalize_convolution_errors
+        When true, proposals whose forward evaluation raises
+        :class:`~pyages.convolution.errors.ConvolutionError` receive a large
+        finite objective penalty and the optimizer may continue. The default
+        remains strict and propagates the modeling error.
 
     Returns
     -------
@@ -703,6 +724,7 @@ def invert_lpm(
         parameter_names=tuple(problem.lpm.get_param_names()),
         bounds=tuple(problem.lpm.get_calibration_ranges().values()),
         options=effective_options,
+        penalize_convolution_errors=bool(penalize_convolution_errors),
     )
     target_sha256 = problem.target_signature().sha256
     total_start = perf_counter()

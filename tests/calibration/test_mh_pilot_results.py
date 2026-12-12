@@ -109,10 +109,20 @@ def test_diagnostic_quantity_contract_rejects_zero_retained_draws_clearly() -> N
         build_diagnostic_quantities((first, second))
 
 
-def _record_configs(chain_count: int = 2) -> tuple[MHConfig, MHRunConfig]:
+def _record_configs(
+    chain_count: int = 2,
+    *,
+    max_convolution_error_rejections: int = 0,
+) -> tuple[MHConfig, MHRunConfig]:
     """Build compact configurations retaining one row per production chain."""
     return (
-        MHConfig(nsteps=2, burn_in=0.0, thinning=1, record_trajectory=False),
+        MHConfig(
+            nsteps=2,
+            burn_in=0.0,
+            thinning=1,
+            record_trajectory=False,
+            max_convolution_error_rejections=max_convolution_error_rejections,
+        ),
         MHRunConfig(
             chains=chain_count,
             seed=17,
@@ -131,9 +141,14 @@ def _ensemble_result(
     chains: tuple[MHChainResult, ...],
     diagnostics: tuple[MHParameterDiagnostics, ...],
     status: str,
+    *,
+    max_convolution_error_rejections: int = 0,
 ) -> MHRunRecord:
     """Construct an ensemble with valid compact scientific provenance."""
-    chain_config, run_config = _record_configs(len(chains))
+    chain_config, run_config = _record_configs(
+        len(chains),
+        max_convolution_error_rejections=max_convolution_error_rejections,
+    )
     if len(diagnostics) == 1 and diagnostics[0].parameter == "mu":
         names = tuple(
             dict.fromkeys(
@@ -151,6 +166,7 @@ def _ensemble_result(
             samples=chain.samples,
             acceptance_rate=chain.acceptance_rate,
             runtime_seconds=chain.runtime_seconds,
+            convolution_error_rejections=chain.convolution_error_rejections,
         )
         for index, chain in enumerate(chains)
     )
@@ -224,6 +240,8 @@ def test_pilot_result_defensively_copies_covariance_and_optional_samples() -> No
         retained_counts=(3,),
         samples=(saved,),
         initial_states=(initial_state,),
+        convolution_error_rejections=(1,),
+        target_evaluations=(4,),
     )
 
     covariance[0, 0] = 99.0
@@ -237,6 +255,8 @@ def test_pilot_result_defensively_copies_covariance_and_optional_samples() -> No
     assert result.initial_states is not None
     assert result.initial_states[0]["mu"] == 1.0
     assert result.final_states[0]["mu"] == 3.0
+    assert result.convolution_error_rejections == (1,)
+    assert result.target_evaluations == (4,)
     assert not result.covariance.flags.writeable
     assert not result.samples[0].flags.writeable
     with pytest.raises(ValueError, match="cannot set WRITEABLE flag"):
@@ -274,6 +294,24 @@ def test_pilot_result_rejects_misaligned_metadata() -> None:
             proposal_multiplier=2.38,
             acceptance_rates=(0.3,),
             retained_counts=(3, 3),
+        )
+    with pytest.raises(ValueError, match="one non-negative integer"):
+        MHPilotResult(
+            final_states=({"mu": 3.0}, {"mu": 4.0}),
+            covariance=np.array([[1.0]]),
+            proposal_multiplier=2.38,
+            acceptance_rates=(0.3, 0.4),
+            retained_counts=(3, 3),
+            convolution_error_rejections=(0,),
+        )
+    with pytest.raises(ValueError, match="one positive integer"):
+        MHPilotResult(
+            final_states=({"mu": 3.0}, {"mu": 4.0}),
+            covariance=np.array([[1.0]]),
+            proposal_multiplier=2.38,
+            acceptance_rates=(0.3, 0.4),
+            retained_counts=(3, 3),
+            target_evaluations=(4, 0),
         )
 
 
@@ -323,6 +361,45 @@ def test_ensemble_status_and_chain_identifiers_are_validated() -> None:
             (_diagnostic(qualified=False),),
             "not_qualified",
         )
+
+
+def test_run_record_binds_rejection_counts_to_the_configured_budget() -> None:
+    chains = (
+        MHChainResult(
+            1,
+            101,
+            {"mu": 10.0},
+            _sample_table(10.0),
+            0.25,
+            1.0,
+            convolution_error_rejections=2,
+        ),
+        MHChainResult(
+            2,
+            102,
+            {"mu": 20.0},
+            _sample_table(20.0),
+            0.25,
+            1.0,
+            convolution_error_rejections=0,
+        ),
+    )
+
+    with pytest.raises(ValueError, match="configured per-chain budget"):
+        _ensemble_result(
+            chains,
+            (_diagnostic(),),
+            "qualified",
+            max_convolution_error_rejections=1,
+        )
+
+    record = _ensemble_result(
+        chains,
+        (_diagnostic(),),
+        "qualified",
+        max_convolution_error_rejections=2,
+    )
+    assert record.chains[0].convolution_error_rejections == 2
 
 
 def test_chain_result_requires_initial_state_parameter_identity() -> None:
@@ -420,6 +497,26 @@ def test_chain_result_validates_rates_and_runtime() -> None:
         MHChainResult(1, 101, {"mu": 10.0}, table, 0.25, -1.0)
     with pytest.raises(ValueError, match="positive integer"):
         MHChainResult(0, 101, {"mu": 10.0}, table, 0.25, 1.0)
+    with pytest.raises(ValueError, match="convolution_error_rejections"):
+        MHChainResult(
+            1,
+            101,
+            {"mu": 10.0},
+            table,
+            0.25,
+            1.0,
+            convolution_error_rejections=-1,
+        )
+    with pytest.raises(ValueError, match="target_evaluations"):
+        MHChainResult(
+            1,
+            101,
+            {"mu": 10.0},
+            table,
+            0.25,
+            1.0,
+            target_evaluations=0,
+        )
 
 
 def test_chain_result_copies_and_freezes_initial_state() -> None:

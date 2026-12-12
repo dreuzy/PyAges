@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
 
 from pyages.tracer.decay import rate_from_half_life
 from pyages.tracer.tracer_from_data import Tracer
@@ -141,3 +142,48 @@ def test_every_carbon14_directory_has_one_canonical_yaml() -> None:
             path.name for path in (DATA_TRACER_DIR / name).glob("*.yaml")
         )
         assert yaml_files == [f"{name}.yaml"]
+
+
+def test_every_builtin_declares_one_qualification() -> None:
+    allowed_qualifications = {
+        "qualified",
+        "idealized",
+        "site_specific",
+        "illustrative",
+        "incomplete",
+    }
+    for directory in DATA_TRACER_DIR.iterdir():
+        if not directory.is_dir():
+            continue
+        values = yaml.safe_load(
+            (directory / f"{directory.name}.yaml").read_text(encoding="utf-8")
+        )
+        assert values["qualification"] in allowed_qualifications
+        assert not {
+            "implementation_status",
+            "scientific_status",
+            "recommended_for_age_inference",
+        }.intersection(values)
+
+
+def test_quarantined_definitions_have_explicit_numerical_contracts() -> None:
+    sulfate = _tracer("SO4")
+    nitrate = _tracer("NO3")
+    lithium = _tracer("Li")
+
+    assert sulfate.unit == "mg/L"
+    assert sulfate.get_concentration(2000.0, 0.0) == pytest.approx(10.0)
+    assert sulfate.get_concentration(1950.0, 70.0) == pytest.approx(10.0)
+    assert sulfate.qualification == "illustrative"
+    assert sulfate.is_recommended_for_age_inference is False
+
+    assert nitrate.unit == "mg/L"
+    assert nitrate.get_concentration(2000.0, 0.0) == pytest.approx(0.0)
+    assert nitrate.get_concentration(1950.0, 70.0) == pytest.approx(0.0)
+    assert nitrate.qualification == "incomplete"
+    assert nitrate.is_recommended_for_age_inference is False
+
+    assert lithium.get_concentration(2000.0, 0.0) == pytest.approx(0.0)
+    assert lithium.get_concentration(1950.0, 70.0) == pytest.approx(70.0)
+    assert lithium.qualification == "illustrative"
+    assert lithium.is_recommended_for_age_inference is False

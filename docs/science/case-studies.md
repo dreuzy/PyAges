@@ -1,7 +1,7 @@
 # Scientific Scope of the Field Benchmarks
 
 These pages summarize the assumptions needed to interpret the two field
-benchmarks in the PyAges v1.0 manuscript. They are demonstrations of the
+benchmarks in the PyAges 1.1 manuscript. They are demonstrations of the
 documented workflows, not universally applicable preprocessing recipes.
 
 ## Holten H4
@@ -54,12 +54,28 @@ conventions; it does not turn the prescribed `>60 yr` end member into an exact
 `docs/figures/example_figures_provenance.json`.
 ```
 
-The manuscript discusses a sensitivity experiment using a
-Dirichlet(1,1,1,1) prior. The fresh external campaign now includes its immutable
-manifest, retained chains, diagnostics and Figure C1. All diagnostic groups pass
-the registered split-Rhat and ESS thresholds. This evidence remains a distinct
-robustness analysis and does not replace the canonical latent-logit-uniform
-Holten campaign.
+### Prior sensitivity
+
+The manuscript sensitivity experiment replaces the baseline uniform priors on
+the three bounded stick-breaking variables with a symmetric
+Dirichlet(1,1,1,1) prior on the four fractions. Observations, tracer
+transformations, likelihood, end members, and sampling lengths are unchanged.
+The represented stick-breaking range contains 99.76% of independent Dirichlet
+draws, so this is a controlled comparison of two substantially different prior
+representations over almost the same fraction space.
+
+All seven five-chain calibrations pass the registered convergence criteria:
+the maximum split-Rhat is 1.0087 and the minimum ESS is 910. The largest change
+in any posterior-median age fraction is 0.021, the median total fraction
+redistributed among age classes is 0.014, and the global standardized RMS
+residual changes from 0.77 to 0.79. Per-well fractions, prior-only draws,
+diagnostics, and the direct comparison figure are retained in the immutable
+campaign archive.
+
+The conclusion is deliberately narrow: the Holten reconstruction is only
+weakly sensitive to this specific prior change, but the result does not prove
+prior independence or remove uncertainty associated with the four-bin model.
+This robustness analysis remains distinct from the canonical Holten campaign.
 
 ## Ploemeur
 
@@ -107,6 +123,29 @@ ambiguity left by the short window. At F11 neither convergence nor posterior
 concentration removes persistent tracer-specific disagreement. Export
 provenance is recorded in `docs/figures/example_figures_provenance.json`.
 ```
+
+### Observation-uncertainty sensitivity
+
+The four full-record/window calibrations were repeated with
+$\sigma_i=r|C_{\mathrm{obs},i}|$ for $r=0.10$, $0.20$, and $0.30$, while the
+data, tracer inputs, priors, bounds, forward model, initialization, seeds, and
+MCMC settings were held fixed. No absolute error floor was needed because the
+audited observations contain no zero concentration. The 20% case is a
+pragmatic intermediate benchmark, not a universally validated measurement
+error.
+
+All 12 posterior ensembles pass the convergence gates: the maximum split-Rhat
+is 1.00453, and the minimum bulk and tail ESS values are 1,526 and 1,483. The
+full-record/window ordering persists at both wells across the 10--30% range.
+At F09, full-record median $t_{50}$ values are 1.55, 4.18, and 6.48 years,
+versus 15.12, 13.29, and 13.59 years for the 2014--2015 window. At F11, the
+full-record median remains near 85 years, while the window median decreases
+from 59.37 to 55.80 years.
+
+The conclusion is that the qualitative temporal-record contrast is robust
+within this proportional-error experiment. The absolute F09 estimate remains
+sensitive to the assumed error scale, and widening the error model does not
+remove the F11 tracer mismatch or parameter-bound influence.
 
 ### Current F09 2010 executable qualification
 

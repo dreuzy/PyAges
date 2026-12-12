@@ -11,6 +11,10 @@ import re
 import tomllib
 from pathlib import Path
 
+import yaml
+
+from pyages.config.models import MetropolisHastingsCfg
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -24,6 +28,26 @@ def _sha256(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             value.update(block)
     return value.hexdigest()
+
+
+def test_legacy_compatibility_policy_matches_the_installed_package() -> None:
+    """Keep the published warning policy synchronized with package code."""
+    policy = (ROOT / "docs/dev/legacy-compatibility.md").read_text(encoding="utf-8")
+    dev_index = (ROOT / "docs/dev/index.md").read_text(encoding="utf-8")
+    warning_names = {"DeprecationWarning", "FutureWarning"}
+    active_warning_references: list[str] = []
+
+    for path in sorted((ROOT / "pyages").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        if any(
+            isinstance(node, ast.Name) and node.id in warning_names
+            for node in ast.walk(tree)
+        ):
+            active_warning_references.append(path.relative_to(ROOT).as_posix())
+
+    assert "legacy-compatibility" in dev_index
+    assert "no active `DeprecationWarning` or" in policy
+    assert not active_warning_references
 
 
 def test_scientific_documentation_figures_are_current_and_traceable() -> None:
@@ -113,6 +137,36 @@ def test_radioactive_tracer_pages_are_in_the_published_documentation_tree() -> N
     assert "pyages.tracer.tracer_root" not in release
 
 
+def test_tracer_status_pages_are_published_and_actionable() -> None:
+    catalogue = (ROOT / "docs/user-guide/tracer-catalog.md").read_text(encoding="utf-8")
+    procedure = (ROOT / "docs/dev/tracer-qualification.md").read_text(encoding="utf-8")
+    user_index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    dev_index = (ROOT / "docs/dev/index.md").read_text(encoding="utf-8")
+    data_readme = (ROOT / "data_core/README.md").read_text(encoding="utf-8")
+
+    assert "tracer-catalog" in user_index
+    assert "tracer-qualification" in dev_index
+    assert "pyages list tracers --all --verbose" in catalogue
+    assert "acknowledge_nonqualified=True" in catalogue
+    for name in ("SO4", "NO3", "Li"):
+        assert f"`{name}`" in catalogue
+        assert f"`{name}`" in procedure
+        assert f"`{name}`" in data_readme
+    assert "qualification" in catalogue
+    assert "qualification" in procedure
+    assert "qualification" in data_readme
+    for superseded_field in (
+        "implementation_status",
+        "scientific_status",
+        "recommended_for_age_inference",
+    ):
+        assert superseded_field not in catalogue
+        assert superseded_field not in procedure
+        assert superseded_field not in data_readme
+    assert "pyages check tracer NAME" in procedure
+    assert "python -m sphinx -W --keep-going" in procedure
+
+
 def test_radioactive_tracer_guide_runs_its_complete_public_examples() -> None:
     guide = (ROOT / "docs/user-guide/radioactive-tracer-pairs.md").read_text(
         encoding="utf-8"
@@ -189,7 +243,7 @@ def test_extension_and_testing_guides_are_published_and_actionable() -> None:
     assert "## Extension test recipes" in testing
     assert "tests/examples/test_extended_lpm_families.py" in testing
     assert "fail_on_warning: true" in read_the_docs
-    assert "## Capabilities included in PyAges 1.0.2" in docs_home
+    assert "## Capabilities included in PyAges 1.1.0rc3" in docs_home
     assert "examples/extended-lpm-families" in docs_home
     assert "examples/mixture-recovery" in docs_home
     assert "user-guide/radioactive-tracer-pairs" in docs_home
@@ -294,12 +348,19 @@ def test_site_studies_are_discoverable_without_becoming_packaged_api() -> None:
     running = (ROOT / "docs/user-guide/running-examples.md").read_text(encoding="utf-8")
     studies = (ROOT / "docs/studies/index.md").read_text(encoding="utf-8")
     ploemeur = (ROOT / "docs/studies/ploemeur.md").read_text(encoding="utf-8")
+    cfc_campaign = (ROOT / "docs/studies/ploemeur-hyp-26-0172.md").read_text(
+        encoding="utf-8"
+    )
     local = (ROOT / "sites/ploemeur/README.md").read_text(encoding="utf-8")
 
     assert "studies/index" in index
     assert "not copied into the installed" in running
     assert "not installed in the PyAges" in studies
+    assert "ploemeur-hyp-26-0172" in studies
     assert "sites/ploemeur/studies/HYP-26-0172/README.md" in ploemeur
+    assert "run_article_compat" in cfc_campaign
+    assert "results/HYP-26-0172/article_compat" in cfc_campaign
+    assert "2/S" in cfc_campaign
     assert "not installed with the `pyages` wheel" in local
 
 
@@ -545,7 +606,9 @@ def test_developer_architecture_is_visual_and_preserves_detailed_routes() -> Non
     assert "Package dependency diagram" in architecture
     assert "Runtime diagram" in architecture
     assert "Exhaustive UML class diagrams are intentionally omitted" in architecture
-    assert "one current release identity: ``1.0.2``" in versioning
+    assert "current, not-yet-tagged release-candidate identity" in versioning
+    assert "``1.1.0rc3``" in versioning
+    assert "``1.1.0rc2`` tag is already published" in versioning
     assert "former ``2.0.0`` development label was an error" in versioning
     assert "fresh ``1.0.2`` campaign" in versioning
 
@@ -589,6 +652,25 @@ def test_maintainership_exposes_the_solo_continuity_gate() -> None:
     assert "fresh clone" in guide
     assert "A solo maintainer may perform this review" in release
     assert "not a release prerequisite" in release
+
+
+def test_pretag_candidate_and_second_computer_gate_are_explicit() -> None:
+    release = (ROOT / "docs/dev/releasing.md").read_text(encoding="utf-8")
+    dependencies = (ROOT / "docs/dev/dependencies.md").read_text(encoding="utf-8")
+    ci = (ROOT / "docs/dev/ci.md").read_text(encoding="utf-8")
+
+    for token in (
+        "pretag-candidate",
+        "candidate_id",
+        "target_release",
+        "check_dev portability",
+        "second computer",
+    ):
+        assert token in release
+    assert "pip freeze --all" in dependencies
+    assert "pip list --format=json" in dependencies
+    assert "release/**" in ci
+    assert "both `CI gate` and `Release candidate gate`" in ci
 
 
 def test_multichain_contributor_example_uses_the_canonical_dataclass_api() -> None:
@@ -654,6 +736,41 @@ def test_multichain_failure_recovery_drill_preserves_the_evidence_contract() -> 
     assert 'assert "failure" not in manifest' in python_blocks[2]
     assert "require_convergence: false" in section
     assert "would not repair the failed qualification" in section
+
+
+def test_mcmc_strategy_guide_keeps_the_fallback_example_executable() -> None:
+    """Keep the documented decision, installation, and test route synchronized."""
+    guide = (ROOT / "docs/user-guide/mcmc-strategies.md").read_text(encoding="utf-8")
+    user_index = (ROOT / "docs/user-guide/index.md").read_text(encoding="utf-8")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    constraints = (ROOT / "install/constraints.txt").read_text(encoding="utf-8")
+    yaml_block = guide.split("(mcmc-tempered-fallback-example)=", 1)[1]
+    yaml_block = yaml_block.split("```yaml", 1)[1].split("```", 1)[0]
+    payload = yaml.safe_load(yaml_block)
+    config = MetropolisHastingsCfg.model_validate(
+        payload["calibration"]["metropolis_hastings"]
+    )
+
+    assert "mcmc-strategies" in user_index
+    assert config.proposal_tuning.enabled is True
+    assert config.diagnostics.require_convergence is True
+    assert config.tempered_fallback.enabled is True
+    assert config.tempered_fallback.max_temperature == 100.0
+    assert project["project"]["optional-dependencies"]["tempering"] == [
+        "pypesto>=0.8,<0.9"
+    ]
+    assert "pypesto==0.8.0" in constraints
+    for relative_path in (
+        "tests/workflows/test_runtime_mh.py",
+        "tests/calibration/test_mh_tempered.py",
+    ):
+        assert (ROOT / relative_path).is_file()
+        assert relative_path in guide
+    assert "ordinary_mh_failed/" in guide
+    assert "swap_acceptance_rate_by_edge_json" in guide
+    assert "round_trips_by_replica_json" in guide
+    assert "not additional automatic qualification gates" in guide
+    assert "PyAges currently performs at most one automatic fallback attempt" in guide
 
 
 def test_calibration_guide_covers_operational_and_scientific_gates() -> None:

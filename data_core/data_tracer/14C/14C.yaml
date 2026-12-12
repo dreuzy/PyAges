@@ -13,6 +13,7 @@
 # Unit of concentration measurement
 # pmC = percent modern carbon
 unit: pmC
+qualification: idealized
 
 # =============================================================================
 # Recharge Configuration

@@ -2,12 +2,14 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Stabilized Ploemeur physical shifted-IG article campaign.
+"""Estimate physical shifted-inverse-Gaussian ages for Ploemeur F09 and F11.
 
-This runner intentionally limits the experiment to F09 and F11.  It uses the
-physical shifted-IG implementation, the current CDF/partial-first-moment
-convolution engine and the corrected current tracer chronicles.  The
-deprecated Simpson forward and the former CFC-12 header bug are never
+The model separates mean transit time, transit-time spread and a minimum delay,
+which describe groundwater mixing more directly than the numerical SciPy
+shape/scale coordinates.  Full CFC records are calibrated first; shorter
+windows are analyzed only after the full-record chains pass their convergence
+gate.  The current convolution engine and corrected tracer chronicles are
+used; the deprecated Simpson forward and former CFC-12 header bug are never
 reintroduced.
 """
 
@@ -73,6 +75,8 @@ BENCHMARK_LPM = ROOT / "sites" / "ploemeur" / "benchmarks" / BENCHMARK_NAME / "d
 ORI_DIRECTORY = ROOT / "sites" / "ploemeur" / "data" / "ori"
 PARAMETERS = ("M", "S", "t0", "a", "s", "t50")
 SEEDS = (12345, 24680, 54321, 97531, 86420)
+# Environment overrides support controlled long-run recovery.  Their resolved
+# values are written to the manifest, so changing one defines a new campaign.
 PILOT_STEPS = int(os.environ.get("PYAGES_PLOEMEUR_IG_PILOT_STEPS", "1200"))
 PRODUCTION_STEPS = int(os.environ.get("PYAGES_PLOEMEUR_IG_PRODUCTION_STEPS", "12000"))
 PRODUCTION_WARMUP = int(os.environ.get("PYAGES_PLOEMEUR_IG_WARMUP_STEPS", "2000"))
@@ -94,6 +98,8 @@ OBSERVATIONS = {
 
 @dataclass
 class ChainResult:
+    """Retained states and diagnostics from one physical-coordinate MCMC chain."""
+
     samples: np.ndarray
     objectives: np.ndarray
     log_posteriors: np.ndarray
@@ -104,6 +110,8 @@ class ChainResult:
 def _load_observations(
     well: str, interval: tuple[float, float] | None
 ) -> Concentrations:
+    """Load one well's CFC record, optionally restricted to a sampling window."""
+
     observations = Concentrations.from_file(OBSERVATIONS[well])
     if interval is not None:
         start, end = interval
@@ -119,6 +127,8 @@ def _load_observations(
 
 
 def _prepare_problem(well: str, interval: tuple[float, float] | None):
+    """Build the shifted-IG calibration problem in physical moment coordinates."""
+
     observations = _load_observations(well, interval)
     problem = CalibrationProblem(
         observations,
@@ -198,6 +208,8 @@ def _empirical_prior_spec(samples: pd.DataFrame) -> dict[str, list[float]]:
 
 
 def _conditional_log_prior(params: np.ndarray, spec: dict[str, list[float]]) -> float:
+    """Evaluate the historical empirical prior after the physical-coordinate map."""
+
     mean, std, shift = params
     shape, scale = physical_moments_to_scipy(mean, std)
     if not (0.1 <= shape <= 100.0 and 0.1 <= scale <= 30.0 and 0.1 <= shift <= 50.0):
@@ -532,6 +544,8 @@ def _write_full_series_gate() -> bool:
 
 
 def run_full_series(*, resume: bool = False) -> bool:
+    """Calibrate complete CFC records and return whether both wells pass the gate."""
+
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for well in ("F09", "F11"):
         if (
@@ -698,6 +712,8 @@ def _auto_extend_failed_full_series() -> bool:
 
 
 def run_conditioned(*, resume: bool = False) -> None:
+    """Analyze shorter CFC windows conditional on accepted full-record behavior."""
+
     gate = json.loads((OUTPUT / "full_series_gate.json").read_text(encoding="utf-8"))
     if not gate["passed"]:
         raise RuntimeError(
@@ -835,6 +851,8 @@ def _distribution_verification() -> pd.DataFrame:
 
 
 def finalize() -> None:
+    """Assemble comparable age metrics, distribution checks, report and manifest."""
+
     rows = []
     for well in ("F09", "F11"):
         for workflow in (
@@ -929,6 +947,8 @@ def _manifest_sources() -> tuple[Path, ...]:
 
 
 def _manifest(results: pd.DataFrame) -> None:
+    """Hash resolved settings, scientific inputs and all generated evidence."""
+
     artifacts = [
         path
         for path in OUTPUT.rglob("*")
@@ -1031,6 +1051,8 @@ def _run_selected_stage(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run, resume, extend, or finalize the gated shifted-IG workflow."""
+
     global OUTPUT, SHIFTED_SUMMARY
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(

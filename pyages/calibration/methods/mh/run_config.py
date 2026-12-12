@@ -21,7 +21,17 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from pyages.calibration.methods.mh._immutable import FrozenMapping
-from pyages.config.sampling_schedule import strict_retained_sample_count
+from pyages.config._mh_proposal_controls import (
+    BOUNDED_LOGIT_COORDINATES,
+    MULTIPLE_STEP_SIZES,
+    PHYSICAL_COORDINATES,
+    SINGLE_STEP_SIZE,
+    normalize_proposal_controls,
+)
+from pyages.config.sampling_schedule import (
+    strict_retained_sample_count,
+    validate_tempered_fallback_schedule,
+)
 
 INITIALIZATION_STRATEGIES = frozenset(
     {
@@ -108,10 +118,9 @@ class MHPilotConfig:
     ``nsteps`` and fractional ``burn_in`` define pilot transitions retained with
     no thinning.
 
-    Each chain is centered separately before estimating the shared
-    native-coordinate covariance. ``relative_ridge`` regularizes that
-    covariance against singularity. A ``None`` proposal multiplier selects
-    ``2.38 / sqrt(dimension)``.
+    Each chain is centered separately before estimating the shared covariance.
+    ``relative_ridge`` regularizes that covariance against singularity. A
+    ``None`` proposal multiplier selects ``2.38 / sqrt(dimension)``.
 
     Pilot draws never enter the posterior. They are persisted only when
     ``save_samples`` is true.
@@ -126,6 +135,11 @@ class MHPilotConfig:
 
     def __post_init__(self) -> None:
         """Reject unusable pilot lengths and covariance controls."""
+        self._validate_schedule()
+        self._validate_covariance_controls()
+
+    def _validate_schedule(self) -> None:
+        """Validate pilot activation, length, retention, and persistence."""
         if not isinstance(self.enabled, bool):
             raise ValueError("enabled must be a boolean")
         if not _is_positive_integer(self.nsteps):
@@ -141,6 +155,11 @@ class MHPilotConfig:
             raise ValueError(
                 "pilot nsteps and burn_in must retain at least two covariance draws"
             )
+        if not isinstance(self.save_samples, bool):
+            raise ValueError("save_samples must be a boolean")
+
+    def _validate_covariance_controls(self) -> None:
+        """Validate covariance regularization and the global step multiplier."""
         if (
             isinstance(self.relative_ridge, bool)
             or not math.isfinite(self.relative_ridge)
@@ -153,8 +172,59 @@ class MHPilotConfig:
             or self.proposal_multiplier <= 0.0
         ):
             raise ValueError("proposal_multiplier must be finite and positive")
-        if not isinstance(self.save_samples, bool):
-            raise ValueError("save_samples must be a boolean")
+
+
+@dataclass(frozen=True)
+class MHProposalConfig:
+    """Describe how production chains move through parameter space.
+
+    ``single_step_size`` uses the pilot covariance at one global amplitude.
+    ``multiple_step_sizes`` randomly alternates between several amplitudes so
+    the same chain can make mostly ordinary moves, some cautious local moves,
+    and occasional longer moves.
+
+    ``physical`` works directly in the model parameters and their units.
+    ``bounded_logit`` maps every finite calibration interval to an unbounded
+    coordinate before proposing a move, which avoids repeatedly stepping
+    outside hard parameter limits. The sampler applies the exact Hastings
+    correction and always reports physical parameter values.
+    """
+
+    strategy: str = SINGLE_STEP_SIZE
+    coordinates: str = PHYSICAL_COORDINATES
+    step_size_multipliers: tuple[float, ...] | None = None
+    step_size_probabilities: tuple[float, ...] | None = None
+
+    def __post_init__(self) -> None:
+        """Validate names and freeze the optional step-size mixture."""
+        multipliers, probabilities = normalize_proposal_controls(
+            strategy=self.strategy,
+            coordinates=self.coordinates,
+            step_size_multipliers=self.step_size_multipliers,
+            step_size_probabilities=self.step_size_probabilities,
+        )
+        object.__setattr__(self, "step_size_multipliers", multipliers)
+        object.__setattr__(self, "step_size_probabilities", probabilities)
+
+    @property
+    def kernel_kind(self) -> str:
+        """Return the internal sampler kernel selected by the clear run setting."""
+        if self.strategy == MULTIPLE_STEP_SIZES:
+            return "multi_scale_correlated"
+        return "correlated"
+
+    @property
+    def uses_bounded_logit(self) -> bool:
+        """Return whether proposals use finite-bound logit coordinates."""
+        return self.coordinates == BOUNDED_LOGIT_COORDINATES
+
+    @property
+    def requires_tuning(self) -> bool:
+        """Return whether this needs a learned pre-production covariance."""
+        return (
+            self.strategy != SINGLE_STEP_SIZE
+            or self.coordinates != PHYSICAL_COORDINATES
+        )
 
 
 @dataclass(frozen=True)
@@ -192,6 +262,68 @@ class MHDiagnosticsConfig:
 
 
 @dataclass(frozen=True)
+class MHTemperedFallbackConfig:
+    """Optional adaptive parallel-tempering rescue after failed MH diagnostics.
+
+    The fallback is deliberately disabled by default.  When enabled, it runs
+    ``chains`` independent tempered ensembles only after the ordinary MH
+    production chains fail their required convergence gates.  Diagnostics use
+    one cold chain from each ensemble; hot chains are never pooled into the
+    posterior.
+
+    ``samples`` counts tempered transitions per temperature.  Cold draws use
+    the same strict burn-in and thinning convention as :class:`MHConfig`.
+    ``max_temperature`` is the hottest endpoint of pyPESTO's adaptive ladder.
+    """
+
+    enabled: bool = False
+    temperatures: int = 6
+    samples: int = 2_000
+    burn_in: float = 0.2
+    thinning: int = 1
+    max_temperature: float = 100.0
+
+    def __post_init__(self) -> None:
+        """Reject ambiguous or unusable fallback controls."""
+        if not isinstance(self.enabled, bool):
+            raise ValueError("tempered fallback enabled must be a boolean")
+        for name, minimum in (("temperatures", 2), ("samples", 1), ("thinning", 1)):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+                raise ValueError(
+                    f"tempered fallback {name} must be an integer >= {minimum}"
+                )
+        if (
+            isinstance(self.burn_in, bool)
+            or not isinstance(self.burn_in, (int, float))
+            or not math.isfinite(self.burn_in)
+            or not 0.0 <= self.burn_in < 1.0
+        ):
+            raise ValueError("tempered fallback burn_in must be finite and in [0, 1)")
+        if (
+            isinstance(self.max_temperature, bool)
+            or not isinstance(self.max_temperature, (int, float))
+            or not math.isfinite(self.max_temperature)
+            or self.max_temperature <= 1.0
+        ):
+            raise ValueError(
+                "tempered fallback max_temperature must be finite and greater than one"
+            )
+        if self.retained_sample_count() == 0:
+            raise ValueError(
+                "tempered fallback samples, burn_in, and thinning retain no cold draws"
+            )
+
+    def retained_sample_count(self) -> int:
+        """Return the number of retained cold draws per ensemble."""
+        return strict_retained_sample_count(
+            self.samples,
+            self.burn_in,
+            self.thinning,
+        )
+
+
+@dataclass(frozen=True)
 class MHRunConfig:
     """Configuration shared by one reproducible run of one or more MH chains.
 
@@ -208,7 +340,11 @@ class MHRunConfig:
         default_factory=MHInitializationConfig
     )
     pilot: MHPilotConfig = field(default_factory=MHPilotConfig)
+    proposal: MHProposalConfig = field(default_factory=MHProposalConfig)
     diagnostics: MHDiagnosticsConfig = field(default_factory=MHDiagnosticsConfig)
+    tempered_fallback: MHTemperedFallbackConfig = field(
+        default_factory=MHTemperedFallbackConfig
+    )
 
     def __post_init__(self) -> None:
         """Validate the chain count and realize an omitted run seed."""
@@ -228,8 +364,27 @@ class MHRunConfig:
             raise ValueError("initialization must be an MHInitializationConfig")
         if not isinstance(self.pilot, MHPilotConfig):
             raise ValueError("pilot must be an MHPilotConfig")
+        if not isinstance(self.proposal, MHProposalConfig):
+            raise ValueError("proposal must be an MHProposalConfig")
+        if self.proposal.requires_tuning and not self.pilot.enabled:
+            raise ValueError("non-default proposal controls require pilot.enabled=True")
         if not isinstance(self.diagnostics, MHDiagnosticsConfig):
             raise ValueError("diagnostics must be an MHDiagnosticsConfig")
+        if not isinstance(self.tempered_fallback, MHTemperedFallbackConfig):
+            raise ValueError("tempered_fallback must be an MHTemperedFallbackConfig")
+        self._validate_tempered_fallback()
+
+    def _validate_tempered_fallback(self) -> None:
+        """Validate relationships between fallback and ensemble diagnostics."""
+        fallback = self.tempered_fallback
+        validate_tempered_fallback_schedule(
+            enabled=fallback.enabled,
+            chains=self.chains,
+            require_convergence=self.diagnostics.require_convergence,
+            retained_sample_count=fallback.retained_sample_count(),
+            min_bulk_ess=self.diagnostics.min_bulk_ess,
+            min_tail_ess=self.diagnostics.min_tail_ess,
+        )
 
 
 @dataclass(frozen=True)
@@ -325,6 +480,8 @@ __all__ = [
     "MHRunConfig",
     "MHInitializationConfig",
     "MHPilotConfig",
+    "MHProposalConfig",
+    "MHTemperedFallbackConfig",
     "MHSeedPlan",
     "build_seed_plan",
 ]

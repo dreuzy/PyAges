@@ -2,11 +2,14 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Final 19-case shifted-exponential article production.
+"""Recover known shifted-exponential transit-time distributions in 19 cases.
 
-The qualified proposal is fixed here: a 4,000-step legacy pilot followed by
-an empirical (mu, t0) covariance, relative ridge 1e-6, and a fixed Gaussian
-random walk scaled by 2.38/sqrt(2).  This driver refuses Ploemeur paths.
+Synthetic CFC and SF6 tracer observations test whether the calibration
+recovers both the exponential mean-age scale ``mu`` and the minimum transit
+time ``t0``.  The qualified proposal is fixed: a 4,000-step pilot followed by
+an empirical covariance and a Gaussian random walk scaled by 2.38/sqrt(2).
+Pilot draws are excluded from the posterior.  This driver refuses Ploemeur
+paths so synthetic evidence cannot be confused with site results.
 """
 
 # The repository root must be added before importing the local package.
@@ -60,9 +63,13 @@ from scripts.common.publication_plotting import (
 from scripts.common.reporting import markdown_table
 
 OUTPUT = ROOT / "results" / "final_article_simulations" / "shifted_exponential"
+# Scientific design: four atmospheric tracers observed at one synthetic
+# sampling date with proportional measurement uncertainty.
 TRACERS = ("cfc11", "cfc12", "cfc113", "sf6")
 DATE = 2010.0
 RELATIVE_ERROR = 0.08
+
+# Sampling protocol retained for the manuscript.
 BURN_IN = 0.20
 PILOT_STEPS = 4_000
 PRODUCTION_STEPS = 10_000
@@ -71,6 +78,8 @@ RIDGE = 1.0e-6
 PROPOSAL_MULTIPLIER = 2.38 / math.sqrt(2.0)
 MAX_ACF_LAG = 1_000
 NCHAINS = 5
+
+# Posterior summaries are published only after all parameters pass these gates.
 MAX_RHAT = 1.01
 MIN_BULK_ESS = 300.0
 MIN_TAIL_ESS = 300.0
@@ -141,6 +150,8 @@ def _model(mu: float, t0: float):
 
 
 def _observations(mu: float, t0: float):
+    """Generate synthetic tracer concentrations from one known age distribution."""
+
     tracers = ConvolutionTracers(names=list(TRACERS), date=DATE)
     observations = tracers.convolve(_model(mu, t0), return_type="concentrations")
     observations.set_relative_errors(RELATIVE_ERROR)
@@ -211,6 +222,8 @@ def _chain_path(output: Path, case_index: int, chain: int, steps: int) -> Path:
 
 
 def run_pilots(output: Path) -> dict[int, np.ndarray]:
+    """Estimate one proposal covariance per synthetic case from excluded draws."""
+
     _guard_output(output / "pilots")
     covariances: dict[int, np.ndarray] = {}
     for case_index, mu, t0 in CASES:
@@ -298,6 +311,8 @@ def run_production(
     steps: int,
     case_indices: set[int] | None = None,
 ) -> None:
+    """Run missing, deterministically seeded posterior chains in parallel."""
+
     _guard_output(output / "chains")
     covariances = run_pilots(output)
     jobs = _pending_production_jobs(output, covariances, steps, case_indices)
@@ -321,6 +336,8 @@ def _load(path: Path) -> dict[str, Any]:
 def collect_diagnostics(
     output: Path, lengths: dict[int, int]
 ) -> dict[str, pd.DataFrame]:
+    """Measure convergence and recovery of ``mu``, ``t0`` and mean transit time."""
+
     summary_rows: list[dict[str, Any]] = []
     convergence_rows: list[dict[str, Any]] = []
     run_rows: list[dict[str, Any]] = []
@@ -717,6 +734,8 @@ def _manifest(output: Path, lengths: dict[int, int]) -> None:
 
 
 def analyze_and_extend(output: Path, workers: int) -> dict[str, pd.DataFrame]:
+    """Extend only failing cases, then write tables, Figure 2 and provenance."""
+
     lengths = {case_index: PRODUCTION_STEPS for case_index, _, _ in CASES}
     initial = collect_diagnostics(output, lengths)
     failing = set(
@@ -773,17 +792,27 @@ def analyze_and_extend(output: Path, workers: int) -> dict[str, pd.DataFrame]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run selected synthetic cases through one phase or the complete workflow."""
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "phase",
         choices=("pilot", "production", "analyze", "all"),
         default="all",
         nargs="?",
+        help="pilot proposal, posterior production, analysis, or all phases",
     )
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--workers", type=int, default=1)
-    parser.add_argument("--case-min", type=int, default=1)
-    parser.add_argument("--case-max", type=int, default=len(CASES))
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=OUTPUT,
+        help="campaign directory; existing validated chain files are reused",
+    )
+    parser.add_argument("--workers", type=int, default=1, help="parallel chain workers")
+    parser.add_argument("--case-min", type=int, default=1, help="first case index")
+    parser.add_argument(
+        "--case-max", type=int, default=len(CASES), help="last case index"
+    )
     args = parser.parse_args(argv)
     if not (1 <= args.case_min <= args.case_max <= len(CASES)):
         parser.error(f"case range must satisfy 1 <= min <= max <= {len(CASES)}")

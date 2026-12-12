@@ -33,11 +33,18 @@ jobs:
             install/bootstrap-constraints.txt
             install/constraints.txt
       - run: python -m pip install --upgrade -r install/bootstrap-constraints.txt
-      - run: python -m pip install -c install/constraints.txt -e ".[dev]"
+      - run: python -m pip install -c install/constraints.txt -e ".[dev,tempering]"
       - name: Validate release and dependency metadata
         env:
           RELEASE_TAG: ${{ inputs.tag }}
-        run: python -m scripts.maintenance.check_project_metadata --tag "$RELEASE_TAG"
+        run: >-
+          python -m scripts.maintenance.check_project_metadata
+          --tag "$RELEASE_TAG" --check-installed --extra dev --extra tempering
+          --require-qualified-versions
+      - name: Exercise the optional adaptive-tempering backend
+        run: >-
+          python -m pytest -q
+          tests/calibration/test_mh_tempered.py::test_tempered_fallback_runs_cold_chains_with_optional_backend
       - run: python -m build
       - run: python -m twine check dist/*
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -67,7 +74,15 @@ jobs:
         with:
           name: release-distributions-${{ inputs.tag }}
           path: dist/
-      - run: python -m pip install dist/*.whl
+      - name: Install the wheel with its optional tempering backend
+        run: |
+          wheel_uri="$(python -c 'from pathlib import Path; print(next(Path("dist").glob("*.whl")).resolve().as_uri())')"
+          python -m pip install "pyages[tempering] @ $wheel_uri"
+      - name: Load the optional backend from outside the checkout
+        run: |
+          smoke_dir="$(mktemp -d)"
+          cd "$smoke_dir"
+          python -c "from pyages.calibration.methods.mh.tempered import _load_pypesto; _load_pypesto()"
       - run: pyages --version
       - run: pyages check
       - run: pyages list lpms
@@ -115,6 +130,8 @@ jobs:
           --dist-dir dist
           --mode publishable
           --expected-tag "$RELEASE_TAG"
+          --candidate-id "$RELEASE_TAG"
+          --target-release "$(python -c 'from packaging.version import Version; from pyages import __version__; print(Version(__version__).base_version)')"
           --output "$RUNNER_TEMP/pyages-${RELEASE_TAG}-multichain-qualification.zip"
       - name: Preserve the qualification archive built from the release candidate
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

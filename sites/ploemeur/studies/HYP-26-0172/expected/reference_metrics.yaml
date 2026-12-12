@@ -1,13 +1,91 @@
-# Values stated in the tracked-changes manuscript. These are validation targets,
-# not substitutes for values recomputed from posterior outputs.
-F11_initialization:
-  full_series_median_years_approx: 85
-  max_conditioned_trajectory_difference_years: 0.5
-F11_tracer_sensitivity:
-  CFC11_only:
-    pre_2012_median_years_approx: 84
-    post_2012_median_years_approx: 90
-  three_CFC:
-    pre_2012_median_years_approx: 83
-    post_2012_median_years_approx: 87
-  post_2012_three_CFC_younger_by_years_approx: 4
+schema_version: 1
+campaign: HYP-26-0172 article-compatible Ploemeur CFC campaign
+purpose: >-
+  Machine-readable non-regression targets for deciding whether a fresh
+  calculation remains scientifically close to the resubmitted article.
+
+sources:
+  shifted_exponential:
+    - article/audit/v28_code_manuscript_final_audit.md
+    - article/audit/manuscript_numerical_crosscheck.csv
+  inverse_gaussian:
+    - article/reports/article_results_draft_1.0.2.md
+    - article/reports/article_claim_evidence_matrix_1.0.2.csv
+  matrix_sensitivities:
+    - tracked-changes manuscript values transcribed during HYP-26-0172 review
+
+# Posterior draws are stochastic. A rerun passes when each reference age lies
+# within max(absolute_floor_years, relative_fraction * abs(reference)). This is
+# deliberately a proximity contract rather than a bit-for-bit golden file.
+tolerance_policy:
+  absolute_floor_years: 2.0
+  relative_fraction: 0.05
+
+diagnostics:
+  max_split_rhat_exclusive: 1.01
+  min_bulk_ess_inclusive: 300
+  min_tail_ess_inclusive: 300
+
+shifted_exponential:
+  expected_rows: 4
+  cases:
+    - well: F09
+      workflow: full_record
+      t50_median: 4.18214276748354
+      t50_q10: 1.5347973473410734
+      t50_q90: 8.084426157245694
+    - well: F09
+      workflow: 2014_2015_independent
+      t50_median: 13.293199181279455
+      t50_q10: 6.209902953217556
+      t50_q90: 20.275530815577365
+    - well: F11
+      workflow: full_record
+      t50_median: 85.38361427202526
+      t50_q10: 84.69608000853371
+      t50_q90: 85.98655860286935
+    - well: F11
+      workflow: 2014_2015_independent
+      t50_median: 57.403466756850555
+      t50_q10: 52.564688040862734
+      t50_q90: 61.45252762137039
+
+inverse_gaussian:
+  expected_rows: 6
+  cases:
+    - well: F09
+      workflow: full_series
+      t50_median: 5.82
+    - well: F11
+      workflow: full_series
+      t50_median: 97.446
+    - well: F11
+      workflow: window_2014_2015_conditioned
+      t50_median: 98.667
+
+distribution_equivalence:
+  max_pdf_abs_error: 1.0e-9
+  max_cdf_abs_error: 1.0e-9
+  max_t50_abs_error_years: 1.0e-9
+  max_cfc_abs_error_pptv: 1.0e-9
+
+required_relations:
+  - shifted_F09_full_younger_than_independent_window
+  - ig_F11_full_older_than_shifted_full
+  - ig_F11_conditioned_window_older_than_shifted_independent_window
+
+# These values describe additional rows of the ten-experiment matrix. They are
+# retained here for traceability, but the article-compatible validator does not
+# silently compare unlike independent and conditioned workflows.
+matrix_sensitivity_context:
+  F11_initialization:
+    full_series_median_years_approx: 85
+    max_conditioned_trajectory_difference_years: 0.5
+  F11_tracer_sensitivity:
+    CFC11_only:
+      pre_2012_median_years_approx: 84
+      post_2012_median_years_approx: 90
+    three_CFC:
+      pre_2012_median_years_approx: 83
+      post_2012_median_years_approx: 87
+    post_2012_three_CFC_younger_by_years_approx: 4

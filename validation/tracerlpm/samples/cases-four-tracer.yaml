@@ -1,0 +1,14 @@
+# Functional smoke for the qualified CFC-11/CFC-12/CFC-113/SF6 workbook.
+# This uses an official workbook sample and exercises label-based model and
+# tracer selection. The expected hashes below are a technical regression
+# baseline for this exact qualified workbook/XLL pair; they are not presented
+# as an independent scientific validation baseline.
+
+- case_id: four-tracer-pfm-emm-smoke
+  sample: PSW-1-17/08/2004
+  model1: PFM
+  model2: EMM
+  x_axis: CFC-11
+  y_axis: SF6
+  expected_model1_sha256: 74B8777B856281BD066DFFE460F13F7AB49392582186FC268EC23AD64CCFB5FF
+  expected_model2_sha256: CBB78F43F9E5053775E2B7A0D8EEE2DADEC289257CF83815E770C00B3ACF7A6E

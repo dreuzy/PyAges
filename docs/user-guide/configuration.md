@@ -7,7 +7,7 @@ All user-facing configuration models are strict: an unknown section or field
 is rejected rather than ignored. Type errors and violated numeric bounds are
 reported before the scientific workflow starts.
 
-PyAges 1.0.2 uses configuration schema 3. It uses common section names in
+PyAges 1.1.0rc3 uses configuration schema 3. It uses common section names in
 both workflows and always resolves relative paths from the YAML file's
 directory. Generate a complete example with:
 
@@ -31,7 +31,7 @@ output: {}
 ```
 
 The configuration schema number is independent of both the PyAges package
-version (`1.0.2`) and the result-manifest schema; it versions only YAML syntax.
+version (`1.1.0rc3`) and the result-manifest schema; it versions only YAML syntax.
 All maintained workflow files under `examples/` use schema 3 and are current
 starting points. Older layouts and former field names are no longer part of
 PyAges: there is no implicit conversion and no compatibility alias. To update
@@ -277,11 +277,14 @@ calibration:
     seed: 12345                     # null creates and records a fresh seed
     chains: 1                       # The same runner accepts every value >= 1
     initialization: {}
-    pilot: {}
+    proposal_tuning: {}
+    proposal: {}
     diagnostics: {}
+    tempered_fallback: {}          # Disabled unless explicitly enabled
     prior_option: false             # Include the configured prior
     likelihood: true
     display_traj: false
+    max_convolution_error_rejections: 0
 ```
 
 | Field | Type | Default | Description |
@@ -292,11 +295,14 @@ calibration:
 | `seed` | non-negative integer or null | 12345 | Seed for the entire run; `null` generates a fresh recorded seed |
 | `chains` | integer | 1 | Number of production chains; inter-chain diagnostics apply from 2 upward |
 | `initialization` | object | `{}` | Initial-state policy described below |
-| `pilot` | object | `{}` | Optional proposal-tuning phase described below |
+| `proposal_tuning` | object | `{}` | Optional preliminary runs that learn a fixed proposal covariance; their draws are not posterior samples |
+| `proposal` | object | `{}` | Production-chain move strategy described below |
 | `diagnostics` | object | `{}` | Inter-chain qualification thresholds described below |
+| `tempered_fallback` | object | `{}` | Optional pyPESTO adaptive parallel-tempering rescue, run only after ordinary MH fails required diagnostics |
 | `prior_option` | boolean | false | Include prior probability in acceptance |
 | `likelihood` | boolean | true | Use likelihood function |
 | `display_traj` | boolean | false | Generate trajectory plots inside each production-chain directory (slow) |
+| `max_convolution_error_rejections` | non-negative integer | 0 | Maximum candidate-proposal `ConvolutionError` values converted into audited rejections per chain; 0 preserves fail-fast behavior |
 
 These launcher fields do not by themselves demonstrate MCMC convergence.
 Acceptance, retention, prior, and proposal equations are given in
@@ -318,31 +324,55 @@ metropolis_hastings:
   thinning: 1
   chains: 4
   seed: 12345
+  max_convolution_error_rejections: 0
   initialization:
     strategy: bounds_stratified
     explicit_starts: null
     max_attempts: 100
-  pilot:
+  proposal_tuning:
     enabled: true
     nsteps: 2000
     burn_in: 0.5
     relative_ridge: 1.0e-6
     proposal_multiplier: auto
     save_samples: false
+  proposal:
+    strategy: multiple_step_sizes
+    coordinates: bounded_logit
+    step_size_multipliers: [0.25, 1.0, 3.0]
+    step_size_probabilities: [0.2, 0.7, 0.1]
   diagnostics:
     max_rhat: 1.01
     min_bulk_ess: 300.0
     min_tail_ess: 300.0
     require_convergence: true
+  tempered_fallback:
+    enabled: false
+    temperatures: 6
+    samples: 2000
+    burn_in: 0.2
+    thinning: 1
+    max_temperature: 100.0
 ```
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `chains` | integer | 1 | Number of production chains; at least 1. Inter-chain diagnostics apply from 2 upward |
-| `seed` | non-negative integer or null | 12345 | Root of independent initialization, pilot, and production streams; `null` generates a fresh seed that is recorded for replay |
+| `seed` | non-negative integer or null | 12345 | Root of independent initialization, tuning, and production streams; `null` generates a fresh seed that is recorded for replay |
+| `max_convolution_error_rejections` | non-negative integer | 0 | Maximum candidate-proposal `ConvolutionError` values converted into audited rejections per chain; 0 preserves fail-fast behavior |
 | `initialization` | object | see below | Policy used to construct one bounded start per chain |
-| `pilot` | object | see below | Pilot phase used to estimate a common, fixed production proposal covariance |
+| `proposal_tuning` | object | see below | Preliminary chains used only to learn a common, fixed production proposal covariance |
+| `proposal` | object | see below | How each production chain uses that covariance to propose its next parameter values |
 | `diagnostics` | object | see below | Production-chain qualification thresholds |
+| `tempered_fallback` | object | see below | Disabled-by-default rescue after ordinary MH fails required diagnostics |
+
+The convolution-error budget applies only after a valid initial state has
+been established. Each handled error keeps the current Markov state, counts as
+a rejected proposal, and is recorded in tuning or production metadata. The next
+error after the configured budget raises `MHProposalEvaluationError`; this
+prevents a persistent forward-model defect from being silently sampled as a
+large zero-density region. Nonzero rejection counts require scientific review
+and should be reported with the run.
 
 `initialization` has these controls:
 
@@ -370,23 +400,68 @@ successful result therefore remains a Latin hypercube; otherwise initialization
 fails explicitly after `max_attempts`. Initialization never uses observations
 or selects starts by likelihood.
 
-`pilot` has these controls:
+#### What proposal tuning means
+
+Metropolis--Hastings must decide how far, and in which combination of
+parameters, to try moving at every iteration. A poor choice can produce many
+rejections or very slow exploration. `proposal_tuning` runs short preliminary
+chains to learn a useful *numerical geometry* for these moves:
+
+1. start from the same dispersed initial states prepared for the real run;
+2. observe how the parameters vary together during the preliminary chains;
+3. estimate one covariance and freeze it before posterior production begins.
+
+This phase does **not** estimate a second groundwater-age distribution. It does
+not alter the observations, likelihood, prior, LPM, or calibration limits. Its
+draws are tuning material only and are never appended to the posterior sample.
+The production chains remain independent and use fresh random streams.
+
+`proposal_tuning` has these controls:
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `enabled` | boolean | false | Run separate pilot chains before production |
-| `nsteps` | integer | 2000 | Transitions in each pilot chain; at least 4 and sufficient with `burn_in` to retain two draws |
-| `burn_in` | number | 0.5 | Fraction in `[0, 1)` discarded from each pilot; at least two draws must remain |
+| `enabled` | boolean | false | Run preliminary tuning chains before posterior production |
+| `nsteps` | integer | 2000 | Transitions in each tuning chain; at least 4 and sufficient with `burn_in` to retain two draws |
+| `burn_in` | number | 0.5 | Fraction in `[0, 1)` discarded before estimating the tuning covariance; at least two draws must remain |
 | `relative_ridge` | number | 1.0e-6 | Non-negative, scale-aware diagonal regularization ensuring a usable covariance |
 | `proposal_multiplier` | positive number or `auto` | `auto` | Scale applied to proposal standard deviations; `auto` uses $2.38/\sqrt{d}$ for $d$ parameters |
-| `save_samples` | boolean | false | Persist pilot draws as tuning evidence; they never enter the production posterior |
+| `save_samples` | boolean | false | Persist preliminary draws as numerical evidence; they never enter the posterior sample |
 
 The proposal covariance always uses the pooled-within-chain estimator: each
-pilot chain is centered separately before their variations are combined. This
-is not a prior covariance and it is not copied from the first chain. The
-configured ridge is then added, and the resulting covariance is held fixed for
-every production chain. Fixing it before production preserves the Markov-chain
-target while still adapting proposal geometry in a separate tuning phase.
+tuning chain is centered separately before their variations are combined. This
+is not a prior covariance, a posterior covariance, or a covariance copied from
+the first chain. The configured ridge is then added, and the resulting
+covariance is held fixed for every production chain.
+
+`proposal` has these controls:
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `strategy` | `single_step_size` or `multiple_step_sizes` | `single_step_size` | Use one reference move size, or randomly alternate between several fixed move sizes |
+| `coordinates` | `physical` or `bounded_logit` | `physical` | Propose directly in parameter units, or map every finite calibration interval to an unbounded numerical axis |
+| `step_size_multipliers` | array of at least two positive numbers | `[0.25, 1.0, 3.0]` with `multiple_step_sizes` | Move sizes relative to the tuning covariance's reference standard deviation |
+| `step_size_probabilities` | positive array summing to 1 | `[0.2, 0.7, 0.1]` with `multiple_step_sizes` | Probability of selecting each corresponding move size |
+
+The two lists are paired by position. With the documented defaults, 20% of
+the proposed moves are cautious (`0.25` times the reference size), 70% use the
+reference size, and 10% are longer (`3.0` times the reference size). These are
+several move sizes *within each chain*; they do not exchange states or
+information between chains.
+
+Use `physical` first: its covariance is expressed in the units of the model
+parameters and is therefore easiest to inspect. Consider `bounded_logit` when
+tuning or production chains repeatedly press against finite calibration limits.
+It maps each open interval to the real line, applies the exact Jacobian Hastings
+correction, and still reports physical parameter values. It does not repair
+scientifically inappropriate bounds, and an exact-boundary starting value is
+invalid because its transformed coordinate is infinite.
+
+Fixing the coordinates, covariance, multiplier, and optional move-size lists
+before production preserves the Markov-chain target while keeping tuning in a
+separate tuning phase. `bounded_logit` and `multiple_step_sizes` are experimental
+until representative-case qualification is archived. For tuning-enabled runs,
+the default remains one step size in physical coordinates; without proposal tuning,
+the existing componentwise proposal remains in use.
 
 `diagnostics` has these controls:
 
@@ -404,9 +479,30 @@ of $N\log_{10}(N)$ for $N$ split draws. If a requested ESS cannot possibly be
 reached, increase `nsteps`, reduce `thinning`, or set
 `require_convergence: false` for an explicitly exploratory short run.
 
+`tempered_fallback` has these controls:
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `enabled` | boolean | false | Enable the fallback; ordinary MH always runs first |
+| `temperatures` | integer | 6 | Number of temperatures per independent ensemble; at least 2 |
+| `samples` | integer | 2000 | Tempered transitions per temperature |
+| `burn_in` | number | 0.2 | Fraction discarded from each cold chain |
+| `thinning` | integer | 1 | Cold-chain retention interval |
+| `max_temperature` | number | 100.0 | Hottest endpoint of the adaptive temperature ladder; greater than 1 |
+
+The fallback requires at least two ordinary chains and required convergence.
+It uses one independent tempered ensemble per configured chain and applies the
+same diagnostic gates only to the temperature-one chains. Hot chains help move
+between modes but are never pooled into the posterior. Install the optional
+backend with `pip install "pyages[tempering]"`. If ordinary MH succeeds,
+pyPESTO is neither imported nor run. If it fails, that result is retained in
+`ordinary_mh_failed/` before the fallback result is written.
+See {doc}`mcmc-strategies` for the decision order, exact automatic trigger,
+cost model, result interpretation, and maintained real-backend test.
+
 The single `seed` field controls the whole run for every chain count. Separate
 derived streams keep
-initialization, pilot, and production randomness reproducible without making
+initialization, proposal-tuning, and production randomness reproducible without making
 the production chains share a random-number stream. The first production seed
 is unchanged when `chains` grows from 1 to a larger value, so adding chains does
 not silently replace the original trajectory.
@@ -546,9 +642,10 @@ calibration:
     thinning: 10                   # Retention interval
     seed: 12345                    # null creates and records a fresh seed
     chains: 1
+    max_convolution_error_rejections: 0
     prior_option: true              # Explicitly include configured LPM priors
     initialization: {}
-    pilot: {}
+    proposal_tuning: {}
     diagnostics: {}
 ```
 
@@ -796,6 +893,9 @@ Each tracer has a YAML file in `data_core/data_tracer/<tracer>/<tracer>.yaml`.
 # Unit of concentration
 unit: pptv
 
+# Optional scientific-use classification
+qualification: qualified
+
 # Recharge configuration
 recharge: true                      # Load from recharge.csv
 # recharge_constant: 100.0          # Or use constant value
@@ -823,6 +923,7 @@ recharge: true                      # Load from recharge.csv
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `unit` | string | Yes | Concentration unit (pptv, TU, pmC, etc.) |
+| `qualification` | enum | No | `qualified`, `idealized`, `site_specific`, `illustrative`, or `incomplete`; omitted means no declared qualification |
 | `recharge` | boolean | Yes* | Load from recharge.csv |
 | `recharge_constant` | number | Yes* | Constant concentration (if no chronicle) |
 | `half_life` | number | No | Published radioactive half-life (years) |
@@ -830,6 +931,8 @@ recharge: true                      # Load from recharge.csv
 | `production_rate` | number | No | Geoproduction rate |
 | `datemin` | number | No | Minimum valid date |
 | `datemax` | number | No | Maximum valid date |
+| `sampling` | enum | No | Recharge-history sampling: `linear` (default) or historical constant cells `left_cell` |
+| `outside_oldest` | enum | No | Before the oldest knot: `zero` (default) or explicit `extend_oldest` compatibility policy |
 | `scientific_scope` | mapping | No | Human-readable model, included processes, exclusions, and sources; exposed defensively by `Tracer.scientific_scope` |
 
 For a recharge contribution, use either `recharge: true` or
@@ -840,6 +943,25 @@ Scientific numeric fields must be finite and cannot be YAML booleans.
 `recharge` must itself be the boolean `true` or `false`: quoted text such as
 `"false"` is rejected rather than treated as true. When both dates are given,
 `datemin` must be strictly smaller than `datemax`.
+
+The two history policies are part of the tracer's scientific signature. Use
+`left_cell` with `extend_oldest` only when a source model or archived workflow
+defines those conventions explicitly; PyAges does not infer them from the
+tracer name.
+
+Qualification metadata does not change the response equation. Catalogue
+visibility and warnings are derived from it: `qualified` and `idealized` are
+shown by default; the other values require deliberate selection. See
+{doc}`tracer-catalog` for the packaged classifications and
+{doc}`../dev/tracer-qualification` for the maintainer gate.
+
+`qualification` is optional in user, external-provider, and existing tracer
+files. Omitting it preserves historical availability and makes no scientific
+qualification claim; no migration is required. PyAges' own packaged tracer
+definitions nevertheless declare it explicitly so that their reviewed
+classification is visible. That repository policy does not make the field part
+of the required input schema. Technical usability is determined by
+`pyages check tracer`, not by another YAML flag.
 
 ### Recharge Chronicle (recharge.csv)
 

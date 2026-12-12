@@ -252,7 +252,7 @@ class SyntheticRecoveryExperiment:
             calibration_method	Simplex
             lpm_type	   ig
             tracer_0	   cfc11
-            tracer_1	   Li
+            tracer_1	   kr85
         """
         data: dict[str, object] = {}
         data["error"] = self.__error

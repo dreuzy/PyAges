@@ -1,7 +1,7 @@
 # NO3 (Nitrate) Tracer Configuration
 #
-# This file configures the Nitrate tracer for groundwater studies.
-# Nitrate is a conservative tracer for agricultural and anthropogenic contamination.
+# This legacy nitrate placeholder is retained for reproducibility. No source
+# term is active, so its current numerical response is identically zero.
 #
 # Author: Jean-Raynald de Dreuzy
 # Date: 2026-01-18 (YAML conversion)
@@ -10,9 +10,10 @@
 # Tracer Properties
 # =============================================================================
 
-# Unit of concentration measurement
-# mol/l = molar concentration
-unit: mol/l
+# Unit used by the retained legacy recharge candidates. Their chemical basis
+# (mass of NO3- or mass of N) is unresolved and must be established before use.
+unit: mg/L
+qualification: incomplete
 
 # =============================================================================
 # Recharge Configuration
@@ -45,3 +46,20 @@ unit: mol/l
 # Must be specified if no recharge chronicle is used
 datemin: 1950.0
 datemax: 2020.0
+
+scientific_scope:
+  model: inactive_legacy_nitrate_placeholder
+  role: retained source material for a future site-specific nitrate model
+  equation: C(age) = 0 with the active YAML fields
+  included: []
+  excluded:
+    - selection of a nitrate recharge history
+    - distinction between mg/L as NO3- and mg/L as N
+    - unsaturated-zone delay and mixing
+    - denitrification and other nitrogen transformations
+  limitation: >-
+    The adjacent chronicle, linear, and sigmoidal text files are not selected
+    by this YAML and have no documented spatial provenance. Nitrate must not be
+    used for age inference without a sourced local input history and justified
+    reactive-transport assumptions.
+  source: legacy PyAges files; scientific provenance unresolved

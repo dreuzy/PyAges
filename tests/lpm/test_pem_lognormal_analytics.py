@@ -96,6 +96,37 @@ def test_pem_density_is_normalized_and_moments_match_quadrature() -> None:
     assert model.std() == pytest.approx(np.sqrt(second - first**2), rel=2e-13)
 
 
+def test_pem_partial_moment_is_stable_at_a_grid_edge_near_support() -> None:
+    """Regress the boundary cancellation found by the audited MCMC campaign."""
+    model = cast(PartialExponentialLpm, _model("pem"))
+    model.set_param_from_array(
+        [
+            4157.697070174007,
+            1.012145340361108,
+            0.20484382843529,
+        ]
+    )
+    edges = np.array([50.17684075342481, 50.19246575342481])
+
+    cdf, first_moment = model.cdf_and_partial_first_moment(edges)
+    weight = float(np.diff(cdf)[0])
+    interval_moment = float(np.diff(first_moment)[0])
+    centered_moment = interval_moment - edges[0] * weight
+    centered_upper = float(np.diff(edges)[0] * weight)
+    lower, _ = model.support_bounds()
+    quadrature = quad(
+        lambda age: age * _scalar_pdf(model, age),
+        lower,
+        edges[1],
+        epsabs=1.0e-20,
+        epsrel=1.0e-12,
+    )[0]
+
+    assert weight == pytest.approx(1.2410937480236668e-08, rel=2e-8)
+    assert interval_moment == pytest.approx(quadrature, rel=2e-13, abs=1e-20)
+    assert 0.0 <= centered_moment <= centered_upper
+
+
 def test_pem_converges_to_shifted_exponential_as_lower_screen_reaches_base() -> None:
     pem = _model("pem")
     pem.p.update({"tau_aq": 20.0, "n1": 2.0, "n_delta": 1.0e10})

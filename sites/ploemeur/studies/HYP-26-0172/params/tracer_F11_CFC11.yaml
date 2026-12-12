@@ -11,7 +11,7 @@ calibration:
     chains: 4
     seed: 12345
     initialization: {strategy: bounds_stratified, max_attempts: 100}
-    pilot: {enabled: true, nsteps: 2000, burn_in: 0.5, relative_ridge: 1.0e-6, proposal_multiplier: auto, save_samples: false}
+    proposal_tuning: {enabled: true, nsteps: 2000, burn_in: 0.5, relative_ridge: 1.0e-6, proposal_multiplier: auto, save_samples: false}
     diagnostics: {max_rhat: 1.01, min_bulk_ess: 300, min_tail_ess: 300, require_convergence: true}
 execution: {parallel: true, auto_proc_nb: false, proc_nb: 6}
 results: {use_default: false, directory: results/HYP-26-0172/runs/tracer_F11_cfc11_err20_seed12345/workflow}

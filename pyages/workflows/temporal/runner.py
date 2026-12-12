@@ -20,7 +20,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from pyages.calibration.methods.mh import MHConvergenceError
+from pyages.calibration.methods.mh import (
+    MHConvergenceError,
+    MHProposalEvaluationError,
+)
 from pyages.calibration.schema import (
     FORWARD_UNCERTAINTY_METHOD,
     METROPOLIS_HASTINGS_METHOD,
@@ -219,7 +222,7 @@ def run_temporal(params_path: str | Path) -> Path:
             context.params.reporting,
             written_case_directories=written_case_directories,
         )
-    except MHConvergenceError as error:
+    except (MHConvergenceError, MHProposalEvaluationError) as error:
         details = _manifest_details(context, written_case_directories)
         failure_state = calibration_failure_state(error)
         if failure_state.completed.method_results:

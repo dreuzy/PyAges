@@ -44,6 +44,7 @@ htmlcov/
 .cache
 nosetests.xml
 coverage.xml
+repository-coverage.xml
 *.cover
 *.py,cover
 .hypothesis/
@@ -77,6 +78,7 @@ figures_out/
 results/
 /tmp/
 tmp_path/
+/external/
 /.env
 /package-lock.json
 /holten_helium_requalification.md
@@ -101,11 +103,15 @@ docs/api/generated/
 /validation/tracerlpm/benchmark/observations/
 /validation/tracerlpm/benchmark/tracerlpm_exports_raw/
 /.codex-visualizations/
+/.codex-work/
 /validation/tracerlpm/benchmark/configs/tracerlpm-inversion-monte-carlo-01*.yaml
 /validation/tracerlpm/benchmark/configs/tracerlpm-inversion-noisy-campaign.yaml
 /validation/tracerlpm/benchmark/configs/tracerlpm-inversion-sf6-*-30.yaml
 /validation/tracerlpm/benchmark/configs/tracerlpm-inversion-sf6-*-remaining-*.yaml
 /validation/tracerlpm/benchmark/configs/tracerlpm-robustness-*.yaml
+/validation/pytracerlab/output/
+/validation/pytracerlab/work/
+/validation/pytracerlab/vendor/
 
 # Third-party publications are referenced by DOI instead of redistributed.
 /examples/natural/holten/doc/*.pdf

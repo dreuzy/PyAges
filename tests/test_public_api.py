@@ -134,10 +134,16 @@ def test_mh_facade_exports_only_canonical_objects() -> None:
     expected = {
         "MHConfig": mh_config.MHConfig,
         "MHConvergenceError": mh_errors.MHConvergenceError,
+        "MHProposalEvaluationError": mh_errors.MHProposalEvaluationError,
+        "TemperedFallbackUnavailableError": (
+            mh_errors.TemperedFallbackUnavailableError
+        ),
         "MHDiagnosticsConfig": mh_run_config.MHDiagnosticsConfig,
         "MHRunConfig": mh_run_config.MHRunConfig,
         "MHInitializationConfig": mh_run_config.MHInitializationConfig,
         "MHPilotConfig": mh_run_config.MHPilotConfig,
+        "MHProposalConfig": mh_run_config.MHProposalConfig,
+        "MHTemperedFallbackConfig": mh_run_config.MHTemperedFallbackConfig,
         "MHRunRecord": mh_results.MHRunRecord,
         "MetropolisHastings": mh_sampler.MetropolisHastings,
         "MetropolisHastingsRunner": mh_runner.MetropolisHastingsRunner,

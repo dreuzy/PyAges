@@ -176,11 +176,6 @@ def discover_tracers() -> None:
     _discover_entry_points()
 
 
-def _spellings_for(name: str) -> tuple[str, ...]:
-    """Return advertised spellings treated as equivalent for conflict checks."""
-    return _catalog.spellings_for(name)
-
-
 def _providers_for(name: str) -> tuple[str, ...]:
     """Return readable labels for all packages claiming this effective name."""
     return _catalog.providers_for(name)

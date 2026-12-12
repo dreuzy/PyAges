@@ -158,6 +158,43 @@ def _validated_retained_counts(
     return tuple(int(count) for count in copied)
 
 
+def _validated_optional_rejection_counts(
+    counts: tuple[int, ...] | None,
+    chain_count: int,
+) -> tuple[int, ...] | None:
+    """Return optional non-negative proposal-failure counts per chain."""
+    if counts is None:
+        return None
+    copied = tuple(counts)
+    if len(copied) != chain_count or any(
+        isinstance(count, bool) or not isinstance(count, (int, np.integer)) or count < 0
+        for count in copied
+    ):
+        raise ValueError(
+            "convolution_error_rejections must contain one non-negative integer "
+            "per chain"
+        )
+    return tuple(int(count) for count in copied)
+
+
+def _validated_optional_evaluation_counts(
+    counts: tuple[int, ...] | None,
+    chain_count: int,
+) -> tuple[int, ...] | None:
+    """Return optional positive posterior-target counts per chain."""
+    if counts is None:
+        return None
+    copied = tuple(counts)
+    if len(copied) != chain_count or any(
+        isinstance(count, bool) or not isinstance(count, (int, np.integer)) or count < 1
+        for count in copied
+    ):
+        raise ValueError(
+            "target_evaluations must contain one positive integer per chain"
+        )
+    return tuple(int(count) for count in copied)
+
+
 def _validated_runtimes(
     runtimes: tuple[float, ...] | None,
     chain_count: int,
@@ -218,6 +255,8 @@ class MHPilotResult:
     samples: tuple[np.ndarray, ...] | None = None
     initial_states: tuple[Mapping[str, float], ...] | None = None
     runtime_seconds: tuple[float, ...] | None = None
+    convolution_error_rejections: tuple[int, ...] | None = None
+    target_evaluations: tuple[int, ...] | None = None
     _snapshot_sha256: str = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -238,6 +277,14 @@ class MHPilotResult:
             self.samples, counts, len(parameter_names)
         )
         runtimes = _validated_runtimes(self.runtime_seconds, len(states))
+        rejection_counts = _validated_optional_rejection_counts(
+            self.convolution_error_rejections,
+            len(states),
+        )
+        evaluation_counts = _validated_optional_evaluation_counts(
+            self.target_evaluations,
+            len(states),
+        )
         initial_states = None
         if self.initial_states is not None:
             initial_states, initial_names = _validated_pilot_states(self.initial_states)
@@ -258,6 +305,8 @@ class MHPilotResult:
         object.__setattr__(self, "samples", saved_samples)
         object.__setattr__(self, "initial_states", initial_states)
         object.__setattr__(self, "runtime_seconds", runtimes)
+        object.__setattr__(self, "convolution_error_rejections", rejection_counts)
+        object.__setattr__(self, "target_evaluations", evaluation_counts)
         object.__setattr__(self, "_snapshot_sha256", _pilot_result_sha256(self))
 
     def validate_snapshot(self) -> None:
@@ -282,6 +331,8 @@ class MHPilotResult:
                 self.samples,
                 self.initial_states,
                 self.runtime_seconds,
+                self.convolution_error_rejections,
+                self.target_evaluations,
             ),
         )
 
@@ -302,6 +353,9 @@ class MHChainResult:
     samples: LpmSampleTable
     acceptance_rate: float
     runtime_seconds: float
+    convolution_error_rejections: int = 0
+    proposal_statistics: Mapping[str, Any] = field(default_factory=dict)
+    target_evaluations: int | None = None
     _samples_sha256: str = field(init=False, repr=False, compare=False)
     _template_sha256: str = field(init=False, repr=False, compare=False)
 
@@ -335,6 +389,20 @@ class MHChainResult:
             or self.runtime_seconds < 0.0
         ):
             raise ValueError("runtime_seconds must be finite and non-negative")
+        if (
+            isinstance(self.convolution_error_rejections, bool)
+            or not isinstance(self.convolution_error_rejections, (int, np.integer))
+            or self.convolution_error_rejections < 0
+        ):
+            raise ValueError(
+                "convolution_error_rejections must be a non-negative integer"
+            )
+        if self.target_evaluations is not None and (
+            isinstance(self.target_evaluations, bool)
+            or not isinstance(self.target_evaluations, (int, np.integer))
+            or self.target_evaluations < 1
+        ):
+            raise ValueError("target_evaluations must be a positive integer or None")
         object.__setattr__(
             self, "initial_params", _copied_finite_state(self.initial_params)
         )
@@ -345,6 +413,22 @@ class MHChainResult:
         object.__setattr__(self, "samples", copied_samples)
         object.__setattr__(self, "acceptance_rate", float(self.acceptance_rate))
         object.__setattr__(self, "runtime_seconds", float(self.runtime_seconds))
+        object.__setattr__(
+            self,
+            "convolution_error_rejections",
+            int(self.convolution_error_rejections),
+        )
+        if self.target_evaluations is not None:
+            object.__setattr__(
+                self,
+                "target_evaluations",
+                int(self.target_evaluations),
+            )
+        object.__setattr__(
+            self,
+            "proposal_statistics",
+            _readonly_metadata(self.proposal_statistics),
+        )
         object.__setattr__(
             self, "_samples_sha256", _sample_table_sha256(copied_samples)
         )
@@ -494,11 +578,14 @@ class MHRunRecord:
     target_sha256: str
     diagnostics_message: str | None = None
     resolved_metadata: Mapping[str, Any] = field(default_factory=dict)
+    method: str = "Metropolis_Hastings"
 
     def __post_init__(self) -> None:
         """Validate the complete run contract and detach caller-owned sequences."""
         chains = tuple(self.chains)
         diagnostics = tuple(self.diagnostics)
+        if not isinstance(self.method, str) or not self.method.strip():
+            raise ValueError("method must be a non-empty string")
         if self.pilot is not None and not isinstance(self.pilot, MHPilotResult):
             raise TypeError("pilot must be an MHPilotResult or None")
         if self.pilot is not None:

@@ -16,6 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import yaml
+
 from pyages import __version__
 from scripts.common.provenance import git_output
 from scripts.common.provenance import sha256_file as sha256
@@ -28,11 +30,29 @@ from scripts.common.structured_data import (
 
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE_TAG = __version__
+PROFILE_REGISTRY = ROOT / "article/reproduction_profiles.yaml"
+IDENTITIES = ("pretag-candidate", "release-candidate", "final-release")
 EXCLUDED_PARTS = {"work", "__pycache__", ".pytest_cache"}
 
 
 def _git(*args: str) -> str:
     return git_output(ROOT, *args).strip()
+
+
+def _profile(name: str) -> dict[str, object]:
+    payload = yaml.safe_load(PROFILE_REGISTRY.read_text(encoding="utf-8"))
+    profiles = payload.get("profiles", {}) if isinstance(payload, dict) else {}
+    profile = profiles.get(name) if isinstance(profiles, dict) else None
+    if not isinstance(profile, dict):
+        raise ValueError(f"unknown article reproduction profile: {name}")
+    return profile
+
+
+def _profile_string_list(profile_name: str, key: str) -> tuple[str, ...]:
+    values = list_field(_profile(profile_name), key)
+    if not all(isinstance(value, str) for value in values):
+        raise ValueError(f"profile {profile_name!r} field {key!r} must contain strings")
+    return tuple(str(value) for value in values)
 
 
 def _campaign_files(campaign: Path):
@@ -59,6 +79,7 @@ def _release_tags(expected_tag: str, allow_untagged: bool) -> list[str]:
 
 
 def validate_archive(output: Path) -> dict[str, object]:
+    """Validate an existing reproduction archive and return its manifest."""
     manifest_path = output.resolve() / "ARCHIVE_MANIFEST.json"
     payload = require_mapping(
         json.loads(manifest_path.read_text(encoding="utf-8")),
@@ -81,19 +102,19 @@ def validate_archive(output: Path) -> dict[str, object]:
 
 
 def _campaign_promotion(
-    campaign: Path, head: str, expected_tag: str
+    campaign: Path,
+    head: str,
+    expected_tag: str,
+    profile_name: str = "core-1.0.2",
 ) -> dict[str, object] | None:
     campaign_manifest = json.loads(
         (campaign / "campaign_manifest.json").read_text(encoding="utf-8")
     )
+    raw_stages = _profile_string_list(profile_name, "stages")
     numerical_names = {
-        "forward",
-        "tracerlpm",
-        "shifted_exponential",
-        "holten_h4",
-        "holten_prior",
-        "ploemeur_shifted",
-        "ploemeur_ig",
+        str(name)
+        for name in raw_stages
+        if name not in {"package", "archive", "dream_validate"}
     }
     numerical_heads = {
         record.get("git_head")
@@ -119,23 +140,107 @@ def _campaign_promotion(
     )
 
 
+def _validate_publication_campaign(
+    campaign: Path,
+    *,
+    profile_name: str,
+    identity: str,
+    target_release: str,
+) -> None:
+    """Reject a partial or differently identified 1.1 campaign."""
+    if profile_name != "publication-1.1":
+        return
+    payload = json.loads(
+        (campaign / "campaign_manifest.json").read_text(encoding="utf-8")
+    )
+    for field, expected in (
+        ("profile", profile_name),
+        ("identity", identity),
+        ("target_release", target_release),
+    ):
+        if payload.get(field) != expected:
+            raise RuntimeError(
+                f"campaign {field} does not match archive request: "
+                f"{payload.get(field)!r} != {expected!r}"
+            )
+    records = payload.get("stages")
+    if not isinstance(records, dict):
+        raise RuntimeError("campaign manifest has no stage records")
+    required = [
+        name
+        for name in _profile_string_list(profile_name, "stages")
+        if name != "archive"
+    ]
+    missing = [
+        name
+        for name in required
+        if not isinstance(records.get(name), dict)
+        or records[name].get("status") != "success"
+    ]
+    if missing:
+        raise RuntimeError(
+            "publication campaign is incomplete before archive: " + ", ".join(missing)
+        )
+
+
+def _complete_archived_campaign_snapshot(staging: Path, created_at: str) -> None:
+    """Mark the copied manifest complete without mutating the live campaign."""
+    path = staging / "campaign/campaign_manifest.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    stages = payload.setdefault("stages", {})
+    if isinstance(stages, dict):
+        archive = stages.setdefault("archive", {})
+        if isinstance(archive, dict):
+            archive.update(
+                {
+                    "status": "success",
+                    "finished_at": created_at,
+                    "archive_snapshot": True,
+                }
+            )
+    payload["completed_at"] = created_at
+    payload["archive_snapshot"] = True
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 def reuse_archive(
     campaign: Path,
     output: Path,
     *,
     expected_tag: str,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
+    target_release: str = "1.1.0",
 ) -> dict[str, object]:
+    """Reuse a validated archived campaign snapshot for a new bundle."""
+    campaign = campaign.resolve()
+    _validate_publication_campaign(
+        campaign,
+        profile_name=profile_name,
+        identity=identity,
+        target_release=target_release,
+    )
     dirty = _git("status", "--short")
     if dirty:
         raise RuntimeError("Refusing to reuse an archive from a dirty Git worktree")
-    tags = _release_tags(expected_tag, allow_untagged=False)
+    tags = _release_tags(expected_tag, allow_untagged=identity == "pretag-candidate")
     head = _git("rev-parse", "HEAD")
-    promotion = _campaign_promotion(campaign.resolve(), head, expected_tag)
+    promotion = _campaign_promotion(campaign, head, expected_tag, profile_name)
     payload = validate_archive(output)
     if payload.get("git_head") != head:
         raise RuntimeError("Existing archive Git commit does not match HEAD")
     if payload.get("git_tags_at_head") != tags:
         raise RuntimeError("Existing archive Git tags do not match HEAD")
+    for field, expected in (
+        ("profile", profile_name),
+        ("identity", identity),
+        ("target_release", target_release),
+        ("publishable", identity == "final-release"),
+    ):
+        if payload.get(field) != expected:
+            raise RuntimeError(f"Existing archive {field} is stale")
     expected_mode = (
         "maintainer-functional-equivalence"
         if promotion is not None
@@ -146,14 +251,18 @@ def reuse_archive(
     return payload
 
 
-def build_archive(
+def build_archive(  # noqa: C901
     campaign: Path,
     output: Path,
     *,
     allow_dirty: bool = False,
     expected_tag: str = RELEASE_TAG,
     allow_untagged: bool = False,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
+    target_release: str = "1.1.0",
 ) -> Path:
+    """Build the public reproduction archive from qualified campaign evidence."""
     campaign = campaign.resolve()
     output = output.resolve()
     if not (campaign / "campaign_manifest.json").is_file():
@@ -163,9 +272,32 @@ def build_archive(
     dirty = _git("status", "--short")
     if dirty and not allow_dirty:
         raise RuntimeError("Refusing to archive a dirty Git worktree")
-    tags = _release_tags(expected_tag, allow_untagged)
+    if identity not in IDENTITIES:
+        raise ValueError(f"unsupported candidate identity: {identity}")
+    _validate_publication_campaign(
+        campaign,
+        profile_name=profile_name,
+        identity=identity,
+        target_release=target_release,
+    )
+    if (
+        profile_name != "core-1.0.2"
+        and identity == "release-candidate"
+        and expected_tag != __version__
+    ):
+        raise RuntimeError("release-candidate tag must equal the PyAges version")
+    if identity == "final-release" and (
+        expected_tag != target_release or __version__ != target_release
+    ):
+        raise RuntimeError(
+            "final-release tag, target release, and PyAges version must match"
+        )
+    tags = _release_tags(
+        expected_tag,
+        allow_untagged=allow_untagged or identity == "pretag-candidate",
+    )
     head = _git("rev-parse", "HEAD")
-    promotion = _campaign_promotion(campaign, head, expected_tag)
+    promotion = _campaign_promotion(campaign, head, expected_tag, profile_name)
     if output.exists():
         raise FileExistsError(f"Refusing to replace existing archive: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -178,6 +310,9 @@ def build_archive(
             destination = campaign_copy / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination)
+
+        created_at = datetime.now(ZoneInfo("Europe/Paris")).isoformat()
+        _complete_archived_campaign_snapshot(staging, created_at)
 
         source_dir = staging / "source"
         source_dir.mkdir(parents=True)
@@ -216,12 +351,17 @@ def build_archive(
                 )
         manifest = {
             "schema_version": 1,
-            "created_at": datetime.now(ZoneInfo("Europe/Paris")).isoformat(),
+            "created_at": created_at,
             "git_head": head,
             "git_tags_at_head": tags,
             "git_dirty": bool(dirty),
-            "release_tag": expected_tag,
+            "release_tag": (None if identity == "pretag-candidate" else expected_tag),
             "pyages_version": __version__,
+            "profile": profile_name,
+            "identity": identity,
+            "target_release": target_release,
+            "publishable": identity == "final-release",
+            "components": list(_profile_string_list(profile_name, "components")),
             "campaign_source": str(campaign),
             "numerical_provenance_mode": (
                 "maintainer-functional-equivalence"
@@ -239,11 +379,7 @@ def build_archive(
                 if promotion is not None
                 else None
             ),
-            "scope": (
-                "complete article campaign evidence, retained MCMC states, derived "
-                "products, code and environment; includes the distinct Holten "
-                "Dirichlet(1,1,1,1) prior-sensitivity campaign"
-            ),
+            "scope": f"complete {profile_name} article reproduction evidence",
             "files": entries,
         }
         (staging / "ARCHIVE_MANIFEST.json").write_text(
@@ -263,12 +399,16 @@ def build_archive(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Build, reuse, or validate a reproduction archive from CLI options."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campaign", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--allow-dirty", action="store_true")
     parser.add_argument("--expected-tag", default=RELEASE_TAG)
     parser.add_argument("--allow-untagged", action="store_true")
+    parser.add_argument("--profile", default="core-1.0.2")
+    parser.add_argument("--identity", choices=IDENTITIES, default="release-candidate")
+    parser.add_argument("--target-release", default="1.1.0")
     parser.add_argument(
         "--reuse-valid",
         action="store_true",
@@ -289,11 +429,17 @@ def main(argv: list[str] | None = None) -> int:
             args.campaign,
             args.output,
             expected_tag=args.expected_tag,
+            profile_name=args.profile,
+            identity=args.identity,
+            target_release=args.target_release,
         )
-        if payload.get("release_tag") != args.expected_tag:
+        expected_manifest_tag = (
+            None if args.identity == "pretag-candidate" else args.expected_tag
+        )
+        if payload.get("release_tag") != expected_manifest_tag:
             raise RuntimeError(
                 "Existing archive release tag does not match the requested tag: "
-                f"{payload.get('release_tag')!r} != {args.expected_tag!r}"
+                f"{payload.get('release_tag')!r} != {expected_manifest_tag!r}"
             )
         if payload.get("pyages_version") != __version__:
             raise RuntimeError(
@@ -311,6 +457,9 @@ def main(argv: list[str] | None = None) -> int:
         allow_dirty=args.allow_dirty,
         expected_tag=args.expected_tag,
         allow_untagged=args.allow_untagged,
+        profile_name=args.profile,
+        identity=args.identity,
+        target_release=args.target_release,
     )
     print(f"Built complete reproduction archive: {built}")
     return 0

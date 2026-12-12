@@ -56,6 +56,8 @@ def pilot_result_sha256(pilot: Any) -> str:
         "retained_counts": pilot.retained_counts,
         "initial_states": pilot.initial_states,
         "runtime_seconds": pilot.runtime_seconds,
+        "convolution_error_rejections": pilot.convolution_error_rejections,
+        "target_evaluations": pilot.target_evaluations,
     }
     digest = sha256(
         json.dumps(

@@ -22,6 +22,7 @@ from pyages.calibration.methods.mh.errors import (
     MHConvergenceError,
     MHDiagnosticsUnavailableError,
 )
+from pyages.calibration.methods.mh.pilot import pooled_within_chain_covariance
 from pyages.calibration.methods.mh.results import (
     DIAGNOSTICS_UNAVAILABLE,
     NOT_APPLICABLE,
@@ -32,10 +33,12 @@ from pyages.calibration.methods.mh.run_config import (
     MHDiagnosticsConfig,
     MHInitializationConfig,
     MHPilotConfig,
+    MHProposalConfig,
     MHRunConfig,
     build_seed_plan,
 )
 from pyages.calibration.methods.mh.runner import MetropolisHastingsRunner
+from pyages.calibration.methods.mh.transforms import bounded_logit_from_lpm
 from pyages.calibration.problem import CalibrationProblem
 from pyages.concentrations import Concentrations
 from pyages.config.paths import DIRECTORY_LPM_DATA, DIRECTORY_TRACER_DATA
@@ -164,6 +167,7 @@ def test_pilot_uses_fresh_problems_and_freezes_one_production_covariance(
     assert result.pilot is not None
     assert result.pilot.samples is not None
     assert result.pilot.initial_states == ({"mu": 8.0}, {"mu": 12.0})
+    assert result.pilot.target_evaluations == (19, 19)
     assert np.linalg.eigvalsh(result.pilot.covariance)[0] > 0.0
 
     pilot_configs = constructed_configs[:2]
@@ -178,6 +182,10 @@ def test_pilot_uses_fresh_problems_and_freezes_one_production_covariance(
         == production_configs[1].proposal_covariance
     )
     assert result.chains[0].seed != result.chains[1].seed
+    assert all(
+        chain.target_evaluations == result.chain_config.nsteps + 1
+        for chain in result.chains
+    )
     assert result.seed_plan == build_seed_plan(_run_config(pilot=True))
     assert result.target_signature_version == 1
     assert len(result.target_sha256) == 64
@@ -198,6 +206,107 @@ def test_pilot_uses_fresh_problems_and_freezes_one_production_covariance(
     assert len(result.pooled_samples().frame) == sum(
         len(chain.samples.frame) for chain in result.chains
     )
+
+
+def test_pilot_learns_logit_geometry_for_multi_scale_production(
+    exp_problem_factory,
+    monkeypatch,
+) -> None:
+    factory, calls = exp_problem_factory
+    constructed_configs: list[MHConfig] = []
+    sampler_class = runner_module.MetropolisHastings
+
+    class RecordingMetropolisHastings(sampler_class):
+        def __init__(self, config: MHConfig) -> None:
+            constructed_configs.append(config)
+            super().__init__(config)
+
+    monkeypatch.setattr(
+        runner_module,
+        "MetropolisHastings",
+        RecordingMetropolisHastings,
+    )
+    base = _run_config(pilot=True)
+    run_config = replace(
+        base,
+        proposal=MHProposalConfig(
+            strategy="multiple_step_sizes",
+            coordinates="bounded_logit",
+            step_size_multipliers=(0.2, 1.0, 2.5),
+            step_size_probabilities=(0.15, 0.75, 0.1),
+        ),
+    )
+
+    result = MetropolisHastingsRunner(_chain_config(), run_config).run(factory)
+
+    assert result.pilot is not None
+    assert result.pilot.samples is not None
+    pilot_problems = tuple(problem for stage, _, problem in calls if stage == "pilot")
+    transformed = tuple(
+        bounded_logit_from_lpm(problem.lpm).forward_matrix(matrix)
+        for problem, matrix in zip(pilot_problems, result.pilot.samples, strict=True)
+    )
+    expected = pooled_within_chain_covariance(
+        transformed,
+        relative_ridge=run_config.pilot.relative_ridge,
+    )
+    np.testing.assert_allclose(result.pilot.covariance, expected)
+
+    production_configs = constructed_configs[2:]
+    assert all(
+        config.proposal_kind == "multi_scale_correlated"
+        for config in production_configs
+    )
+    assert all(
+        config.proposal_coordinates == "bounded_logit" for config in production_configs
+    )
+    assert all(
+        config.step_size_multipliers == (0.2, 1.0, 2.5) for config in production_configs
+    )
+    assert all(
+        config.step_size_probabilities == (0.15, 0.75, 0.1)
+        for config in production_configs
+    )
+    for chain in result.chains:
+        attempts = sum(
+            value
+            for name, value in chain.proposal_statistics.items()
+            if name.endswith("_attempts")
+        )
+        acceptances = sum(
+            value
+            for name, value in chain.proposal_statistics.items()
+            if name.endswith("_acceptances")
+        )
+        assert attempts == result.chain_config.nsteps
+        assert acceptances == pytest.approx(
+            chain.acceptance_rate * result.chain_config.nsteps
+        )
+
+
+def test_logit_pilot_rejects_an_exact_boundary_start_before_sampling(
+    exp_problem_factory,
+) -> None:
+    factory, _ = exp_problem_factory
+    model = build_lpm("exp")
+    parameter = model.get_param_names()[0]
+    lower, _ = model.get_calibration_range(parameter)
+    run_config = MHRunConfig(
+        chains=1,
+        initialization=MHInitializationConfig(
+            strategy="explicit",
+            explicit_starts=({parameter: lower},),
+        ),
+        pilot=MHPilotConfig(
+            enabled=True,
+            nsteps=10,
+            burn_in=0.2,
+        ),
+        proposal=MHProposalConfig(coordinates="bounded_logit"),
+    )
+
+    with pytest.raises(ValueError, match="strictly interior pilot start.*chain 1"):
+        MetropolisHastingsRunner(_chain_config(), run_config).run(factory)
 
 
 def test_one_chain_uses_the_common_runner_without_inter_chain_diagnostics(

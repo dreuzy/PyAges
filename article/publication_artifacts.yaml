@@ -1,0 +1,150 @@
+schema_version: 1
+
+# The historical article-core inventory remains in build_article_package.py so
+# the published 1.0.2 layout stays byte-for-byte understandable.  This registry
+# adds the 1.1 reviewer and USGS components without pretending that the full
+# campaign tree is a publication-facing package.
+components:
+  tracerlpm-runtime:
+    artifacts:
+      - id: tracerlpm_runtime_smoke_contract
+        source: tracerlpm_smoke/smoke_contract.json
+        destination: provenance/source_manifests/tracerlpm_runtime_smoke.json
+        category: provenance
+        description: Functional Excel, macro, ActiveX and exact-XLL smoke contract.
+
+  objective-l1-l2:
+    artifacts:
+      - id: objective_paired_results
+        source: reviewer/objective/paired/results-paired.csv
+        destination: supporting_data/objective_l1_l2_paired.csv
+        category: supporting_data
+        description: Paired 480-case relative-L1/relative-L2 results.
+      - id: objective_scientific_summary
+        source: reviewer/objective/analysis/tables/scientific-summary.json
+        destination: tables/objective_l1_l2_summary.json
+        category: table
+        description: Scientific summary of the controlled objective comparison.
+      - id: objective_analysis_report
+        source: reviewer/objective/analysis/tables/analysis-report.md
+        destination: reports/objective_l1_l2.md
+        category: report
+        description: Reviewer analysis of objective-function sensitivity.
+
+  shifted-geometry:
+    artifacts:
+      - id: shifted_geometry_summary
+        source: reviewer/shifted_geometry/summary.json
+        destination: tables/shifted_exponential_geometry_summary.json
+        category: table
+        description: Correlation, uncertainty and geometry summary for 19 cases.
+      - id: shifted_geometry_appendix
+        source: reviewer/shifted_geometry/appendix_table.csv
+        destination: tables/shifted_exponential_geometry.csv
+        category: table
+        description: Appendix-ready shifted-exponential geometry table.
+      - id: shifted_geometry_manifest
+        source: reviewer/shifted_geometry/manifest.json
+        destination: provenance/source_manifests/shifted_geometry.json
+        category: provenance
+        description: Hash-qualified shifted-exponential post-processing manifest.
+
+  shifted-discretization:
+    artifacts:
+      - id: shifted_discretization_summary
+        source: reviewer/shifted_discretization/summary.json
+        destination: diagnostics/shifted_exponential_discretization.json
+        category: diagnostic
+        description: Independent discretization and timing qualification summary.
+      - id: shifted_discretization_report
+        source: reviewer/shifted_discretization/REPORT.md
+        destination: reports/shifted_exponential_discretization.md
+        category: report
+        description: Discretization qualification report.
+      - id: shifted_discretization_manifest
+        source: reviewer/shifted_discretization/manifest.json
+        destination: provenance/source_manifests/shifted_exponential_discretization.json
+        category: provenance
+        description: Hash-qualified discretization benchmark manifest.
+
+  ploemeur-uncertainty:
+    artifacts:
+      - id: ploemeur_uncertainty_ensembles
+        source: reviewer/ploemeur_uncertainty/tables/rc1_m6_all_ensembles.csv
+        destination: tables/ploemeur_uncertainty_ensembles.csv
+        category: table
+        description: Ploemeur 10, 20 and 30 percent uncertainty ensembles.
+      - id: ploemeur_uncertainty_report
+        source: reviewer/ploemeur_uncertainty/reports/RC1_M6_SCIENTIFIC_REPORT.md
+        destination: reports/ploemeur_uncertainty.md
+        category: report
+        description: Scientific interpretation of the proportional-error sensitivity.
+      - id: ploemeur_uncertainty_manifest
+        source: reviewer/ploemeur_uncertainty/manifests/campaign_manifest.json
+        destination: provenance/source_manifests/ploemeur_uncertainty.json
+        category: provenance
+        description: Ploemeur uncertainty campaign manifest.
+
+  usgs-selected:
+    artifacts:
+      - id: usgs_preparation_manifest
+        source: usgs/prepared_inputs_manifest.json
+        destination: provenance/source_manifests/usgs_preparation.json
+        category: provenance
+        description: Semantic manifest of the portable USGS prepared inputs.
+      - id: usgs_run_manifest
+        source: usgs/run_contract.json
+        destination: provenance/source_manifests/usgs_run.json
+        category: provenance
+        description: Semantic manifest of the USGS numerical campaign.
+      - id: usgs_assembly_manifest
+        source: usgs/assembled/assembly_contract.json
+        destination: provenance/source_manifests/usgs_assembly.json
+        category: provenance
+        description: Manifest selecting the USGS evidence actually used by the article.
+      - id: usgs_validation_manifest
+        source: usgs/validation/validation_contract.json
+        destination: provenance/source_manifests/usgs_validation.json
+        category: provenance
+        description: Portable USGS campaign validation contract.
+
+  usgs-article-evidence:
+    artifacts:
+      - id: usgs_article_evidence_contract
+        source: usgs/article_evidence/article_evidence_contract.json
+        destination: provenance/source_manifests/usgs_article_evidence.json
+        category: provenance
+        description: Semantic validation of the article's 900-case and 705-posterior evidence.
+      - id: usgs_article_catalog_metadata
+        repository_source: docs/studies/usgs-tracerlpm/data/catalog_metadata.json
+        destination: tables/usgs_article_catalog_metadata.json
+        category: table
+        description: Counts and source hashes for the final 705-of-705 posterior catalogue.
+      - id: usgs_article_case_catalog_csv
+        repository_source: docs/studies/usgs-tracerlpm/data/case_catalog.csv
+        destination: supporting_data/usgs_article_case_catalog.csv
+        category: supporting_data
+        description: Compact reader-facing table for all 900 deterministic cases.
+      - id: usgs_article_case_catalog_jsonl
+        repository_source: docs/studies/usgs-tracerlpm/data/case_catalog.jsonl
+        destination: supporting_data/usgs_article_case_catalog.jsonl
+        category: supporting_data
+        description: Complete structured evidence for the 900 cases and 705 posteriors.
+      - id: usgs_article_posterior_report
+        repository_source: docs/studies/usgs-tracerlpm/posterior-results.md
+        destination: reports/usgs_posterior_results.md
+        category: report
+        description: Final posterior qualification summary, including the warm restart.
+
+  dream-external:
+    artifacts:
+      - id: dream_external_registry
+        repository_source: article/external_evidence.yaml
+        destination: provenance/external/external_evidence.yaml
+        category: provenance
+        description: Immutable declaration of the separately stored DREAM evidence.
+      - id: dream_external_validation
+        source: external_evidence/dream-validation.json
+        destination: provenance/external/dream-validation.json
+        category: provenance
+        description: Size and SHA-256 validation of the separately archived DREAM evidence.

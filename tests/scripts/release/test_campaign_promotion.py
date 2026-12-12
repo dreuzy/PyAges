@@ -145,6 +145,55 @@ def test_archive_requires_promotion_for_historical_numerical_commits(
         )
 
 
+def test_publication_archive_rejects_a_partial_campaign(tmp_path):
+    campaign = tmp_path / "campaign"
+    campaign.mkdir()
+    stages = {
+        name: {"status": "success"}
+        for name in build_reproduction_archive._profile("publication-1.1")["stages"]
+        if name != "archive"
+    }
+    stages["usgs_validate"]["status"] = "failed"
+    (campaign / "campaign_manifest.json").write_text(
+        json.dumps(
+            {
+                "profile": "publication-1.1",
+                "identity": "pretag-candidate",
+                "target_release": "1.1.0",
+                "stages": stages,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="incomplete.*usgs_validate"):
+        build_reproduction_archive._validate_publication_campaign(
+            campaign,
+            profile_name="publication-1.1",
+            identity="pretag-candidate",
+            target_release="1.1.0",
+        )
+
+
+def test_archived_campaign_snapshot_marks_the_archive_stage_complete(tmp_path):
+    campaign = tmp_path / "campaign"
+    campaign.mkdir()
+    manifest = campaign / "campaign_manifest.json"
+    manifest.write_text(
+        json.dumps({"stages": {"archive": {"status": "running"}}}),
+        encoding="utf-8",
+    )
+
+    build_reproduction_archive._complete_archived_campaign_snapshot(
+        tmp_path, "2026-12-03T12:00:00+01:00"
+    )
+
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    assert payload["archive_snapshot"] is True
+    assert payload["completed_at"] == "2026-12-03T12:00:00+01:00"
+    assert payload["stages"]["archive"]["status"] == "success"
+
+
 def test_reuse_archive_requires_current_release_identity(tmp_path, monkeypatch):
     campaign = tmp_path / "campaign"
     campaign.mkdir()

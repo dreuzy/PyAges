@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from pyages import __version__
 from validation.tracerlpm.benchmark.scripts.generate_inversion_pilot import (
     DEFAULT_CONFIG,
     expanded_cases,
@@ -152,7 +153,7 @@ def _fake_result(
         "attempt_count": 1,
         "attempts": [{"initial_parameters": {"tau": 5.0, parameter: secondary}}],
         "provenance": {
-            "pyages_version": "1.0.2",
+            "pyages_version": __version__,
             "observation_sha256": "a" * 64,
             "target_sha256": "b" * 64,
             "bounds_sha256": "c" * 64,

@@ -27,6 +27,7 @@ from pyages.lpm.core.mixture_spec import (
     parse_binary_mixture_spec,
 )
 from pyages.lpm.core.registry import register_lpm
+from pyages.lpm.models._mixture_analytics import BinaryMixtureAnalytics
 
 _SLOTS = ("first", "second")
 
@@ -145,16 +146,6 @@ class MixtureLpm(LpmBase):
         weight = self._validated_weight()
         return ((weight, self._components[0]), (1.0 - weight, self._components[1]))
 
-    @staticmethod
-    def _scalar_result(value: npt.ArrayLike, *, operation: str) -> float:
-        """Extract one ordinary float from a scalar-compatible LPM result."""
-        result = np.asarray(value, dtype=float)
-        if result.size != 1:
-            raise ValueError(
-                f"mixture {operation} expected one value, got shape {result.shape}"
-            )
-        return float(result.reshape(-1)[0])
-
     def set_param_from_array(self, param: npt.ArrayLike) -> None:
         """Atomically replace the flat state only when both children accept it."""
         candidate = self._complete_parameter_mapping(
@@ -236,76 +227,19 @@ class MixtureLpm(LpmBase):
 
     def mean(self) -> float:
         """Return the probability-weighted component means."""
-        return float(
-            sum(
-                weight * component.mean()
-                for weight, component in self.weighted_components()
-            )
-        )
+        return BinaryMixtureAnalytics(self.weighted_components()).mean()
 
     def std(self) -> float:
         """Return spread including within- and between-component variance."""
-        weighted = self.weighted_components()
-        mixture_mean = sum(weight * component.mean() for weight, component in weighted)
-        variance = sum(
-            weight * (component.std() ** 2 + (component.mean() - mixture_mean) ** 2)
-            for weight, component in weighted
-        )
-        return float(np.sqrt(max(0.0, variance)))
+        return BinaryMixtureAnalytics(self.weighted_components()).std()
 
     def cdf_inv(self, p: npt.ArrayLike) -> npt.ArrayLike:
-        """Return generalized quantiles using monotone bisection across jumps."""
-        probabilities = self._validated_probabilities(p)
-        result = np.empty_like(probabilities, dtype=float)
-        flat_probabilities = probabilities.reshape(-1)
-        flat_result = result.reshape(-1)
-        mean = self.mean()
-        std = self.std()
-        for index, probability_value in enumerate(flat_probabilities):
-            probability = float(probability_value)
-            if (
-                probability == 0.0
-                or self._scalar_result(self.cdf(0.0), operation="CDF") >= probability
-            ):
-                flat_result[index] = 0.0
-                continue
-            if probability == 1.0:
-                component_quantiles: list[float] = []
-                for _weight, component in self.weighted_components():
-                    try:
-                        component_quantiles.append(
-                            self._scalar_result(
-                                component.cdf_inv(1.0),
-                                operation=f"{component.name} quantile",
-                            )
-                        )
-                    except (ValueError, RuntimeError):
-                        component_quantiles.append(float("inf"))
-                flat_result[index] = max(component_quantiles)
-                continue
+        """Return exact generalized quantiles from one component snapshot."""
+        return BinaryMixtureAnalytics(self.weighted_components()).cdf_inv(p)
 
-            lower = 0.0
-            upper = max(1.0, mean + 8.0 * std)
-            while (
-                self._scalar_result(self.cdf(upper), operation="CDF") < probability
-                and upper < 1.0e12
-            ):
-                upper *= 2.0
-            if self._scalar_result(self.cdf(upper), operation="CDF") < probability:
-                raise RuntimeError(
-                    f"Could not bracket mixture cdf_inv(p={probability})"
-                )
-            for _ in range(80):
-                midpoint = 0.5 * (lower + upper)
-                if (
-                    self._scalar_result(self.cdf(midpoint), operation="CDF")
-                    >= probability
-                ):
-                    upper = midpoint
-                else:
-                    lower = midpoint
-            flat_result[index] = upper
-        return float(result.item()) if probabilities.ndim == 0 else result
+    def moments(self) -> list[float]:
+        """Return all standard summaries from one synchronized child snapshot."""
+        return BinaryMixtureAnalytics(self.weighted_components()).moments()
 
     def fixed_scientific_state(self) -> Mapping[str, Any]:
         """Record ordered component implementations and fixed child settings."""

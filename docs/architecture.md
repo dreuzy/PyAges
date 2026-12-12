@@ -37,7 +37,7 @@ Concentrations -> CalibrationProblem -> ObjectiveSpec + invert_lpm -> InversionR
 | `invert_lpm()` | Bounded deterministic optimization, multi-start selection, and optimizer provenance | Workflow sample tables or MH/FUQ inference |
 | `CalibrationTargetSignature` | Versioned identity of a prepared scientific target | Problem preparation, search state, reporting paths |
 | `CalibrationAlgorithm` protocol | In-memory execution and metadata shared structurally by independent algorithms | Implementation reuse, paths, or serialization |
-| `MetropolisHastingsRunner` | Common 1..N-chain MH orchestration, optional pilot, diagnostics, qualification status | Workflow paths and serialization |
+| `MetropolisHastingsRunner` | Common 1..N-chain MH orchestration, optional proposal tuning, diagnostics, qualification status | Workflow paths and serialization |
 | `MHRunRecord` | Immutable chain/run configuration, samples, diagnostics, seeds, and target provenance for one run | Workflow paths and file writers |
 | `LpmSampleTable` | Calibrated sample rows | Plotting and file-format logic |
 

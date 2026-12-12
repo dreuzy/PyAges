@@ -2,10 +2,13 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Separate Holten H4 sensitivity campaign for a Dirichlet(1,1,1,1) prior.
+"""Test whether Holten age fractions depend on the chosen prior measure.
 
-This script reads the canonical final campaign but never writes to it.  Every
-new artifact is confined to results/robustness/holten_prior_dirichlet1.
+The likelihood and four-tracer hydrology are identical to the canonical H4
+campaign, but the prior is uniform on the four age fractions through a
+Dirichlet(1,1,1,1) density.  This isolates prior sensitivity from changes in
+observations or the forward model.  The script reads the canonical campaign
+but never writes to it.
 """
 
 from __future__ import annotations
@@ -67,6 +70,8 @@ from scripts.common.publication_plotting import (  # noqa: E402
 
 OUTPUT = ROOT / "results" / "robustness" / "holten_prior_dirichlet1"
 CANONICAL = ROOT / "results" / "final_article_simulations" / "holten_h4_final"
+# Keep the recharge-history convention and sampling protocol aligned with H4;
+# only the prior measure is meant to change in this experiment.
 CONVENTION = ForwardConvention("two_year_shift_and_decay", 2.0, True, 310.0)
 PILOT_STEPS = 4_000
 BURN_IN = 0.20
@@ -115,6 +120,8 @@ FIGURE_C1_STATISTICS = ("median", "q10", "q90")
 
 
 def _scientific_inputs():
+    """Prepare the unchanged H4 observations and tracer endmembers."""
+
     prepared = prepare_holten_inputs()
     endmembers = build_reproduction_endmembers(prepared, CONVENTION)
     return prepared, endmembers
@@ -383,6 +390,8 @@ def _load(path: Path) -> dict[str, Any]:
 
 
 def run_campaign(output: Path) -> None:
+    """Sample every Holten well under the alternative age-fraction prior."""
+
     (output / "pilots").mkdir(parents=True, exist_ok=True)
     (output / "chains").mkdir(parents=True, exist_ok=True)
     prepared, endmembers = _scientific_inputs()
@@ -433,6 +442,8 @@ def _series(data: dict[str, Any], parameter: str) -> np.ndarray:
 def collect_diagnostics(
     output: Path,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Check convergence in numerical coordinates and physical age fractions."""
+
     prepared, _ = _scientific_inputs()
     parameters = ("z0", "z1", "z2", *BIN_ORDER)
     convergence_rows: list[dict[str, Any]] = []
@@ -536,6 +547,8 @@ def collect_diagnostics(
 
 
 def posterior_predictions(output: Path) -> pd.DataFrame:
+    """Back-calculate tracer concentrations from the alternative posterior."""
+
     prepared, endmembers = _scientific_inputs()
     rows: list[dict[str, Any]] = []
     for well in prepared.context.selected_wells:
@@ -584,6 +597,8 @@ def posterior_predictions(output: Path) -> pd.DataFrame:
 
 
 def compare_posteriors(output: Path, summaries: pd.DataFrame) -> pd.DataFrame:
+    """Measure age-fraction changes relative to canonical H4 and Visser values."""
+
     prepared, _ = _scientific_inputs()
     paper = load_paper_4bin_fractions(prepared).set_index("well_id")
     reference = pd.read_csv(CANONICAL / "posterior_summaries.csv")
@@ -929,6 +944,8 @@ def make_figure(
 
 
 def verify_canonical() -> dict[str, Any]:
+    """Verify that the read-only H4 reference still matches its recorded hashes."""
+
     manifest_path = CANONICAL / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     mismatches = []
@@ -1022,6 +1039,8 @@ def write_manifest(
     prior_comparison: pd.DataFrame,
     canonical_integrity: dict[str, Any],
 ) -> None:
+    """Record the alternative prior, canonical reference, inputs and artifacts."""
+
     artifacts = [
         path
         for path in output.rglob("*")
@@ -1114,6 +1133,8 @@ def write_manifest(
 
 
 def main() -> int:
+    """Run the protected prior-sensitivity workflow from integrity check to report."""
+
     output = _guard_output(OUTPUT)
     canonical_before = verify_canonical()
     if not canonical_before["all_scientific_data_artifacts_match_manifest"]:

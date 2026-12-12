@@ -16,12 +16,30 @@ a prepared tracer grid without approximating its probability density separately.
 
 import numpy as np
 import numpy.typing as npt
-from scipy.special import gammainc
 from scipy.stats import expon
 
 from pyages.lpm.core.convolution_strategy import ConvolutionStrategy
 from pyages.lpm.core.lpm_scipy import LpmScipy
 from pyages.lpm.core.registry import register_lpm
+
+
+def _exponential_first_moment_remainder(
+    reduced_age: npt.NDArray[np.float64],
+) -> npt.NDArray[np.float64]:
+    r"""Return ``1 - (1 + x) exp(-x)`` without boundary cancellation."""
+    with np.errstate(invalid="ignore"):
+        direct = -np.expm1(-reduced_age) - reduced_age * np.exp(-reduced_age)
+    series = reduced_age**2 * (
+        0.5
+        + reduced_age
+        * (
+            -1.0 / 3.0
+            + reduced_age
+            * (1.0 / 8.0 + reduced_age * (-1.0 / 30.0 + reduced_age / 144.0))
+        )
+    )
+    remainder = np.where(reduced_age < 1.0e-3, series, direct)
+    return np.where(np.isposinf(reduced_age), 1.0, remainder)
 
 
 def cdf_and_partial_first_moment_from_scale_shift(
@@ -55,7 +73,7 @@ def cdf_and_partial_first_moment_from_scale_shift(
     if np.any(supported):
         z = (values[supported] - shift) / scale
         component_cdf = -np.expm1(-z)
-        component_moment = scale * gammainc(2.0, z)
+        component_moment = scale * _exponential_first_moment_remainder(z)
         cdf[supported] = component_cdf
         first_moment[supported] = shift * component_cdf + component_moment
 

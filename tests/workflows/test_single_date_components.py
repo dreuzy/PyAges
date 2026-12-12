@@ -500,17 +500,22 @@ def test_run_single_date_closes_figures_and_keeps_manifest_absent_on_failure(
     manifest.assert_not_called()
 
 
-def test_run_single_date_manifests_a_multichain_convergence_failure(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize(
+    "error_type",
+    ["MHConvergenceError", "MHProposalEvaluationError"],
+)
+def test_run_single_date_manifests_a_terminal_mh_failure(
+    tmp_path, monkeypatch, error_type
 ) -> None:
-    from pyages.calibration.methods.mh import MHConvergenceError
+    from pyages.calibration.methods import mh
 
     context = _context(
         tmp_path,
         staged=True,
         run_metropolis_hastings=True,
     )
-    error = MHConvergenceError("mu did not converge; artifacts preserved")
+    exception_type = getattr(mh, error_type)
+    error = exception_type("MH run failed; artifacts preserved")
     success_manifest = Mock()
     preserve = Mock()
 
@@ -528,7 +533,7 @@ def test_run_single_date_manifests_a_multichain_convergence_failure(
     monkeypatch.setattr(single_date, "write_result_manifest", success_manifest)
     monkeypatch.setattr(single_date, "preserve_failure_result", preserve)
 
-    with pytest.raises(MHConvergenceError, match=r"mu.*preserved"):
+    with pytest.raises(exception_type, match=r"MH run failed.*preserved"):
         single_date.run_single_date(context.config_path)
 
     success_manifest.assert_not_called()

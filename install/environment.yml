@@ -20,4 +20,4 @@ dependencies:
   - pydantic=2.13.4
   - packaging=26.3
   - ipython=9.16.1
-  - jupyterlab=4.6.3
+  - jupyterlab=4.6.6

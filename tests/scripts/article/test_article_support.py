@@ -213,6 +213,58 @@ def test_replace_article_package_builds_when_output_is_absent(monkeypatch, tmp_p
     )
 
 
+def test_publication_package_records_pretag_identity_and_registered_components(
+    monkeypatch, tmp_path
+):
+    source = tmp_path / "source.txt"
+    source.write_text("candidate result\n", encoding="utf-8")
+    artifact = package.Artifact(
+        "candidate",
+        "report",
+        source,
+        Path("reports/candidate.txt"),
+        "candidate result",
+    )
+    monkeypatch.setattr(package, "scientific_summary", _summary)
+    monkeypatch.setattr(package, "_git", lambda *unused: "test-git-state")
+    monkeypatch.setattr(package, "_execution_source_snapshots", lambda unused: ([], {}))
+    output = tmp_path / "publication-package"
+
+    package.build_package(
+        output,
+        (artifact,),
+        profile_name="publication-1.1",
+        identity="pretag-candidate",
+    )
+
+    payload = package.validate_package(output)
+    assert payload["release_tag"] is None
+    assert payload["identity"] == "pretag-candidate"
+    assert payload["publishable"] is False
+    assert payload["target_release"] == "1.1.0"
+    assert "usgs-selected" in payload["components"]
+    readme = (output / "README.md").read_text(encoding="utf-8")
+    assert "Extensions du profil 1.1" in readme
+    assert "quatre contrats" in readme
+
+
+def test_shifted_discretization_component_packages_its_source_manifest(tmp_path):
+    artifacts = {
+        artifact.identifier: artifact
+        for artifact in package.registered_artifacts_for_campaign(
+            tmp_path, "publication-1.1"
+        )
+    }
+
+    manifest = artifacts["shifted_discretization_manifest"]
+    assert manifest.source == (
+        tmp_path / "reviewer/shifted_discretization/manifest.json"
+    )
+    assert manifest.destination == Path(
+        "provenance/source_manifests/shifted_exponential_discretization.json"
+    )
+
+
 def _write_completed_prior_campaigns(baseline, dirichlet):
     posterior_rows = []
     alternative_rows = []

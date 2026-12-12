@@ -20,6 +20,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import platform
 import subprocess
 import sys
@@ -49,7 +50,8 @@ from scripts.common.mcmc_descriptive import summarize_draws
 from scripts.common.publication_plotting import PUBLICATION_RC, mm_to_in
 from scripts.common.reporting import markdown_table
 
-CANONICAL_DEFAULT = Path(r"C:\pyages-runs\article-1.0.2\shifted_exponential")
+RUNS_ROOT = Path(os.environ.get("PYAGES_RUNS_DIR", Path.home() / "pyages-runs"))
+CANONICAL_DEFAULT = RUNS_ROOT / "article-1.0.2" / "shifted_exponential"
 OUTPUT_PREFIX = "reviewer-rc1-m4-postprocessing-1.0.2"
 EXPECTED_CASES = tuple(
     (index, float(mu), float(t0))
@@ -87,25 +89,15 @@ PEAK_MINIMUM_HEIGHT_FRACTION = 0.05
 PEAK_MINIMUM_SEPARATION_BANDWIDTHS = 0.75
 ROBUST_VALLEY_RATIO = 0.80
 JOINT_SMOOTHING_SIGMAS = (1.0, 1.5, 2.0)
-QUANTILE_NAMES = {
-    0.025: "q025",
-    0.10: "q10",
-    0.25: "q25",
-    0.75: "q75",
-    0.90: "q90",
-    0.975: "q975",
-}
 
 
 def _scipy_result_value(result: object, attribute: str) -> float:
     """Read one scalar from a SciPy result across supported SciPy stubs."""
-
     return float(getattr(result, attribute))
 
 
 def _column(frame: pd.DataFrame, name: str) -> pd.Series:
     """Return one named column and reject ambiguous duplicate columns."""
-
     column = frame.loc[:, name]
     if isinstance(column, pd.DataFrame):
         raise CampaignAuditError(f"Duplicate column: {name}")
@@ -155,20 +147,22 @@ class CaseSamples:
 
     @property
     def mu(self) -> np.ndarray:
+        """Return all retained mean-age draws across selected chains."""
         return np.concatenate(self.mu_by_chain)
 
     @property
     def t0(self) -> np.ndarray:
+        """Return all retained shift draws across selected chains."""
         return np.concatenate(self.t0_by_chain)
 
     @property
     def mtt(self) -> np.ndarray:
+        """Return paired draw-wise mean transit times across selected chains."""
         return self.mu + self.t0
 
 
 def sha256_file(path: Path) -> str:
     """Return a lowercase SHA-256 digest without modifying ``path``."""
-
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
@@ -222,7 +216,6 @@ def _verify_source_hashes_at_commit(
     revision: str, declared: dict[str, str]
 ) -> dict[str, str]:
     """Verify campaign sources from the recorded Git object, not the live checkout."""
-
     actual: dict[str, str] = {}
     for relative, expected in sorted(declared.items()):
         completed = subprocess.run(
@@ -247,7 +240,6 @@ def _verify_source_hashes_at_commit(
 
 def audit_campaign(canonical: Path) -> CampaignAudit:  # noqa: C901
     """Perform the mandatory read-only provenance and final-chain audit."""
-
     canonical = canonical.resolve()
     manifest_path = canonical / "manifest.json"
     if not manifest_path.is_file():
@@ -379,7 +371,6 @@ def audit_campaign(canonical: Path) -> CampaignAudit:  # noqa: C901
 
 def load_case_samples(audit: CampaignAudit, case: int) -> CaseSamples:
     """Load exactly the five final chains selected by ``audit``."""
-
     target = {index: (mu, t0) for index, mu, t0 in EXPECTED_CASES}[case]
     selected = sorted(
         (chain for chain in audit.final_chains if chain.case == case),
@@ -421,7 +412,6 @@ def calculate_case_metrics(
     audit: CampaignAudit, cases: Sequence[CaseSamples]
 ) -> pd.DataFrame:
     """Calculate paired posterior metrics and join canonical diagnostics."""
-
     canonical_summaries, canonical_diagnostics = _canonical_tables(audit)
     rows: list[dict[str, Any]] = []
     for samples in cases:
@@ -530,7 +520,6 @@ def binned_gaussian_kde(
     sensitivity.  Binning followed by Gaussian convolution is deterministic and
     permits the complete retained sample to be used without subsampling.
     """
-
     draws = np.asarray(values, dtype=float)
     if draws.ndim != 1 or len(draws) < 2 or not np.isfinite(draws).all():
         raise ValueError("KDE values must be a finite one-dimensional sample")
@@ -560,7 +549,6 @@ def detect_kde_peaks(
     grid: np.ndarray, density: np.ndarray, reference_bandwidth: float
 ) -> list[dict[str, float]]:
     """Detect material local KDE maxima using explicit fixed criteria."""
-
     spacing = float(grid[1] - grid[0])
     maximum = float(np.max(density))
     distance = max(
@@ -634,7 +622,6 @@ def screen_modality(
     pd.DataFrame, pd.DataFrame, dict[tuple[int, str], tuple[np.ndarray, np.ndarray]]
 ]:
     """Screen marginal modes across bandwidths and individual chains."""
-
     rows: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
     reference_curves: dict[tuple[int, str], tuple[np.ndarray, np.ndarray]] = {}
@@ -788,7 +775,6 @@ def _hdr_component_count(
 
 def screen_joint_geometry(cases: Sequence[CaseSamples]) -> pd.DataFrame:
     """Screen whether the joint posterior forms one continuous 95% region."""
-
     rows = []
     for samples in cases:
         counts = []
@@ -848,8 +834,7 @@ def render_figure2(
     curves: dict[tuple[int, str], tuple[np.ndarray, np.ndarray]],
     output: Path,
 ) -> tuple[Path, Path, Path]:
-    """Render the non-destructive three-panel revised Figure 2 proposal."""
-
+    """Render the joint posterior and all three marginal densities in two panels."""
     grid_path = audit.root / "figure2_objective_grid_sqrt_J_data_over_4.csv"
     grid_frame = pd.read_csv(grid_path)
     surface = (
@@ -861,8 +846,8 @@ def render_figure2(
     stride = max(1, len(case9.mu) // 8_000)
 
     with plt.rc_context(PUBLICATION_RC):
-        fig = plt.figure(figsize=(mm_to_in(180), mm_to_in(68)), layout="constrained")
-        axes = fig.subplots(1, 3, width_ratios=(1.15, 1.0, 1.0))
+        fig = plt.figure(figsize=(mm_to_in(180), mm_to_in(76)), layout="constrained")
+        axes = fig.subplots(1, 2, width_ratios=(1.1, 1.0))
         axis = axes[0]
         colour = axis.pcolormesh(
             surface.columns.to_numpy(float),
@@ -896,20 +881,26 @@ def render_figure2(
         )
         axis.set(xlabel=r"$\mu$ (yr)", ylabel=r"$t_0$ (yr)", xlim=(0, 50), ylim=(0, 50))
         axis.legend(loc="upper right")
-        axis.set_title("A  Joint posterior and objective")
+        axis.set_title("(a) Joint posterior and objective")
 
         axis = axes[1]
-        colors = {"mu": "#1f77b4", "t0": "#ff7f0e"}
-        for parameter in ("mu", "t0"):
+        colors = {"mu": "#1f77b4", "t0": "#ff7f0e", "mtt": "#2ca02c"}
+        labels = {"mu": r"$\mu$", "t0": r"$t_0$", "mtt": "MTT"}
+        for parameter in ("mu", "t0", "mtt"):
             kde_grid, density = curves[(9, parameter)]
             axis.plot(
                 kde_grid,
                 density,
                 color=colors[parameter],
                 linewidth=1.8,
-                label=rf"${'\\mu' if parameter == 'mu' else 't_0'}$",
+                label=labels[parameter],
             )
-        _style_density_axis(axis, "mu")
+            if parameter == "mtt":
+                axis.fill_between(
+                    kde_grid, density, color=colors[parameter], alpha=0.10
+                )
+        axis.set(xlabel="Age (yr)", ylabel="Density", xlim=(0, 50))
+        axis.spines[["top", "right"]].set_visible(False)
         _plot_interval_marker(
             axis,
             case9.target_mu,
@@ -917,7 +908,7 @@ def render_figure2(
             float(row["mu_q10"]),
             float(row["mu_q90"]),
             color=colors["mu"],
-            y_fraction=0.11,
+            y_fraction=0.14,
         )
         _plot_interval_marker(
             axis,
@@ -926,26 +917,19 @@ def render_figure2(
             float(row["t0_q10"]),
             float(row["t0_q90"]),
             color=colors["t0"],
-            y_fraction=0.05,
+            y_fraction=0.09,
         )
-        axis.legend()
-        axis.set_title("B  Marginal parameters")
-
-        axis = axes[2]
-        kde_grid, density = curves[(9, "mtt")]
-        axis.plot(kde_grid, density, color="#2ca02c", linewidth=1.8)
-        axis.fill_between(kde_grid, density, color="#2ca02c", alpha=0.12)
-        _style_density_axis(axis, "mtt")
         _plot_interval_marker(
             axis,
             case9.target_mu + case9.target_t0,
             float(row["mtt_median"]),
             float(row["mtt_q10"]),
             float(row["mtt_q90"]),
-            color="#2ca02c",
-            y_fraction=0.07,
+            color=colors["mtt"],
+            y_fraction=0.04,
         )
-        axis.set_title("C  MTT posterior")
+        axis.legend(frameon=False)
+        axis.set_title("(b) Marginal posteriors")
 
         png = output / "figure2_revised.png"
         pdf = output / "figure2_revised.pdf"
@@ -969,7 +953,6 @@ def render_case_diagnostics(
     output: Path,
 ) -> Path:
     """Render one compact complete per-case geometry diagnostic."""
-
     with plt.rc_context(PUBLICATION_RC):
         fig, axes = plt.subplots(
             2, 2, figsize=(mm_to_in(165), mm_to_in(125)), layout="constrained"
@@ -1056,7 +1039,6 @@ def build_appendix_table(
     joint: pd.DataFrame,
 ) -> pd.DataFrame:
     """Build the compact 19-case Appendix C proposal."""
-
     modality = _modality_by_case(modality_summary)
     joint_classification = joint.groupby("case")["classification"].first().to_dict()
     columns = [
@@ -1084,7 +1066,6 @@ def build_appendix_table(
 
 def render_appendix_figure(table: pd.DataFrame, output: Path) -> tuple[Path, Path]:
     """Render a compact cross-case geometry overview for optional Appendix C use."""
-
     cases = table["case"].to_numpy(int)
     with plt.rc_context(PUBLICATION_RC):
         fig, axes = plt.subplots(
@@ -1280,12 +1261,11 @@ def _artifact_checksums(output: Path, *, exclude: Iterable[str] = ()) -> dict[st
 
 def _default_output() -> Path:
     timestamp = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y%m%d-%H%M%S")
-    return Path(r"C:\pyages-runs") / f"{OUTPUT_PREFIX}-{timestamp}"
+    return RUNS_ROOT / f"{OUTPUT_PREFIX}-{timestamp}"
 
 
 def run_postprocessing(canonical: Path, output: Path) -> dict[str, Any]:
     """Run the complete read-only post-processing into a new directory."""
-
     audit = audit_campaign(canonical)
     output = output.resolve()
     if output.exists():
@@ -1422,6 +1402,7 @@ def run_postprocessing(canonical: Path, output: Path) -> dict[str, Any]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Audit the canonical campaign or create its post-processing products."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--canonical", type=Path, default=CANONICAL_DEFAULT)
     parser.add_argument("--output", type=Path, default=None)

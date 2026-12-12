@@ -2,12 +2,14 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Run and assemble the reviewer RC1-M6 Ploemeur uncertainty campaign.
+"""Test how assumed CFC errors affect Ploemeur groundwater-age inference.
 
-The campaign is intentionally restricted to the four canonical shifted-
-exponential Ploemeur calibrations and relative observational errors of 10,
-20, and 30 %.  The immutable article campaign is reused at 20 %; only the
-missing 10 and 30 % ensembles are calculated.
+The campaign repeats the four canonical shifted-exponential calibrations with
+relative observational errors of 10, 20 and 30 %.  Comparing posterior age
+parameters and predictive bands separates information supplied by the CFC
+chronicles from confidence imposed through the error model.  The immutable
+article campaign is reused at 20 %; only the missing 10 and 30 % ensembles are
+calculated.
 """
 
 # ruff: noqa: E402 -- direct execution adds the repository root before imports.
@@ -43,9 +45,10 @@ from pyages import __version__
 from scripts.article import run_ploemeur_shifted_exponential_final as canonical
 from scripts.common.publication_plotting import PUBLICATION_RC, mm_to_in, save_pdf_png
 
-CANONICAL_20 = Path(r"C:\pyages-runs\article-1.0.2\ploemeur_shifted_exponential")
-RUNS_ROOT = Path(r"C:\pyages-runs")
+CANONICAL_20: Path | None = None
 RELATIVE_ERRORS = (0.10, 0.20, 0.30)
+# The canonical 20 % evidence is copied byte-for-byte; only these two error
+# assumptions require new posterior sampling.
 CALCULATED_ERRORS = (0.10, 0.30)
 EXPECTED_ARTIFACT_COUNT_20 = 49
 BOUND_TOLERANCE_FRACTION = 0.01
@@ -73,9 +76,10 @@ def _work_output(root: Path, relative_error: float) -> Path:
     return root / "work" / _error_label(relative_error)
 
 
-def _default_output() -> Path:
-    stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
-    return RUNS_ROOT / f"reviewer-rc1-m6-uncertainty-1.0.2-{stamp}"
+def _canonical_20() -> Path:
+    if CANONICAL_20 is None:
+        raise RuntimeError("canonical 20 % campaign was not configured")
+    return CANONICAL_20
 
 
 def _make_layout(root: Path) -> None:
@@ -92,10 +96,11 @@ def _make_layout(root: Path) -> None:
         (root / name).mkdir(parents=True, exist_ok=True)
 
 
-def _configure_canonical(output: Path, relative_error: float) -> None:
-    canonical.OUTPUT = output
-    canonical.DATA_OUTPUT = output / "data_audit"
-    canonical.INSERTION_OUTPUT = output / "manuscript_insertion" / "final_figures"
+def _configure_canonical(output: Path | None, relative_error: float) -> None:
+    if output is not None:
+        canonical.OUTPUT = output
+        canonical.DATA_OUTPUT = output / "data_audit"
+        canonical.INSERTION_OUTPUT = output / "manuscript_insertion" / "final_figures"
     canonical.RELATIVE_ERROR = relative_error
 
 
@@ -112,9 +117,10 @@ def _verify_manifest_artifacts(directory: Path) -> tuple[int, list[str]]:
 
 
 def _copy_canonical_20(root: Path) -> Path:
-    if not CANONICAL_20.is_dir():
-        raise FileNotFoundError(f"Canonical 20 % campaign not found: {CANONICAL_20}")
-    count, mismatches = _verify_manifest_artifacts(CANONICAL_20)
+    canonical_20 = _canonical_20()
+    if not canonical_20.is_dir():
+        raise FileNotFoundError(f"Canonical 20 % campaign not found: {canonical_20}")
+    count, mismatches = _verify_manifest_artifacts(canonical_20)
     if count != EXPECTED_ARTIFACT_COUNT_20 or mismatches:
         raise RuntimeError(
             "Canonical 20 % artifact verification failed: "
@@ -122,7 +128,7 @@ def _copy_canonical_20(root: Path) -> Path:
         )
     destination = _work_output(root, 0.20)
     if not destination.exists():
-        shutil.copytree(CANONICAL_20, destination)
+        shutil.copytree(canonical_20, destination)
     copied_count, copied_mismatches = _verify_manifest_artifacts(destination)
     if copied_count != count or copied_mismatches:
         raise RuntimeError("Copied 20 % campaign does not match its manifest")
@@ -130,36 +136,14 @@ def _copy_canonical_20(root: Path) -> Path:
 
 
 def _inventory_rows() -> list[dict[str, Any]]:
-    archive = (
-        RUNS_ROOT
-        / "article-1.0.2-gmd-archive"
-        / "campaign"
-        / "ploemeur_shifted_exponential"
-    )
-    baseline = (
-        RUNS_ROOT
-        / "baseline-1.0"
-        / "pyages-1.0-zenodo"
-        / "campaign"
-        / "ploemeur_shifted_exponential"
-    )
+    canonical_20 = _canonical_20()
     hyp = ROOT / "sites" / "ploemeur" / "studies" / "HYP-26-0172" / "params"
     rows: list[dict[str, Any]] = []
     for path, compatibility, reason in (
         (
-            CANONICAL_20,
+            canonical_20,
             True,
             "Exact four-case article contract; 49/49 declared artifacts verified",
-        ),
-        (
-            archive,
-            True,
-            "Bit-identical archival duplicate of the canonical 20 % package",
-        ),
-        (
-            baseline,
-            False,
-            "Older Git revision and campaign date; retained as historical evidence only",
         ),
     ):
         manifest_path = path / "manifest.json"
@@ -172,7 +156,9 @@ def _inventory_rows() -> list[dict[str, Any]]:
                 "kind": "posterior_campaign",
                 "path": str(path),
                 "date": manifest.get("created_at", ""),
-                "pyages_version": "1.0.2" if "article-1.0.2" in str(path) else "1.0.x",
+                "pyages_version": manifest.get(
+                    "pyages_version", "not declared by canonical manifest"
+                ),
                 "observations_period": "F09 2005-2024; F11 2004-2024; independent 2014-2015 windows",
                 "model": protocol.get("model", ""),
                 "error_law": f"sigma=r*abs(Cobs), r={protocol.get('relative_error')}",
@@ -196,7 +182,7 @@ def _inventory_rows() -> list[dict[str, Any]]:
                 "date": datetime.fromtimestamp(path.stat().st_mtime)
                 .astimezone()
                 .isoformat(),
-                "pyages_version": "1.0.2 working tree",
+                "pyages_version": __version__,
                 "observations_period": f"{well} double_prior workflow; not the four canonical cases",
                 "model": "exp_shifted + ig_shifted",
                 "error_law": "relative errors 0.1, 0.3, 0.4",
@@ -212,6 +198,8 @@ def _inventory_rows() -> list[dict[str, Any]]:
 
 
 def prepare(root: Path) -> None:
+    """Create the evidence layout and verify the immutable 20 % reference run."""
+
     _make_layout(root)
     inventory = pd.DataFrame(_inventory_rows())
     inventory.to_csv(root / "manifests" / "recovery_inventory.csv", index=False)
@@ -222,13 +210,13 @@ def prepare(root: Path) -> None:
         "normalized_observations/ori_ploemeur_F09_2005_2024.txt",
         "normalized_observations/ori_ploemeur_F11_2004_2024.txt",
     ):
-        source = CANONICAL_20 / "data_audit" / name
+        source = _canonical_20() / "data_audit" / name
         destination = root / "inputs" / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         if not destination.exists():
             shutil.copy2(source, destination)
     contract = {
-        "pyages_version": "1.0.2",
+        "pyages_version": __version__,
         "question": "RC1-M6 Ploemeur relative observational uncertainty sensitivity",
         "relative_errors": list(RELATIVE_ERRORS),
         "calculated_errors": list(CALCULATED_ERRORS),
@@ -254,6 +242,8 @@ def prepare(root: Path) -> None:
 
 
 def run_missing(root: Path, workers: int) -> None:
+    """Calculate the 10 % and 30 % CFC-error ensembles with canonical settings."""
+
     prepare(root)
     for relative_error in CALCULATED_ERRORS:
         output = _work_output(root, relative_error)
@@ -279,6 +269,8 @@ def _copy_campaign_artifacts(root: Path) -> None:
 
 
 def _observation_audit(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Prove that concentrations are unchanged and only their errors differ."""
+
     identity_rows = []
     error_rows = []
     for relative_error in RELATIVE_ERRORS:
@@ -286,7 +278,7 @@ def _observation_audit(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         for well, first in (("F09", 2005), ("F11", 2004)):
             name = f"ori_ploemeur_{well}_{first}_2024.txt"
             canonical_path = (
-                CANONICAL_20 / "data_audit" / "normalized_observations" / name
+                _canonical_20() / "data_audit" / "normalized_observations" / name
             )
             path = work / "data_audit" / "normalized_observations" / name
             identity_rows.append(
@@ -452,6 +444,8 @@ def _collect_posteriors(
 
 
 def _predictive_intervals(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compare posterior CFC prediction bands across the three error levels."""
+
     interval_frames = []
     tracer_frames = []
     for relative_error in RELATIVE_ERRORS:
@@ -484,11 +478,14 @@ def _predictive_intervals(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def _canonical_reproduction(root: Path) -> pd.DataFrame:
+    """Verify byte identity of every reused 20 % campaign artifact."""
+
     copied = _work_output(root, 0.20)
-    manifest = json.loads((CANONICAL_20 / "manifest.json").read_text(encoding="utf-8"))
+    canonical_20 = _canonical_20()
+    manifest = json.loads((canonical_20 / "manifest.json").read_text(encoding="utf-8"))
     rows = []
     for name, expected in manifest["artifact_sha256"].items():
-        original = CANONICAL_20 / name
+        original = canonical_20 / name
         reused = copied / name
         rows.append(
             {
@@ -912,8 +909,8 @@ def _write_manifest(root: Path) -> None:
             (root / "inputs" / "campaign_contract.json").read_text(encoding="utf-8")
         ),
         "canonical_20": {
-            "path": str(CANONICAL_20),
-            "manifest_sha256": _sha256(CANONICAL_20 / "manifest.json"),
+            "path": "work/relative_error_20",
+            "manifest_sha256": _sha256(_canonical_20() / "manifest.json"),
             "reuse": "byte-for-byte copy; no recalculation",
         },
         "source_sha256": _source_hashes(),
@@ -933,6 +930,8 @@ def _write_checksums(root: Path) -> None:
 
 
 def assemble(root: Path) -> None:
+    """Combine the three error levels into audited tables, figures and reports."""
+
     _make_layout(root)
     _copy_canonical_20(root)
     for relative_error in CALCULATED_ERRORS:
@@ -1009,18 +1008,28 @@ def assemble(root: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Prepare, calculate, or assemble the Ploemeur error-sensitivity campaign."""
+
+    global CANONICAL_20
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "phase", choices=("prepare", "run", "assemble", "all"), nargs="?", default="all"
     )
-    parser.add_argument("--output", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--canonical-20",
+        type=Path,
+        required=True,
+        help="completed canonical 20 percent Ploemeur campaign",
+    )
     parser.add_argument(
         "--workers",
         type=int,
         default=min(canonical.NCHAINS, max(1, os.cpu_count() or 1)),
     )
     args = parser.parse_args(argv)
-    output = (args.output or _default_output()).resolve()
+    CANONICAL_20 = args.canonical_20.resolve()
+    output = args.output.resolve()
     if args.phase in {"prepare", "all"}:
         prepare(output)
     if args.phase in {"run", "all"}:

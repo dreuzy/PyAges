@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.ticker import PercentFormatter
+from matplotlib.ticker import FuncFormatter
 
 from pyages._scalar_conversion import scalar_float
 
@@ -521,7 +521,9 @@ def make_figure(output: Path, comparison: pd.DataFrame) -> tuple[Path, Path]:
         axis.invert_yaxis()
         axis.set_xlim(0.0, 1.0)
         axis.set_xticks(np.linspace(0.0, 1.0, 6))
-        axis.xaxis.set_major_formatter(PercentFormatter(xmax=1.0, decimals=0))
+        axis.xaxis.set_major_formatter(
+            FuncFormatter(lambda value, _position: f"{100.0 * value:.0f} %")
+        )
         axis.set_xlabel("Age fraction")
         axis.set_axisbelow(True)
         axis.grid(axis="x", color="#d9d9d9", linewidth=0.6, alpha=0.7)
@@ -537,7 +539,7 @@ def make_figure(output: Path, comparison: pd.DataFrame) -> tuple[Path, Path]:
             ncol=4,
             frameon=False,
         )
-        figure.subplots_adjust(left=0.22, right=0.985, top=0.98, bottom=0.19)
+        figure.subplots_adjust(left=0.22, right=0.965, top=0.98, bottom=0.19)
         paths = save_pdf_png(figure, output, "figureC1_holten_prior_sensitivity")
         plt.close(figure)
     return paths

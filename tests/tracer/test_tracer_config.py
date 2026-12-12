@@ -11,7 +11,11 @@ import pytest
 
 import pyages.tracer.config as tracer_config
 import pyages.tracer.tracer_from_data as tracer_from_data
-from pyages.tracer.config import TracerConfig, load_tracer_config
+from pyages.tracer.config import (
+    TracerConfig,
+    load_tracer_config,
+    qualification_is_recommended,
+)
 from pyages.tracer.errors import TracerConfigError, TracerDataError
 
 
@@ -31,6 +35,7 @@ def test_mapping_is_normalized_and_metadata_is_ignored() -> None:
             "half_life": 10,
             "datemin": 1900,
             "datemax": 2100,
+            "qualification": "idealized",
             "metadata": {"source": "test"},
         },
     )
@@ -41,6 +46,35 @@ def test_mapping_is_normalized_and_metadata_is_ignored() -> None:
     assert config.decay_rate == pytest.approx(0.06931471805599453)
     assert config.datemin == pytest.approx(1900.0)
     assert config.datemax == pytest.approx(2100.0)
+    assert config.qualification == "idealized"
+    assert qualification_is_recommended(config.qualification)
+
+
+def test_qualification_metadata_is_optional_with_compatible_defaults(tmp_path) -> None:
+    path = tmp_path / "legacy.yaml"
+    path.write_text("unit: TU\n", encoding="utf-8")
+
+    config = load_tracer_config(path, "legacy")
+
+    assert config.qualification is None
+    assert not qualification_is_recommended(config.qualification)
+
+
+@pytest.mark.parametrize(
+    ("qualification", "recommended"),
+    [
+        ("qualified", True),
+        ("idealized", True),
+        ("site_specific", False),
+        ("illustrative", False),
+        ("incomplete", False),
+        (None, False),
+    ],
+)
+def test_catalogue_recommendation_is_derived_from_qualification(
+    qualification, recommended
+) -> None:
+    assert qualification_is_recommended(qualification) is recommended
 
 
 def test_numeric_fields_report_the_tracer_and_field() -> None:
@@ -73,6 +107,32 @@ def test_scientific_numbers_reject_booleans_and_nonfinite_values(
 def test_recharge_switch_requires_a_real_boolean() -> None:
     with pytest.raises(TracerConfigError, match="recharge must be true or false"):
         TracerConfig.from_mapping("sample", {"unit": "TU", "recharge": "false"})
+
+
+def test_qualification_metadata_uses_controlled_values() -> None:
+    with pytest.raises(TracerConfigError, match="qualification"):
+        TracerConfig.from_mapping(
+            "sample",
+            {"unit": "TU", "qualification": "experimental"},
+        )
+
+
+@pytest.mark.parametrize(
+    "removed_field",
+    [
+        "implementation_status",
+        "scientific_status",
+        "recommended_for_age_inference",
+    ],
+)
+def test_superseded_three_field_draft_is_not_part_of_the_schema(
+    removed_field,
+) -> None:
+    with pytest.raises(TracerConfigError, match="Unknown parameter"):
+        TracerConfig.from_mapping(
+            "sample",
+            {"unit": "TU", removed_field: "unused"},
+        )
 
 
 def test_recharge_chronicle_and_constant_are_mutually_exclusive() -> None:

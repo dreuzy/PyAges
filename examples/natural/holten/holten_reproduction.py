@@ -63,7 +63,6 @@ TRACER_LABELS = {
     "39Ar": "³⁹Ar",
 }
 BIN_LABELS = ("0–20 yr", "20–40 yr", "40–60 yr", ">60 yr")
-COLORS = ("#2c6eaa", "#58a58c", "#e0ad36", "#bd514a")
 
 
 @dataclass(frozen=True)

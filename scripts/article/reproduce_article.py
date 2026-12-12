@@ -2,7 +2,13 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Run, resume, validate, and compare article reproduction campaigns."""
+"""Orchestrate a traceable reproduction of the manuscript calculations.
+
+The profile registry defines which hydrological experiments belong to a
+campaign.  This module checks the source tree, Python environment and external
+evidence, then runs each experiment in its own output subtree.  It coordinates
+the calculations but contains no groundwater-age model itself.
+"""
 
 from __future__ import annotations
 
@@ -28,34 +34,71 @@ from pyages import __version__
 from scripts.common.io import write_json_atomic
 from scripts.common.provenance import git_output
 from scripts.common.provenance import sha256_file as _sha256
+from scripts.common.structured_data import mapping_field
 
 ROOT = Path(__file__).resolve().parents[2]
-RELEASE_VERSION = "1.0.2"
+RELEASE_VERSION = __version__
 RELEASE_TAG = RELEASE_VERSION
+TARGET_RELEASE = "1.1.0"
 CAMPAIGN_SCHEMA_VERSION = 2
 DIAGNOSTIC_CONTRACT = (
     "pyages.calibration.methods.mh.diagnostics:"
     "rank_normalized_folded_rhat_bulk_tail_ess:v1"
 )
-REPRODUCTION_ENVIRONMENT = ROOT / "install/environment.yml"
-ALL_STAGES = (
-    "forward",
-    "tracerlpm",
-    "shifted_exponential",
-    "holten_h4",
-    "holten_prior",
-    "ploemeur_shifted",
-    "ploemeur_ig",
-    "package",
-    "archive",
+PLOEMEUR_IG_OVERRIDE_VARIABLES = (
+    "PYAGES_PLOEMEUR_IG_PILOT_STEPS",
+    "PYAGES_PLOEMEUR_IG_PRODUCTION_STEPS",
+    "PYAGES_PLOEMEUR_IG_WARMUP_STEPS",
+    "PYAGES_PLOEMEUR_IG_AUTO_EXTENSION_STEPS",
+    "PYAGES_PLOEMEUR_IG_MAX_AUTO_EXTENSIONS",
 )
+REPRODUCTION_ENVIRONMENT = ROOT / "install/environment.yml"
+PROFILE_REGISTRY = ROOT / "article/reproduction_profiles.yaml"
+PUBLICATION_ARTIFACTS = ROOT / "article/publication_artifacts.yaml"
+EXTERNAL_EVIDENCE = ROOT / "article/external_evidence.yaml"
+IDENTITIES = ("pretag-candidate", "release-candidate", "final-release")
 
 
 @dataclass(frozen=True)
 class Stage:
+    """One restartable campaign step and the files that prove its completion."""
+
     name: str
     command: tuple[str, ...]
     expected: tuple[Path, ...]
+    component: str = "article-core"
+    forbidden_environment: tuple[str, ...] = ()
+
+
+def _profile_registry() -> dict[str, object]:
+    payload = yaml.safe_load(PROFILE_REGISTRY.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        raise ValueError("unsupported article reproduction-profile registry")
+    return payload
+
+
+def _profile(name: str) -> dict[str, object]:
+    payload = _profile_registry()
+    profiles = mapping_field(payload, "profiles")
+    if name not in profiles:
+        raise ValueError(f"unknown article reproduction profile: {name}")
+    profile = profiles[name]
+    if not isinstance(profile, dict):
+        raise ValueError(f"invalid article reproduction profile: {name}")
+    return profile
+
+
+def _profile_names() -> tuple[str, ...]:
+    return tuple(mapping_field(_profile_registry(), "profiles"))
+
+
+def _profile_stages(name: str) -> tuple[str, ...]:
+    stages = _profile(name).get("stages")
+    if not isinstance(stages, list) or not all(
+        isinstance(item, str) for item in stages
+    ):
+        raise ValueError(f"profile {name!r} has no valid stage list")
+    return tuple(stages)
 
 
 def _now() -> str:
@@ -79,9 +122,21 @@ def _stage_map(
     workers: int,
     tracer_config: Path,
     allow_dirty: bool,
-    expected_tag: str = RELEASE_TAG,
+    expected_tag: str | None = None,
     allow_untagged: bool = False,
+    profile: str = "core-1.0.2",
+    identity: str = "release-candidate",
+    dream_archive: Path | None = None,
 ):
+    """Bind profile stages to commands and their minimum evidence files.
+
+    The returned graph separates numerical experiments (forward calculations
+    and posterior sampling) from post-processing, packaging, and validation.
+    """
+    selected_profile = _profile(profile)
+    if expected_tag is None:
+        expected_tag = str(selected_profile.get("source_version", RELEASE_TAG))
+    target_release = str(selected_profile.get("target_release", TARGET_RELEASE))
     python = sys.executable
     archive = output.with_name(f"{output.name}-gmd-archive")
     shifted_summary = (
@@ -89,6 +144,9 @@ def _stage_map(
     )
     dirty_flag = ("--allow-dirty",) if allow_dirty else ()
     untagged_flag = ("--allow-untagged",) if allow_untagged else ()
+    dream_archive_flag = (
+        ("--archive", str(dream_archive)) if dream_archive is not None else ()
+    )
     return {
         "forward": Stage(
             "forward",
@@ -102,6 +160,20 @@ def _stage_map(
                 str(ROOT / "validation/tracerlpm/benchmark/configs/campaign.yaml"),
             ),
             (output / "forward/summary.json", output / "forward/case_results.csv"),
+        ),
+        "tracerlpm_smoke": Stage(
+            "tracerlpm_smoke",
+            (
+                python,
+                "-m",
+                "scripts.article.smoke_tracerlpm_runtime",
+                "--output",
+                str(output / "tracerlpm_smoke"),
+                "--config",
+                str(tracer_config),
+            ),
+            (output / "tracerlpm_smoke/smoke_contract.json",),
+            "tracerlpm-runtime",
         ),
         "tracerlpm": Stage(
             "tracerlpm",
@@ -121,6 +193,85 @@ def _stage_map(
                 output / "tracerlpm/manifest.json",
             ),
         ),
+        "objective_l1": Stage(
+            "objective_l1",
+            (
+                python,
+                "-m",
+                "validation.tracerlpm.benchmark.scripts.run_objective_benchmark",
+                "--objective",
+                "relative_l1",
+                "--observations",
+                str(output / "tracerlpm/benchmark/observations"),
+                "--results",
+                str(output / "reviewer/objective/relative_l1"),
+                "--workers",
+                str(workers),
+            ),
+            (output / "reviewer/objective/relative_l1/campaign-manifest.json",),
+            "objective-l1-l2",
+        ),
+        "objective_l2": Stage(
+            "objective_l2",
+            (
+                python,
+                "-m",
+                "validation.tracerlpm.benchmark.scripts.run_objective_benchmark",
+                "--objective",
+                "relative_l2",
+                "--observations",
+                str(output / "tracerlpm/benchmark/observations"),
+                "--results",
+                str(output / "reviewer/objective/relative_l2"),
+                "--workers",
+                str(workers),
+            ),
+            (output / "reviewer/objective/relative_l2/campaign-manifest.json",),
+            "objective-l1-l2",
+        ),
+        "objective_pairing": Stage(
+            "objective_pairing",
+            (
+                python,
+                "-m",
+                "validation.tracerlpm.benchmark.scripts.summarize_paired_objectives",
+                "--relative-l1",
+                str(output / "reviewer/objective/relative_l1"),
+                "--relative-l2",
+                str(output / "reviewer/objective/relative_l2"),
+                "--output",
+                str(output / "reviewer/objective/paired"),
+            ),
+            (
+                output / "reviewer/objective/paired/results-paired.csv",
+                output / "reviewer/objective/paired/campaign-manifest.json",
+            ),
+            "objective-l1-l2",
+        ),
+        "objective_analysis": Stage(
+            "objective_analysis",
+            (
+                python,
+                "-m",
+                "validation.tracerlpm.benchmark.scripts.analyze_objective_campaign",
+                "--paired",
+                str(output / "reviewer/objective/paired/results-paired.csv"),
+                "--historical",
+                str(
+                    output
+                    / "tracerlpm/benchmark/generated/robustness-study/results.csv"
+                ),
+                "--output",
+                str(output / "reviewer/objective/analysis/tables"),
+                "--figures",
+                str(output / "reviewer/objective/analysis/figures"),
+            ),
+            (
+                output / "reviewer/objective/analysis/tables/scientific-summary.json",
+                output / "reviewer/objective/analysis/tables/analysis-report.md",
+            ),
+            "objective-l1-l2",
+        ),
         "shifted_exponential": Stage(
             "shifted_exponential",
             (
@@ -134,6 +285,39 @@ def _stage_map(
                 str(workers),
             ),
             (output / "shifted_exponential/manifest.json",),
+        ),
+        "shifted_geometry": Stage(
+            "shifted_geometry",
+            (
+                python,
+                "-m",
+                "scripts.article.postprocess_shifted_exponential_geometry",
+                "--canonical",
+                str(output / "shifted_exponential"),
+                "--output",
+                str(output / "reviewer/shifted_geometry"),
+            ),
+            (
+                output / "reviewer/shifted_geometry/manifest.json",
+                output / "reviewer/shifted_geometry/summary.json",
+            ),
+            "shifted-geometry",
+        ),
+        "shifted_discretization": Stage(
+            "shifted_discretization",
+            (
+                python,
+                "-m",
+                "scripts.qualification.benchmark_shifted_exponential_discretization",
+                "--output",
+                str(output / "reviewer/shifted_discretization"),
+            ),
+            (
+                output / "reviewer/shifted_discretization/manifest.json",
+                output / "reviewer/shifted_discretization/summary.json",
+                output / "reviewer/shifted_discretization/REPORT.md",
+            ),
+            "shifted-discretization",
         ),
         "holten_h4": Stage(
             "holten_h4",
@@ -194,6 +378,118 @@ def _stage_map(
                 str(shifted_summary),
             ),
             (output / "ploemeur_physical_ig/manifest.json",),
+            forbidden_environment=PLOEMEUR_IG_OVERRIDE_VARIABLES,
+        ),
+        "ploemeur_uncertainty": Stage(
+            "ploemeur_uncertainty",
+            (
+                python,
+                "-m",
+                "scripts.article.run_ploemeur_uncertainty_sensitivity",
+                "all",
+                "--output",
+                str(output / "reviewer/ploemeur_uncertainty"),
+                "--canonical-20",
+                str(output / "ploemeur_shifted_exponential"),
+                "--workers",
+                str(workers),
+            ),
+            (
+                output
+                / "reviewer/ploemeur_uncertainty/manifests/campaign_manifest.json",
+                output
+                / "reviewer/ploemeur_uncertainty/tables/rc1_m6_all_ensembles.csv",
+            ),
+            "ploemeur-uncertainty",
+        ),
+        "usgs_prepare": Stage(
+            "usgs_prepare",
+            (
+                python,
+                "-m",
+                "scripts.article.usgs",
+                "prepare",
+                "--campaign",
+                str(output / "usgs"),
+            ),
+            (output / "usgs/prepared_inputs_manifest.json",),
+            "usgs-selected",
+        ),
+        "usgs_run": Stage(
+            "usgs_run",
+            (
+                python,
+                "-m",
+                "scripts.article.usgs",
+                "run",
+                "--campaign",
+                str(output / "usgs"),
+                "--workers",
+                str(workers),
+            ),
+            (output / "usgs/run_contract.json",),
+            "usgs-selected",
+        ),
+        "usgs_assemble": Stage(
+            "usgs_assemble",
+            (
+                python,
+                "-m",
+                "scripts.article.usgs",
+                "assemble",
+                "--campaign",
+                str(output / "usgs"),
+            ),
+            (output / "usgs/assembled/assembly_contract.json",),
+            "usgs-selected",
+        ),
+        "usgs_validate": Stage(
+            "usgs_validate",
+            (
+                python,
+                "-m",
+                "scripts.article.usgs",
+                "validate",
+                "--campaign",
+                str(output / "usgs"),
+                "--level",
+                "publication",
+            ),
+            (output / "usgs/validation/validation_contract.json",),
+            "usgs-selected",
+        ),
+        "usgs_article_validate": Stage(
+            "usgs_article_validate",
+            (
+                python,
+                "-m",
+                "scripts.article.usgs.validate_article_evidence",
+                "--catalog-root",
+                str(ROOT / "docs/studies/usgs-tracerlpm"),
+                "--output",
+                str(output / "usgs/article_evidence/article_evidence_contract.json"),
+            ),
+            (output / "usgs/article_evidence/article_evidence_contract.json",),
+            "usgs-article-evidence",
+        ),
+        "dream_validate": Stage(
+            "dream_validate",
+            (
+                python,
+                "-m",
+                "scripts.release.validate_external_evidence",
+                "--registry",
+                str(EXTERNAL_EVIDENCE),
+                "--evidence-id",
+                "dreamzs-mh-rc1-m2",
+                *dream_archive_flag,
+                "--identity",
+                identity,
+                "--output",
+                str(output / "external_evidence/dream-validation.json"),
+            ),
+            (output / "external_evidence/dream-validation.json",),
+            "dream-external",
         ),
         "package": Stage(
             "package",
@@ -203,6 +499,10 @@ def _stage_map(
                 "scripts.release.build_article_package",
                 "--campaign-root",
                 str(output),
+                "--profile",
+                profile,
+                "--identity",
+                identity,
                 "--output",
                 str(output / "article_package"),
                 "--replace",
@@ -222,6 +522,12 @@ def _stage_map(
                 "--reuse-valid",
                 "--expected-tag",
                 expected_tag,
+                "--profile",
+                profile,
+                "--identity",
+                identity,
+                "--target-release",
+                target_release,
                 *dirty_flag,
                 *untagged_flag,
             ),
@@ -234,6 +540,9 @@ def _required_inputs() -> tuple[Path, ...]:
     return (
         ROOT / "pyproject.toml",
         ROOT / "article/cases.yaml",
+        PROFILE_REGISTRY,
+        PUBLICATION_ARTIFACTS,
+        EXTERNAL_EVIDENCE,
         ROOT / "validation/tracerlpm/benchmark/references/forward_reference.csv",
         ROOT / "validation/tracerlpm/benchmark/configs/robustness-width-noise.yaml",
         ROOT / "validation/tracerlpm/benchmark/configs/robustness-age-noise.yaml",
@@ -270,12 +579,61 @@ def _check_tracer_config(path: Path) -> list[str]:
     return errors
 
 
-def _check_release_identity(expected_tag: str, allow_untagged: bool) -> list[str]:
+def _check_external_evidence(
+    archive: Path | None, *, identity: str
+) -> tuple[dict[str, object], list[str]]:
+    """Validate required external evidence before a long campaign starts."""
+    from scripts.release.validate_external_evidence import validate
+
+    report = validate(
+        EXTERNAL_EVIDENCE,
+        "dreamzs-mh-rc1-m2",
+        archive,
+        identity=identity,
+    )
+    raw_errors = report.get("errors")
+    if not isinstance(raw_errors, list):
+        raise ValueError("external-evidence validator returned invalid errors")
+    errors = [
+        f"DREAM external evidence: {message}"
+        for message in raw_errors
+        if isinstance(message, str)
+    ]
+    return report, errors
+
+
+def _check_release_identity(  # noqa: C901
+    expected_tag: str,
+    allow_untagged: bool,
+    *,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
+) -> list[str]:
     errors = []
-    if Version(__version__) != Version(RELEASE_VERSION):
-        errors.append(
-            f"PyAges {RELEASE_VERSION} required, source reports {__version__}"
-        )
+    profile = _profile(profile_name)
+    target_release = str(profile.get("target_release", TARGET_RELEASE))
+    current = Version(__version__)
+    if profile_name == "core-1.0.2":
+        expected_source = Version(str(profile["source_version"]))
+        if current != expected_source:
+            errors.append(
+                f"profile {profile_name} requires PyAges {expected_source}, "
+                f"source reports {__version__}"
+            )
+    elif identity in {"pretag-candidate", "release-candidate"}:
+        if current.base_version != target_release or not current.is_prerelease:
+            errors.append(
+                f"{identity} requires a {target_release} prerelease version, "
+                f"source reports {__version__}"
+            )
+    elif identity == "final-release":
+        if current != Version(target_release):
+            errors.append(
+                f"final-release requires PyAges {target_release}, source reports "
+                f"{__version__}"
+            )
+    else:
+        errors.append(f"unknown candidate identity: {identity}")
     try:
         installed = importlib.metadata.version("pyages")
     except importlib.metadata.PackageNotFoundError:
@@ -291,7 +649,8 @@ def _check_release_identity(expected_tag: str, allow_untagged: bool) -> list[str
             )
 
     tags = {tag for tag in _git("tag", "--points-at", "HEAD").splitlines() if tag}
-    if expected_tag not in tags and not allow_untagged:
+    tag_required = identity != "pretag-candidate" and not allow_untagged
+    if expected_tag not in tags and tag_required:
         errors.append(
             f"release tag {expected_tag!r} does not point at HEAD; tag the exact "
             "reviewed commit or use --allow-untagged for development checks only"
@@ -346,6 +705,21 @@ def _check_reproduction_environment() -> tuple[dict[str, str], list[str]]:
                 f"found {actual}"
             )
     return observed, errors
+
+
+def _check_parameter_overrides(
+    stages: dict[str, Stage], selected: tuple[str, ...]
+) -> list[str]:
+    """Reject ambient variables that would alter a registered article protocol."""
+    errors: list[str] = []
+    for stage_name in selected:
+        for variable in stages[stage_name].forbidden_environment:
+            if variable in os.environ:
+                errors.append(
+                    f"stage {stage_name} forbids ambient parameter override "
+                    f"{variable}; remove it before running the article campaign"
+                )
+    return errors
 
 
 def _check_stage_entrypoints(
@@ -411,7 +785,6 @@ print(json.dumps(failures))
 
 def _check_existing_campaign_contract(output: Path) -> list[str]:
     """Refuse to append current results to an older campaign identity."""
-
     manifest = output / "campaign_manifest.json"
     if not manifest.is_file():
         return []
@@ -437,7 +810,16 @@ def preflight(
     allow_dirty: bool,
     expected_tag: str = RELEASE_TAG,
     allow_untagged: bool = False,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
+    dream_archive: Path | None = None,
 ) -> dict[str, object]:
+    """Check that a campaign can be interpreted and reproduced before it runs.
+
+    In particular, this prevents a long hydrological calculation from starting
+    with missing observations, a mismatched environment, or an ambiguous source
+    revision.
+    """
     errors = []
     if not _outside_repository(output):
         errors.append(f"campaign output must be outside the Git repository: {output}")
@@ -454,11 +836,25 @@ def preflight(
         )
     if "tracerlpm" in selected:
         errors.extend(_check_tracer_config(tracer_config))
+    external_evidence = None
+    if "dream_validate" in selected:
+        external_evidence, evidence_errors = _check_external_evidence(
+            dream_archive, identity=identity
+        )
+        errors.extend(evidence_errors)
     environment, environment_errors = _check_reproduction_environment()
     errors.extend(environment_errors)
+    errors.extend(_check_parameter_overrides(stages, selected))
     entrypoints, entrypoint_errors = _check_stage_entrypoints(stages, selected)
     errors.extend(entrypoint_errors)
-    errors.extend(_check_release_identity(expected_tag, allow_untagged))
+    errors.extend(
+        _check_release_identity(
+            expected_tag,
+            allow_untagged,
+            profile_name=profile_name,
+            identity=identity,
+        )
+    )
     tags = [tag for tag in _git("tag", "--points-at", "HEAD").splitlines() if tag]
     report = {
         "checked_at": _now(),
@@ -466,11 +862,16 @@ def preflight(
         "git_dirty": bool(dirty),
         "git_tags_at_head": tags,
         "expected_release_tag": expected_tag,
+        "profile": profile_name,
+        "identity": identity,
+        "target_release": str(_profile(profile_name).get("target_release")),
+        "publishable": identity == "final-release",
         "pyages_version": __version__,
         "evidence_layer": "new_campaign_current_code",
         "diagnostic_contract": DIAGNOSTIC_CONTRACT,
         "environment": environment,
         "stage_entrypoints": entrypoints,
+        "external_evidence": external_evidence,
         "output": str(output),
         "selected_stages": list(selected),
         "errors": errors,
@@ -479,13 +880,27 @@ def preflight(
     return report
 
 
-def _load_manifest(path: Path, output: Path) -> dict[str, object]:
+def _load_manifest(
+    path: Path,
+    output: Path,
+    *,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
+) -> dict[str, object]:
     current_head = _git("rev-parse", "HEAD")
     current_tags = [
         tag for tag in _git("tag", "--points-at", "HEAD").splitlines() if tag
     ]
     if path.is_file():
         payload = json.loads(path.read_text(encoding="utf-8"))
+        recorded_profile = payload.get("profile", profile_name)
+        recorded_identity = payload.get("identity", identity)
+        if recorded_profile != profile_name or recorded_identity != identity:
+            raise ValueError(
+                "refusing to mix campaign identities; choose a new --output "
+                f"directory (recorded={recorded_profile}/{recorded_identity}, "
+                f"requested={profile_name}/{identity})"
+            )
         recorded_contract = payload.get("diagnostic_contract")
         if recorded_contract != DIAGNOSTIC_CONTRACT:
             raise ValueError(
@@ -503,8 +918,14 @@ def _load_manifest(path: Path, output: Path) -> dict[str, object]:
                     record.setdefault("git_head", previous_head)
         payload["git_head"] = current_head
         payload["git_tags_at_head"] = current_tags
-        payload.setdefault("release_tag", RELEASE_TAG)
+        payload["release_tag"] = None if identity == "pretag-candidate" else RELEASE_TAG
         payload["pyages_version"] = __version__
+        payload["profile"] = profile_name
+        payload["identity"] = identity
+        payload["target_release"] = str(
+            _profile(profile_name).get("target_release", TARGET_RELEASE)
+        )
+        payload["publishable"] = identity == "final-release"
         return payload
     return {
         "schema_version": CAMPAIGN_SCHEMA_VERSION,
@@ -513,8 +934,14 @@ def _load_manifest(path: Path, output: Path) -> dict[str, object]:
         "diagnostic_contract": DIAGNOSTIC_CONTRACT,
         "git_head": current_head,
         "git_tags_at_head": current_tags,
-        "release_tag": RELEASE_TAG,
+        "release_tag": None if identity == "pretag-candidate" else RELEASE_TAG,
         "pyages_version": __version__,
+        "profile": profile_name,
+        "identity": identity,
+        "target_release": str(
+            _profile(profile_name).get("target_release", TARGET_RELEASE)
+        ),
+        "publishable": identity == "final-release",
         "initial_git_head": current_head,
         "campaign_root": str(output),
         "stages": {},
@@ -590,10 +1017,13 @@ def _validate_hash_deliverable(
         return None, f"{name} checksum validation: {error}"
 
 
-def validate_campaign(
+def validate_campaign(  # noqa: C901
     output: Path,
     stages: dict[str, Stage],
     selected: tuple[str, ...],
+    *,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
 ) -> dict[str, object]:
     """Validate recorded stage completion and hash-protected deliverables.
 
@@ -602,7 +1032,6 @@ def validate_campaign(
     it does not turn measured numerical results into scientific qualification
     decisions.
     """
-
     from scripts.release import build_article_package, build_reproduction_archive
 
     output = output.resolve()
@@ -646,18 +1075,28 @@ def validate_campaign(
     if archive_error:
         errors.append(archive_error)
 
-    if selected == ALL_STAGES and not manifest.get("completed_at"):
+    complete_profile = selected == _profile_stages(profile_name)
+    if complete_profile and not manifest.get("completed_at"):
         errors.append("campaign manifest has no completion timestamp")
-    if selected == ALL_STAGES:
+    if complete_profile:
         if manifest.get("pyages_version") != __version__:
             errors.append(
                 "campaign manifest version does not match the current release: "
                 f"{manifest.get('pyages_version')!r} != {__version__!r}"
             )
-        if manifest.get("release_tag") != RELEASE_TAG:
+        expected_manifest_tag = None if identity == "pretag-candidate" else RELEASE_TAG
+        if manifest.get("release_tag") != expected_manifest_tag:
             errors.append(
                 "campaign manifest release tag does not match the intended tag: "
-                f"{manifest.get('release_tag')!r} != {RELEASE_TAG!r}"
+                f"{manifest.get('release_tag')!r} != {expected_manifest_tag!r}"
+            )
+        if manifest.get("profile") != profile_name:
+            errors.append(
+                "campaign manifest profile does not match the requested profile"
+            )
+        if manifest.get("identity") != identity:
+            errors.append(
+                "campaign manifest identity does not match the requested identity"
             )
 
     return {
@@ -671,6 +1110,10 @@ def validate_campaign(
         "manifest_git_head": manifest.get("git_head"),
         "evidence_layer": manifest.get("evidence_layer", "historical_or_unspecified"),
         "diagnostic_contract": manifest.get("diagnostic_contract"),
+        "profile": manifest.get("profile"),
+        "identity": manifest.get("identity"),
+        "target_release": manifest.get("target_release"),
+        "publishable": manifest.get("publishable", False),
         "completed_at": manifest.get("completed_at"),
         "stages": stage_results,
         "package_artifacts": package_artifacts,
@@ -683,6 +1126,14 @@ def _run_stage(stage: Stage, log: Path) -> int:
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8", newline="\n") as stream:
         stream.write(f"[{_now()}] {subprocess.list2cmdline(stage.command)}\n")
+        forbidden = [name for name in stage.forbidden_environment if name in os.environ]
+        if forbidden:
+            stream.write(
+                f"[{_now()}] refused ambient parameter overrides: "
+                + ", ".join(forbidden)
+                + "\n"
+            )
+            return 2
         environment = os.environ.copy()
         environment["PYTHONNOUSERSITE"] = "1"
         process = subprocess.Popen(
@@ -710,10 +1161,22 @@ def run_campaign(
     *,
     resume: bool,
     dry_run: bool,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
 ) -> int:
+    """Run selected stages in order and persist a restart record after each one.
+
+    Resume mode reuses a stage only when its prior status is successful and all
+    declared evidence files still exist.
+    """
     output.mkdir(parents=True, exist_ok=True)
     manifest_path = output / "campaign_manifest.json"
-    manifest = _load_manifest(manifest_path, output)
+    manifest = _load_manifest(
+        manifest_path,
+        output,
+        profile_name=profile_name,
+        identity=identity,
+    )
     records = manifest.setdefault("stages", {})
     assert isinstance(records, dict)
     for name in selected:
@@ -736,6 +1199,8 @@ def run_campaign(
                 tag for tag in _git("tag", "--points-at", "HEAD").splitlines() if tag
             ],
             "pyages_version": __version__,
+            "profile": profile_name,
+            "component": stage.component,
             "command": list(stage.command),
             "expected": [str(path) for path in stage.expected],
         }
@@ -757,28 +1222,54 @@ def run_campaign(
             )
             return code or 1
     if not dry_run:
-        manifest["completed_at"] = _now()
+        manifest["last_run_at"] = _now()
+        profile_stages = _profile_stages(profile_name)
+        if all(
+            name in stages
+            and records.get(name, {}).get("status") == "success"
+            and _stage_complete(stages[name])
+            for name in profile_stages
+        ):
+            manifest["completed_at"] = _now()
+        else:
+            manifest.pop("completed_at", None)
         write_json_atomic(manifest_path, manifest)
     return 0
 
 
-def _selected_stages(raw: str | None) -> tuple[str, ...]:
+def _selected_stages(
+    raw: str | None, profile_name: str = "core-1.0.2"
+) -> tuple[str, ...]:
+    profile_stages = _profile_stages(profile_name)
     if raw is None:
-        return ALL_STAGES
+        return profile_stages
     selected = tuple(item.strip() for item in raw.split(",") if item.strip())
-    unknown = set(selected) - set(ALL_STAGES)
+    unknown = set(selected) - set(profile_stages)
     if unknown:
         raise ValueError(f"unknown stages: {sorted(unknown)}")
     return selected
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Expose preflight, execution, validation, status, and comparison actions."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",
         choices=("preflight", "run", "resume", "status", "validate", "compare"),
     )
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--profile",
+        choices=_profile_names(),
+        default="publication-1.1",
+        help="machine-readable campaign profile from article/reproduction_profiles.yaml",
+    )
+    parser.add_argument(
+        "--identity",
+        choices=IDENTITIES,
+        default="pretag-candidate",
+        help="pre-tag candidate, tagged release candidate, or final release",
+    )
     parser.add_argument(
         "--baseline",
         type=Path,
@@ -800,7 +1291,15 @@ def main(argv: list[str] | None = None) -> int:
         / "validation/tracerlpm/config/runner-config.robustness.local.yaml",
     )
     parser.add_argument("--allow-dirty", action="store_true")
-    parser.add_argument("--expected-tag", default=RELEASE_TAG)
+    parser.add_argument(
+        "--expected-tag",
+        help="release tag expected at HEAD (defaults to the profile source version)",
+    )
+    parser.add_argument(
+        "--dream-archive",
+        type=Path,
+        help="separate DREAM evidence archive; validated by size and SHA only",
+    )
     parser.add_argument(
         "--allow-untagged",
         action="store_true",
@@ -823,16 +1322,20 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(comparison, ensure_ascii=False, indent=2))
         return 0
     try:
-        selected = _selected_stages(args.stages)
+        selected = _selected_stages(args.stages, args.profile)
     except ValueError as error:
         parser.error(str(error))
+    expected_tag = args.expected_tag or str(_profile(args.profile)["source_version"])
     stages = _stage_map(
         output,
         args.workers,
         args.tracerlpm_config.resolve(),
         args.allow_dirty,
-        args.expected_tag,
+        expected_tag,
         args.allow_untagged,
+        args.profile,
+        args.identity,
+        args.dream_archive.resolve() if args.dream_archive else None,
     )
     if args.action == "status":
         path = output / "campaign_manifest.json"
@@ -842,7 +1345,13 @@ def main(argv: list[str] | None = None) -> int:
         print(path.read_text(encoding="utf-8"), end="")
         return 0
     if args.action == "validate":
-        report = validate_campaign(output, stages, selected)
+        report = validate_campaign(
+            output,
+            stages,
+            selected,
+            profile_name=args.profile,
+            identity=args.identity,
+        )
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0 if report["status"] == "valid" else 1
     report = preflight(
@@ -851,8 +1360,11 @@ def main(argv: list[str] | None = None) -> int:
         selected,
         args.tracerlpm_config.resolve(),
         args.allow_dirty,
-        args.expected_tag,
+        expected_tag,
         args.allow_untagged,
+        args.profile,
+        args.identity,
+        args.dream_archive.resolve() if args.dream_archive else None,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if args.action == "preflight":
@@ -865,6 +1377,8 @@ def main(argv: list[str] | None = None) -> int:
         selected,
         resume=args.action == "resume",
         dry_run=args.dry_run,
+        profile_name=args.profile,
+        identity=args.identity,
     )
 
 

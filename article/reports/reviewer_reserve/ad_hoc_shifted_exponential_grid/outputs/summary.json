@@ -1,0 +1,121 @@
+{
+  "adaptive_quadrature": {
+    "epsabs": 1e-11,
+    "epsrel": 1e-11,
+    "maximum_function_evaluations": 315,
+    "median_function_evaluations": 147.0
+  },
+  "case_count": 3007,
+  "environment": {
+    "executable": "C:\\codes\\pyages\\.venv\\Scripts\\python.exe",
+    "implementation": "CPython",
+    "matplotlib": "3.11.1",
+    "numpy": "2.5.5",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.4",
+    "scipy": "1.18.1"
+  },
+  "errors": {
+    "adaptive_quad": {
+      "max_abs_error": 5.3179682879545e-14,
+      "max_abs_relative_error": 5.560565645879196e-14,
+      "rmse": 7.594028675707957e-15
+    },
+    "cdf_partial_moment": {
+      "max_abs_error": 2.220446049250313e-16,
+      "max_abs_relative_error": 4.2836346874740804e-16,
+      "rmse": 7.763170236490935e-17
+    },
+    "cdf_partial_moment_vectorized": {
+      "max_abs_error": 2.220446049250313e-16,
+      "max_abs_relative_error": 4.2836346874740804e-16,
+      "rmse": 7.763170236490935e-17
+    },
+    "fixed_midpoint_coarse": {
+      "max_abs_error": 5.183684780799252,
+      "max_abs_relative_error": 5.349117379762963,
+      "rmse": 0.5681691609233589
+    },
+    "fixed_midpoint_fine": {
+      "max_abs_error": 0.2819842601806989,
+      "max_abs_relative_error": 0.34438196800940246,
+      "rmse": 0.04186451120286698
+    }
+  },
+  "finite_window_years": [
+    0.0,
+    80.0
+  ],
+  "meshes": {
+    "cdf_partial_moment_step_years": 1.0,
+    "fixed_midpoint_coarse_step_years": 1.0,
+    "fixed_midpoint_fine_step_years": 0.05
+  },
+  "regularity_scan": {
+    "adaptive_quad": {
+      "max_residual_jump": 2.275957200481571e-14,
+      "residual_rmse": 4.902244650874473e-15,
+      "residual_total_variation": 9.37289135194419e-12
+    },
+    "cdf_partial_moment": {
+      "max_residual_jump": 3.3306690738754696e-16,
+      "residual_rmse": 7.998620202773357e-17,
+      "residual_total_variation": 1.2523315717771766e-13
+    },
+    "fixed_midpoint_coarse": {
+      "max_residual_jump": 2.3674329297986065,
+      "residual_rmse": 0.4943635965990667,
+      "residual_total_variation": 136.13221764436253
+    },
+    "fixed_midpoint_fine": {
+      "max_residual_jump": 0.06201371225257768,
+      "residual_rmse": 0.023215421296610046,
+      "residual_total_variation": 70.89333077741671
+    }
+  },
+  "scale_count": 31,
+  "scale_range_years": [
+    0.08,
+    8.0
+  ],
+  "scope_note": "Standalone equation-level illustration; no pyages import and no end-to-end workflow timing.",
+  "selected_oscillation_scale_years": 0.35,
+  "shift_count": 97,
+  "shift_range_years": [
+    2.15,
+    59.85
+  ],
+  "study": "ad_hoc_shifted_exponential_grid",
+  "timings": {
+    "adaptive_quad": {
+      "median_batch_seconds": 0.38519020000239834,
+      "median_seconds_per_case": 0.00012809783837791763,
+      "repetitions": 3
+    },
+    "cdf_partial_moment": {
+      "median_batch_seconds": 0.5580282000009902,
+      "median_seconds_per_case": 0.00018557638842733295,
+      "repetitions": 3
+    },
+    "cdf_partial_moment_vectorized": {
+      "median_batch_seconds": 0.0848550000009709,
+      "median_seconds_per_case": 2.821915530461287e-05,
+      "repetitions": 7
+    },
+    "fixed_midpoint_coarse": {
+      "median_batch_seconds": 0.013264600000184146,
+      "median_seconds_per_case": 4.411240439036962e-06,
+      "repetitions": 28
+    },
+    "fixed_midpoint_fine": {
+      "median_batch_seconds": 0.4787453999997524,
+      "median_seconds_per_case": 0.00015921030927826819,
+      "repetitions": 5
+    }
+  },
+  "tracer_response": {
+    "formula": "K(age) = intercept + slope * age",
+    "intercept": 0.25,
+    "slope_per_year": 0.0125
+  }
+}

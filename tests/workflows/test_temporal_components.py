@@ -374,10 +374,14 @@ def test_run_temporal_writes_effective_observations_and_manifest(
     promote.assert_called_once_with(result_run)
 
 
-def test_run_temporal_manifests_a_multichain_convergence_failure(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize(
+    "error_type",
+    ["MHConvergenceError", "MHProposalEvaluationError"],
+)
+def test_run_temporal_manifests_a_terminal_mh_failure(
+    tmp_path, monkeypatch, error_type
 ) -> None:
-    from pyages.calibration.methods.mh import MHConvergenceError
+    from pyages.calibration.methods import mh
 
     result_run = begin_staged_result_run(tmp_path / "results")
     output = result_run.working_directory
@@ -413,7 +417,8 @@ def test_run_temporal_manifests_a_multichain_convergence_failure(
             reporting=SimpleNamespace(),
         ),
     )
-    error = MHConvergenceError("mean did not converge; artifacts preserved")
+    exception_type = getattr(mh, error_type)
+    error = exception_type("MH run failed; artifacts preserved")
     record_calibration_failure_state(
         error,
         CalibrationRunResults(
@@ -444,7 +449,7 @@ def test_run_temporal_manifests_a_multichain_convergence_failure(
     success_manifest = Mock()
     monkeypatch.setattr(temporal, "write_result_manifest", success_manifest)
 
-    with pytest.raises(MHConvergenceError, match=r"mean.*preserved"):
+    with pytest.raises(exception_type, match=r"MH run failed.*preserved"):
         temporal.run_temporal(context.config_path)
 
     success_manifest.assert_not_called()

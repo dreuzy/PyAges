@@ -115,7 +115,10 @@ html_show_sourcelink = True
 html_extra_path = ["_redirects"]
 html_static_path = ["_static"]
 html_css_files = ["css/readthedocs.css"]
-html_js_files = ["js/mermaid-click-to-expand.js"]
+html_js_files = [
+    "js/mermaid-click-to-expand.js",
+    "js/usgs-3d-viewer.js",
+]
 github_version = os.environ.get("READTHEDOCS_GIT_COMMIT_HASH", "").strip() or "main"
 html_context = {
     "display_github": True,
@@ -134,6 +137,7 @@ linkcheck_timeout = 10
 linkcheck_retries = 3
 linkcheck_report_timeouts_as_broken = False
 linkcheck_ignore = [
+    r"https://doi\.org/10\.1029/95WR01584",
     r"https://doi\.org/10\.1029/2000RG000101",
     r"https://doi\.org/10\.1029/2003WR002436",
     r"https://doi\.org/10\.1002/2013WR014012",
@@ -144,6 +148,9 @@ linkcheck_ignore = [
     r"https://doi\.org/10\.15138/TQ02-ZX42",
     r"https://doi\.org/10\.17632/p32bmw6rgs\.1",
     r"https://doi\.org/10\.3133/tm4F3",
+    r"https://doi\.org/10\.1111/j\.1745-6584\.2008\.00437\.x",
+    r"https://doi\.org/10\.1093/mnras/stv2422",
+    r"https://doi\.org/10\.1093/bioinformatics/btad711",
     r"https://hplus\.ore\.fr/en/ploemeur/",
     r"https://www\.usgs\.gov/software/tracerlpm",
     r"https://pubs\.usgs\.gov/publication/tm4F3",

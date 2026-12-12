@@ -41,14 +41,6 @@ class DmParameters:
     dispersion_parameter: float
 
 
-def pfm_to_dirac(tau: float) -> float:
-    return _positive("tau", tau)
-
-
-def emm_to_exponential(tau: float) -> float:
-    return _positive("tau", tau)
-
-
 def epm_to_shifted_exponential(tau: float, eta: float) -> ShiftedExponentialParameters:
     tau = _positive("tau", tau)
     eta = _positive("eta", eta)

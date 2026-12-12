@@ -23,6 +23,8 @@ def test_qualified_runtime_dependencies_are_compatible():
 
 def _qualified_installed_version(name: str) -> str:
     normalized = check_project_metadata._normalized_name(name)
+    if normalized == "pyages":
+        return check_project_metadata._source_version()
     versions = {
         **check_project_metadata._qualified_pip_versions(),
         **check_project_metadata._qualified_bootstrap_versions(),
@@ -41,8 +43,8 @@ def test_installed_dependency_check_covers_requested_extras(monkeypatch):
         check_project_metadata.importlib.metadata, "version", fake_version
     )
 
-    assert installed_dependency_errors(("dev", "docs", "examples")) == []
-    assert {"ruff", "sphinx", "jupyterlab"} <= set(requested)
+    assert installed_dependency_errors(("dev", "docs", "examples", "tempering")) == []
+    assert {"ruff", "sphinx", "jupyterlab", "pypesto"} <= set(requested)
 
 
 def test_installed_dependency_check_reports_missing_package(monkeypatch):
@@ -78,6 +80,22 @@ def test_qualified_check_distinguishes_compatible_from_exact(monkeypatch):
     ]
 
 
+def test_installed_dependency_check_rejects_stale_editable_metadata(monkeypatch):
+    def fake_version(name: str) -> str:
+        if check_project_metadata._normalized_name(name) == "pyages":
+            return "1.2.0"
+        return _qualified_installed_version(name)
+
+    monkeypatch.setattr(
+        check_project_metadata.importlib.metadata, "version", fake_version
+    )
+
+    assert installed_dependency_errors() == [
+        "installed project version does not match the source checkout: "
+        "pyages==1.2.0, expected 1.1.0rc3"
+    ]
+
+
 def test_public_project_identity_is_canonically_pyages():
     assert canonical_naming_errors() == []
 
@@ -100,7 +118,7 @@ def test_scheduled_dependency_audit_checks_exact_pins_and_freshness():
 
     assert 'cron: "23 4 * * 2"' in workflow
     assert "install/bootstrap-constraints.txt" in workflow
-    assert "--extra dev --extra docs --extra examples" in workflow
+    assert "--extra dev --extra docs --extra examples --extra tempering" in workflow
     assert "--require-qualified-versions" in workflow
     assert "python -m pip check" in workflow
     assert "python -m pip_audit --local --skip-editable" in workflow
@@ -118,10 +136,16 @@ def test_dependabot_groups_dependency_updates_by_qualification_scope():
 
 
 def test_release_identity_is_aligned():
-    assert release_identity_errors("1.0.2") == []
-    assert release_identity_errors("v1.0.2") == [
-        "tag/version mismatch: tag=v1.0.2, package=1.0.2"
+    assert release_identity_errors("1.1.0rc3") == []
+    assert release_identity_errors("1.1.0rc2") == [
+        "tag/version mismatch: tag=1.1.0rc2, package=1.1.0rc3"
     ]
+    assert release_identity_errors("v1.1.0rc3") == [
+        "tag/version mismatch: tag=v1.1.0rc3, package=1.1.0rc3"
+    ]
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "Development Status :: 4 - Beta" in project["project"]["classifiers"]
 
 
 def test_package_publish_workflow_uses_isolated_trusted_publishing_jobs():
@@ -141,8 +165,52 @@ def test_package_publish_workflow_uses_isolated_trusted_publishing_jobs():
         == 2
     )
     assert "python -m build" not in workflow
+    assert 'default: "1.0.2"' not in workflow
     assert 'gh release download "$RELEASE_TAG"' in workflow
     assert "packaging PyYAML twine" in workflow
+
+
+def test_release_branch_and_tag_run_complementary_gates():
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    candidate = (ROOT / ".github" / "workflows" / "release-candidate.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert '- "release/**"' in ci
+    assert '- "*.*"' in ci
+    assert "--require-qualified-versions" in candidate
+    assert '--candidate-id "$RELEASE_TAG"' in candidate
+    assert "--target-release" in candidate
+
+
+def test_ci_covers_windows_filesystem_contracts_and_extensive_inputs():
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    extensive = (ROOT / ".github" / "workflows" / "extensive-tests.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "windows-filesystem:" in ci
+    assert "runs-on: windows-latest" in ci
+    assert "tempering-compatibility:" in ci
+    assert 'python-version: "3.14"' in ci
+    assert "tests/cli/test_atomic_writes.py" in ci
+    assert "tests/test_result_manifest.py" in ci
+    assert ".[dev,docs,examples,tempering]" in ci
+    assert (
+        "test_mh_tempered.py::test_tempered_fallback_runs_cold_chains_with_optional_backend"
+        in ci
+    )
+    assert "--cov-fail-under=85" in ci
+    for path in (
+        '"pyproject.toml"',
+        '"conftest.py"',
+        '"install/**"',
+        '"data_core/data_tracer/**"',
+        '"scripts/article/usgs/**"',
+        '"scripts/qualification/**"',
+        '"tests/**"',
+    ):
+        assert path in extensive
 
 
 def test_data_core_separates_runtime_resources_from_sources():
@@ -199,6 +267,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "run_ploemeur_uncertainty_sensitivity.py",
             "run_remaining_non_ploemeur_simulations.py",
             "run_tracerlpm_article_campaign.py",
+            "smoke_tracerlpm_runtime.py",
             "update_manuscript_figures.py",
             "verify_forward.py",
         },
@@ -206,17 +275,36 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "_archive_contract.py",
             "_archive_evidence.py",
             "_archive_verification.py",
+            "analyze_usgs_rerun_candidates.py",
+            "analyze_usgs_tempered_ess_extension.py",
+            "analyze_usgs_tempering_effect.py",
+            "benchmark_lpm_integration_regimes.py",
+            "benchmark_mh_multiscale.py",
+            "benchmark_usgs_mh_proposals.py",
+            "benchmark_usgs_pypesto_tempering.py",
+            "benchmark_shifted_exponential_discretization.py",
             "build_ci_multichain_archive.py",
             "build_multichain_archive.py",
+            "independent_shifted_exponential_grid.py",
+            "monitor_usgs_tempered_campaign.py",
             "qualify_mh_proposals.py",
+            "reconstruct_usgs_dimension_examples.py",
+            "reconstruct_usgs_objective_surfaces.py",
             "run_calibration_benchmark.py",
             "run_system_check.py",
+            "run_usgs_qualified_campaign.py",
+            "run_usgs_tempered_campaign.py",
+            "run_usgs_tempered_ess_extension.py",
+            "run_usgs_tempered_warm_extension.py",
+            "supervise_usgs_tempered_campaign.py",
         },
         "release": {
             "build_article_package.py",
+            "build_article_transfer_kit.py",
             "build_reproduction_archive.py",
             "build_zenodo_bundle.py",
             "promote_article_campaign.py",
+            "validate_external_evidence.py",
         },
         "maintenance": {
             "benchmark_model_space.py",
@@ -241,7 +329,29 @@ def test_repository_scripts_are_grouped_by_responsibility():
         }
         assert actual == expected
 
+
+def test_article_scripts_do_not_embed_developer_absolute_paths():
+    script_root = ROOT / "scripts" / "article"
+    forbidden = ("C:\\Users\\", 'Path(r"C:\\pyages-runs')
+    offenders = []
+    for path in sorted(script_root.rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if any(pattern in text for pattern in forbidden):
+            offenders.append(path.relative_to(ROOT).as_posix())
+    assert offenders == []
+
     assert not list((ROOT / "article").rglob("*.py"))
+
+
+def test_qualification_launchers_do_not_embed_developer_absolute_paths():
+    launchers = ROOT / "scripts" / "qualification"
+    forbidden = ("C:\\codes\\", "C:\\pyages-runs\\", "C:\\Users\\")
+    offenders = []
+    for path in sorted(launchers.glob("launch_*.ps1")):
+        text = path.read_text(encoding="utf-8")
+        if any(pattern in text for pattern in forbidden):
+            offenders.append(path.relative_to(ROOT).as_posix())
+    assert offenders == []
 
 
 def test_script_tests_mirror_entrypoint_families():
@@ -265,14 +375,27 @@ def test_script_tests_mirror_entrypoint_families():
             "test_remaining_non_ploemeur_simulations.py",
             "test_reproduce_manuscript_figure2.py",
             "test_shifted_exponential_geometry.py",
+            "test_tracerlpm_smoke.py",
         },
         "qualification": {
+            "test_benchmark_lpm_integration_regimes.py",
+            "test_benchmark_mh_multiscale.py",
+            "test_benchmark_usgs_mh_proposals.py",
+            "test_benchmark_shifted_exponential_discretization.py",
             "test_ci_multichain_archive.py",
             "test_multichain_archive.py",
             "test_qualify_mh_proposals.py",
+            "test_reconstruct_usgs_dimension_examples.py",
+            "test_reconstruct_usgs_objective_surfaces.py",
             "test_run_calibration_benchmark.py",
+            "test_run_usgs_tempered_campaign.py",
         },
-        "release": {"test_campaign_promotion.py", "test_zenodo_bundle.py"},
+        "release": {
+            "test_article_transfer_kit.py",
+            "test_campaign_promotion.py",
+            "test_external_evidence.py",
+            "test_zenodo_bundle.py",
+        },
         "maintenance": {
             "test_benchmark_model_space.py",
             "test_check_architecture.py",

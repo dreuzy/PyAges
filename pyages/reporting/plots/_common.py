@@ -274,7 +274,6 @@ def _nearest_reference_objective_row(
     not an interpolation at the exact reference parameters. Parameters with very
     different numerical scales can therefore dominate this visual marker.
     """
-
     if not reference_params:
         return None
     # Partial references are useful for plotting, but the distance must use the

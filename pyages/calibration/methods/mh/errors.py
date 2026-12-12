@@ -3,11 +3,11 @@
 # SPDX-License-Identifier: CECILL-2.1
 # This file names the diagnostic failures reported by multi-chain MH runs.
 
-"""Define the errors used when an MH ensemble cannot produce qualified output.
+"""Define errors for unsuccessful MH diagnostics and proposal evaluation.
 
-One error means that calculated diagnostics did not meet the configured
-thresholds. The other means that the diagnostics could not be calculated from
-the available draws.
+Diagnostic errors distinguish failed thresholds from unavailable statistics.
+Proposal evaluation errors report exhaustion of the configured recovery
+budget for convolution failures.
 """
 
 from __future__ import annotations
@@ -21,4 +21,17 @@ class MHDiagnosticsUnavailableError(RuntimeError):
     """The retained draws could not produce finite convergence diagnostics."""
 
 
-__all__ = ["MHConvergenceError", "MHDiagnosticsUnavailableError"]
+class MHProposalEvaluationError(RuntimeError):
+    """The configured budget for failed proposal evaluations was exhausted."""
+
+
+class TemperedFallbackUnavailableError(ImportError):
+    """The optional pyPESTO backend required by the fallback is unavailable."""
+
+
+__all__ = [
+    "MHConvergenceError",
+    "MHDiagnosticsUnavailableError",
+    "MHProposalEvaluationError",
+    "TemperedFallbackUnavailableError",
+]

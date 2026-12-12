@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
 import json
@@ -37,6 +38,7 @@ REQUIRED_COLUMNS = {
     "notes",
 }
 PROFILE_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,15}")
+RESERVED_MATRIX_PROFILES = {"article_compat"}
 
 
 def split_field(value: str) -> list[str]:
@@ -46,9 +48,13 @@ def split_field(value: str) -> list[str]:
 def validate_profile(value: str) -> str:
     """Return a filesystem-safe campaign profile name."""
     if not PROFILE_PATTERN.fullmatch(value):
-        raise ValueError(
+        raise argparse.ArgumentTypeError(
             "profile must contain 1-16 lowercase letters, digits, underscores, "
             "or hyphens"
+        )
+    if value in RESERVED_MATRIX_PROFILES:
+        raise argparse.ArgumentTypeError(
+            f"{value!r} is reserved for the separate article-compatible campaign"
         )
     return value
 

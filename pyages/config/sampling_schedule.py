@@ -72,4 +72,43 @@ def maximum_split_ess(chains: int, retained_sample_count: int) -> float:
     return split_draws * math.log10(split_draws)
 
 
-__all__ = ["maximum_split_ess", "strict_retained_sample_count"]
+def validate_tempered_fallback_schedule(
+    *,
+    enabled: bool,
+    chains: int,
+    require_convergence: bool,
+    retained_sample_count: int,
+    min_bulk_ess: float,
+    min_tail_ess: float,
+) -> None:
+    """Validate relationships between a tempered fallback and its MH gate.
+
+    The user-facing Pydantic model and the immutable sampler configuration both
+    call this dependency-free helper. Keeping the cross-field rules here avoids
+    accepting a YAML schedule that the engine would later reject differently.
+    """
+    if not enabled:
+        return
+    if chains < 2:
+        raise ValueError("tempered fallback requires at least two ensembles")
+    if not require_convergence:
+        raise ValueError(
+            "tempered fallback requires diagnostics.require_convergence=true"
+        )
+    if retained_sample_count < 8:
+        raise ValueError(
+            "tempered fallback must retain at least eight cold draws per ensemble"
+        )
+    maximum_ess = maximum_split_ess(chains, retained_sample_count)
+    if min_bulk_ess > maximum_ess or min_tail_ess > maximum_ess:
+        raise ValueError(
+            "tempered fallback ESS thresholds exceed the maximum split-draw "
+            f"ESS of {maximum_ess:.6g}"
+        )
+
+
+__all__ = [
+    "maximum_split_ess",
+    "strict_retained_sample_count",
+    "validate_tempered_fallback_schedule",
+]

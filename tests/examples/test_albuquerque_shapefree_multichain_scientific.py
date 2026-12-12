@@ -73,7 +73,7 @@ def _scientific_payload() -> dict:
         20260904,
     )
     assert mh["initialization"]["strategy"] == "bounds_stratified"
-    assert mh["pilot"] == {
+    assert mh["proposal_tuning"] == {
         "enabled": True,
         "nsteps": 1_000,
         "burn_in": 0.5,

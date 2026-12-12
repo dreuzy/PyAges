@@ -31,12 +31,13 @@ scientific analysis.
 ## Metropolis--Hastings workflow
 
 The default stochastic method is a Gaussian random-walk
-Metropolis--Hastings sampler. A production workflow may use a short pilot chain
-to estimate posterior covariance, add a small scale-aware diagonal ridge, and
-then keep that covariance fixed for independent production chains. The pilot
-is used to improve proposal geometry; it is not pooled into posterior results.
+Metropolis--Hastings sampler. A production workflow may use short
+proposal-tuning chains to estimate a useful move covariance, add a small
+scale-aware diagonal ridge, and then keep that covariance fixed for independent
+production chains. Proposal tuning improves the sampler's numerical movement;
+its draws are not pooled into posterior results.
 
-For pilot chain $c$, with $n_c$ retained parameter vectors
+For proposal-tuning chain $c$, with $n_c$ retained parameter vectors
 $\theta_{ct}$ and within-chain mean $\bar\theta_c$, PyAges estimates
 
 ```{math}
@@ -46,7 +47,7 @@ $\theta_{ct}$ and within-chain mean $\bar\theta_c$, PyAges estimates
 {\sum_c(n_c-1)}.
 ```
 
-Centering each chain separately prevents dispersion between pilot-chain means
+Centering each chain separately prevents dispersion between tuning-chain means
 from inflating the random-walk scale. If
 $\bar v=\max(\mathrm{tr}(\widehat\Sigma_w)/d,10^{-12})$, the configured ridge
 produces $\widehat\Sigma=\widehat\Sigma_w+r\bar v I$; PyAges adds the smallest
@@ -60,8 +61,8 @@ numerical diagonal correction still needed if this matrix is singular. With
 ```
 
 The covariance and multiplier are common to all production chains and are
-frozen before their first transition. This is adaptation between the pilot and
-production stages, not adaptation within a production Markov chain. It is also
+frozen before their first transition. This is adaptation between proposal
+tuning and production, not adaptation within a production Markov chain. It is also
 separate from the parameter prior.
 
 Burn-in is removed before summaries are computed. Thinning may reduce storage
@@ -69,8 +70,8 @@ but does not create independent information and must not substitute for an
 effective-sample-size calculation. Random seeds, proposal settings, initial
 states, and retained samples are part of the reproducibility record.
 
-One master seed generates distinct initialization, pilot, and production
-streams through a stable `SeedSequence` hierarchy. A draw added to a pilot
+One master seed generates distinct initialization, proposal-tuning, and production
+streams through a stable `SeedSequence` hierarchy. A draw added to a tuning chain
 therefore cannot advance a production stream. `seed: null` realizes a
 fresh root seed and records it; replay requires reusing that realized value.
 Random-stream separation does not imply parallel execution: the current
@@ -79,6 +80,43 @@ workflow runner executes the chains sequentially.
 The transformed-coordinate Hastings correction, strict burn-in inequality,
 thinning rule, repeated-state convention, and proposal symmetries are specified
 only in {doc}`../scientific-methods`.
+
+### Optional adaptive parallel tempering
+
+When explicitly enabled, PyAges can use pyPESTO adaptive parallel tempering as
+a fallback after ordinary multi-chain MH fails required diagnostics. For the
+PyAges adapter, the complete log posterior is supplied as one objective. A
+temperature $T_j \geq 1$ therefore has the flattened target
+
+```{math}
+\pi_{T_j}(\theta) \propto \pi(\theta\mid y)^{1/T_j}.
+```
+
+The $T_1=1$ chain retains the intended posterior. Hotter chains can cross low
+posterior-density barriers more readily, and Metropolis exchanges between
+neighbouring temperatures can transfer that exploration towards the cold
+chain. pyPESTO adapts the intermediate temperature ladder; PyAges supplies the
+number of temperatures and hottest initial endpoint.
+
+PyAges launches one complete tempered ensemble for each independent ordinary
+chain and diagnoses only the resulting temperature-one chains. Hot chains are
+auxiliary algorithmic states: they are never pooled as posterior samples.
+Fallback and ordinary results use the same target fingerprint, parameter
+bounds, likelihood, prior, and qualification gates. This design follows the
+dynamic temperature-selection principle of Vousden et al. (2016) and uses the
+pyPESTO implementation described by Schälte et al. (2023); complete references
+are in {doc}`../reference/scientific-literature`.
+
+PyAges records the adapted ladder, exchange acceptance by temperature edge,
+proposal acceptance by temperature, replica visits, and complete
+cold-to-hot-to-cold round trips. These quantities diagnose the transport
+mechanism that motivates tempering. They are not posterior samples and do not
+replace cold-chain R-hat, ESS, and MCSE qualification.
+
+Tempering addresses separated posterior modes, not poor scientific model fit.
+Passing cold-chain R-hat and ESS gates still does not prove that every mode was
+found. See {doc}`../user-guide/mcmc-strategies` for activation, cost, outputs,
+and the maintained backend integration test.
 
 ## Convergence criteria
 
@@ -142,3 +180,29 @@ A concentrated posterior also does not establish model adequacy. Persistent,
 tracer-specific residuals can indicate inconsistent input histories,
 transformations, uncertainties, or LPM structure even when MCMC convergence is
 excellent.
+
+## Exploratory posterior-shape screen
+
+The shifted-exponential manuscript benchmark adds a reproducible screen for a
+specific equifinality question: does the $\mu$--$t_0$ trade-off form a
+continuous ridge, or do stable separated modes appear? This screen supplements
+R-hat, ESS, trace, and joint-posterior checks; it is not a formal test of
+unimodality.
+
+For each marginal, the reference Gaussian kernel-density estimate uses Scott's
+bandwidth. Multipliers 0.75, 1.0, and 1.5 define the reasonable smoothing
+range; 0.5 and 2.0 are retained as deliberately more extreme sensitivity
+checks. A candidate secondary peak must have at least 5% prominence, be
+separated from the main peak by at least 0.75 reference bandwidths, and have an
+intervening valley no higher than 80% of the smaller peak. It is called stable
+only if it persists across the reasonable bandwidths and appears in at least
+three of the five individual chains. Joint-posterior plots and pooled and
+per-chain summaries are reviewed alongside this marginal screen.
+
+Across the 19 benchmark cases, no stable separated marginal mode or joint
+posterior group is identified. Cases 2, 5, and 8 contain smoothing-sensitive
+$\mu$ shoulders and therefore remain flagged rather than declared multimodal.
+The mostly strong negative dependence supports an equifinality interpretation
+and the row-wise calculation of mean transit time, but it does not prove that
+every posterior is unimodal. Full bandwidth settings, correlations, chain
+flags, and diagnostic figures remain in the publication archive.

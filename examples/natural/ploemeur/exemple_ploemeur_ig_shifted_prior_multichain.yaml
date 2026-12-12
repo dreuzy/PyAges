@@ -45,7 +45,9 @@ calibration:
       # is conditioned on its intersection with the LPM calibration ranges; this
       # is exact bounded-quantile sampling, not rejection sampling.
       strategy: prior_sample
-    pilot:
+    # Preliminary draws learn the proposal geometry only; they are excluded
+    # from the posterior sample used for inference.
+    proposal_tuning:
       enabled: true
       nsteps: 5000
       # The dispersed starts need time to reach the posterior geometry before

@@ -1,0 +1,32 @@
+schema_version: 1
+sources:
+  - id: usgs-national-groundwater-age-v1.1
+    path: national_groundwater_age_v1_1/DataForNationalGroundwaterAge_1_1.zip
+    title: Data for National Groundwater Age, version 1.1
+    doi: https://doi.org/10.5066/P9W7T0DN
+    license: CC0 1.0 / USGS public domain
+    size_bytes: 2544288
+    sha256: F9198B0FD85EE44145EA3A2C1605F9A8115718FA273B53D66B8229E196D9506A
+    note: Immutable ScienceBase attachment containing Tables 1 through 10.
+  - id: usgs-tracerlpm-v1.1-workbook
+    path: tracerlpm_v1_1/TracerLPM_V_1_1.xlsm
+    title: TracerLPM version 1.1 workbook
+    url: https://www.usgs.gov/software/tracerlpm
+    license: USGS public domain
+    size_bytes: 4363317
+    sha256: 3853611F7D20709F536EC27A58E50FC7F459EEC2E5A40AE6CCEBD07E3D0DB1E1
+    note: Administratively extracted from the official MSI; macros are never executed.
+    upstream_release:
+      retrieved_on: 2026-12-04
+      archive_url: https://ca.water.usgs.gov/modeling-software/TracerLPM/TracerLPM_x64.zip
+      archive_size_bytes: 13306955
+      archive_sha256: 252D0D5C5AFF906A0827FBF755BB8016D221270613FB4DC6740186987F447E4D
+      installer_filename: TracerLPM_x64.msi
+      installer_size_bytes: 14021632
+      installer_sha256: 8DA86F9787472DCF9A5E476530F2AA66DB21BEB89AAB638DC2D42D8634F8567D
+    related_execution_artifact:
+      filename: TracerLPMfunctions_64_v_1.xll
+      size_bytes: 132608
+      sha256: 17C37328D606864754A2F115FEC1CA56A70A06FC05BC5123DEB1A462FC91F9A7
+      repository_status: external
+      note: Exact USGS add-in retained for the publication archive, not the Python package.

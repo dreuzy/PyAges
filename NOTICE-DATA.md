@@ -28,12 +28,16 @@ source repository. Source-specific attribution and restrictions still apply.
 | `data_core/data_tracer/kr85/recharge.csv` | Simplified annual PyAges input function based on published Northern Hemisphere atmospheric 85Kr measurements, with Ahlswede et al. (2013) and Bollhöfer et al. (2019) retained as primary literature references. An openly licensed reference compilation is Kersting et al. (2020), *Atmospheric krypton-85 activity concentrations*, Mendeley Data v1, <https://doi.org/10.17632/p32bmw6rgs.1>. The PyAges annual curve is not asserted to reproduce that compilation record-for-record. | Project redistribution of the PyAges input curve is confirmed. The Kersting et al. reference dataset is CC BY 4.0 and should be cited when reused directly. |
 | `data_core/data_tracer/81Kr/81Kr.yaml` | Ideal normalized decay definition using the 229,000-year half-life and approximate application range documented in IAEA TECDOC 2061, <https://www-pub.iaea.org/MTCD/Publications/PDF/TE-2061web.pdf>. It contains no third-party measurement series. | Scientific constants and project-authored metadata; cite the IAEA source when using the definition. |
 | `data_core/data_tracer/36Cl_ideal/36Cl_ideal.yaml` | Ideal normalized decay definition using the central 301,000-year half-life from Chapter 6 of the IAEA guide *Isotope Methods for Dating Old Groundwater*, <https://www-pub.iaea.org/MTCD/Publications/PDF/Pub1587_web.pdf>. It deliberately excludes site-specific initial-ratio, chloride, and underground-production corrections. | Scientific constants and project-authored metadata; cite the IAEA source and retain the `_ideal` qualification. |
-| Other tracer inputs under `data_core/data_tracer/` (`39Ar`, `Li`, `NO3`, and `SO4`) | Scientific constants, illustrative recharge histories, or literature-derived inputs. Citations and model assumptions are recorded where available in file headers and tracer YAML metadata. | Project redistribution confirmed. These files require scientific-source verification before reuse as authoritative observational datasets. |
+| `data_core/data_tracer/39Ar/39Ar.yaml` | Ideal normalized constant-initial-activity response using the documented argon-39 half-life. | Project-authored scientific metadata; retain the idealized qualification and cite the source recorded in the YAML. |
+| `data_core/data_tracer/Li/` | Project-authored ideal linear-accumulation response with an arbitrary rate of 1 mol/L/year. It is not an observational lithium dataset or a universal water--rock interaction model. | Redistribution confirmed. Retain `qualification: illustrative`; do not present it as a qualified Li age tracer. |
+| `data_core/data_tracer/NO3/` | Inactive legacy placeholder plus unselected chronicle, linear, and sigmoidal candidates. Their spatial provenance and mg/L chemical basis are unresolved. | Redistribution confirmed for preservation. The active definition is incomplete and must not be used or redistributed as an authoritative nitrate input history. |
+| `data_core/data_tracer/SO4/` | Project-authored constant 10 mg/L stable-solute example. A normalized convolution is 10 mg/L for every age distribution. | Redistribution confirmed. Retain the illustrative, non-age-informative qualification; it is not an authoritative sulfate dataset. |
 
 Official source information:
 
 - USGS TracerLPM: <https://www.usgs.gov/software/tracerlpm>
-- USGS software user-rights notice: <https://water.usgs.gov/software/CAP/code/1.0/UserRightsNotice.html>
+- USGS copyright and credits policy: <https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits>
+- USGS attribution guidance: <https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs>
 - NOAA digital-media conditions: <https://sos.noaa.gov/copyright/>
 - NOAA GML combined SF6 record: <https://gml.noaa.gov/hats/combined/SF6.html>
 - Kersting et al. (2020) atmospheric 85Kr compilation: <https://doi.org/10.17632/p32bmw6rgs.1>
@@ -42,6 +46,29 @@ The three working spreadsheets are grouped under `data_core/sources/tracer/`
 and retained in the source repository for provenance and auditability. They are
 not runtime resources and are excluded from built Python distributions; the
 normalized CSV and YAML resources are the packaged inputs used by PyAges.
+
+## USGS national groundwater-age campaign
+
+| Repository material | Source and transformations | Redistribution and attribution |
+| --- | --- | --- |
+| `data_core/sources/usgs/national_groundwater_age_v1_1/DataForNationalGroundwaterAge_1_1.zip` | Immutable USGS ScienceBase attachment *Data for National Groundwater Age*, version 1.1, DOI <https://doi.org/10.5066/P9W7T0DN>. It contains Tables 1 through 10 used by the portable article campaign. | USGS-authored data are public domain in the United States and the ScienceBase item identifies CC0 1.0. Cite the USGS data release and do not imply USGS endorsement. |
+| `data_core/sources/usgs/tracerlpm_v1_1/TracerLPM_V_1_1.xlsm` | Byte-exact official TracerLPM 1.1 workbook extracted from the USGS x64 installer for the campaign's archived tracer histories and definitions. Macros are never executed by the preparation procedure. | The official release page labels TracerLPM public domain. This file is not relicensed under CeCILL 2.1. Retain the TracerLPM and USGS attribution, cite Jurgens, Böhlke, and Eberts (2012), <https://doi.org/10.3133/tm4F3>, and do not imply USGS endorsement. |
+
+The exact SHA-256 values and byte sizes are recorded in
+`data_core/sources/usgs/SOURCES.yaml`. The generated 1,138-case campaign,
+MCMC chains, reports, and machine-specific execution metadata remain external
+artifacts; only the authoritative inputs, portable procedures, compact
+protocols, and tests are versioned in Git.
+
+The article evidence archive may also contain the exact unmodified USGS add-in
+`TracerLPMfunctions_64_v_1.xll` (132,608 bytes; SHA-256
+`17C37328D606864754A2F115FEC1CA56A70A06FC05BC5123DEB1A462FC91F9A7`).
+The USGS manual identifies this add-in as distributed with TracerLPM, and the
+official release page labels the product public domain. The x64 MSI also
+contains Microsoft Visual C++ runtime DLLs; those Microsoft binaries are not
+part of the PyAges repository or publication archive and retain their own
+terms. The XLL rights and static-security review is recorded in
+`docs/reports/tracerlpm_xll_rights_security_audit_2026-12-04.md`.
 
 ## Ploemeur observations
 

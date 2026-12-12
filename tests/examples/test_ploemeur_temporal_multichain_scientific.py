@@ -113,7 +113,7 @@ def _scientific_payload(results_root: Path) -> dict:
         "strategy": "bounds_stratified",
         "max_attempts": 100,
     }
-    assert calibration["pilot"] == {
+    assert calibration["proposal_tuning"] == {
         "enabled": True,
         "nsteps": 2_000,
         "burn_in": 0.50,

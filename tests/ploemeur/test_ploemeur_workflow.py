@@ -89,7 +89,7 @@ def test_single_run_uses_current_mh_configuration_contract(tmp_path):
             "thinning": 1,
             "chains": 4,
             "seed": 12345,
-            "pilot": {"enabled": True, "nsteps": 20},
+            "proposal_tuning": {"enabled": True, "nsteps": 20},
             "diagnostics": {"require_convergence": False},
         },
     )
@@ -126,7 +126,7 @@ def test_single_run_routes_all_managed_mh_stages_and_exports_pool(
             "thinning": 1,
             "chains": 2,
             "seed": 12345,
-            "pilot": {"enabled": True, "nsteps": 20},
+            "proposal_tuning": {"enabled": True, "nsteps": 20},
             "diagnostics": {"require_convergence": False},
         },
     )
@@ -219,7 +219,11 @@ def test_single_run_managed_multichain_smoke_end_to_end(monkeypatch, tmp_path):
             "thinning": 1,
             "chains": 4,
             "seed": 20260908,
-            "pilot": {"enabled": True, "nsteps": 100, "burn_in": 0.5},
+            "proposal_tuning": {
+                "enabled": True,
+                "nsteps": 100,
+                "burn_in": 0.5,
+            },
             "diagnostics": {"require_convergence": False},
         },
     )

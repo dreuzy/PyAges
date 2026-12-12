@@ -1,11 +1,13 @@
-# Response to reviewers — PyAges 1.0.2
+# Response to reviewers — PyAges 1.1
 
-Date: 30 November 2026
+Date: 1 December 2026
 
 <!-- Internal working note, not for submission:
-RC2-M4 remains open. Manuscript base: tracked revision r035
-(PyAges_GMD_revision_1.0.2_tracked_r035.docx; SHA-256
-AAA8A24CC9E75B8C1CFD383C08AC2FC301EAA92E6158FEEEE6D66BF394BFF98C).
+RC2-M4 remains open. Manuscript base: tracked revision r037, prepared from
+r036 (`PyAges_GMD_revision_1.1_tracked_r037.docx`; SHA-256
+`1EC96FED5120887D0DA985C43EE44E874976C90148F9324B3D1996D32B3452B3`).
+PyAges 1.1 is the intended publication release; the repository retains the
+1.0.2 working identity until the response to reviewers has been submitted.
 Final page and line references will be added after the manuscript has
 stabilized. Reviewer comments are reproduced verbatim in blue.
 -->
@@ -26,18 +28,29 @@ the proposed toolkit from those of previous implementations.
 
 ### Response
 
-We revised the Introduction, Sect. 2.2, the Discussion, and Appendix G to
-explain what PyAges adds. The CDF–partial-first-moment formulation
-provides a common treatment of continuous LPMs with contrasting shapes, while
-discrete masses are handled directly. Deterministic calibration and posterior
-sampling call the same forward calculation, and each run records its model and
-numerical settings.
+We revised the Introduction, Sect. 2.2, the Discussion, and Appendix G to state
+more clearly what PyAges contributes. Its CDF–partial-first-moment formulation
+provides a common treatment for continuous LPMs with contrasting shapes, while
+discrete masses are handled directly. Independent calculations qualify the
+forward operator across four classical LPM families. The same interface also
+supports shifted, mixed, and shape-free distributions and can accommodate
+additional LPMs without changing the convolution or inference layers.
 
-Figure 1 and Sect. 2.2 show how users supply tracer data or LPM implementations
-while retaining the same calculation path and diagnostics. Appendix G compares
-the documented scope of PyAges 1.0.2 with PyTracerLab and TracerLPM. PyAges
-builds on established LPM theory and Bayesian sampling; the comparison does
-not claim general superiority over existing software.
+PyAges keeps tracer definitions, LPMs, convolution, and calibration separate.
+Users can add tracer data or LPM implementations, change an inference
+assumption, and run controlled sensitivity analyses without rebuilding the
+rest of the workflow. Deterministic calibration and posterior sampling use the
+same forward calculation, and the settings needed to reproduce each analysis
+are retained.
+
+The software follows the same design principle. General numerical operations
+are delegated to established libraries, principally NumPy and SciPy, while
+PyAges code focuses on tracer and LPM interfaces, convolution, validation, and
+run records. This reduces bespoke numerical code and keeps the package within
+the standard scientific Python stack. Automated tests, independent forward
+calculations, and end-to-end benchmarks provide the corresponding evidence.
+Figure 1 and Sect. 2.2 present this design, while Appendix G places it in
+relation to PyTracerLab and TracerLPM.
 
 ### Manuscript changes and evidence
 
@@ -120,7 +133,7 @@ diagnostic thresholds.
   split-R-hat and ESS evidence.
 - The external matched comparison used the unchanged PyAges posterior target
   and common diagnostics; its starts, seeds, manifests, hashes, raw chains, and
-  failure records are retained in the reproducibility archive.
+  failure records are retained in a separate versioned comparison archive.
 - No DREAM code or dependency was added to PyAges, and no result from the
   canonical 1.0.2 article campaign was replaced.
 
@@ -148,40 +161,27 @@ discussed.
 
 ### Response
 
-We separated the effect of the objective function from the other differences
-between the PyAges and TracerLPM workflows by performing a controlled paired
-sensitivity analysis over all 480
-synthetic EPM and DM cases. Each PyAges case was re-optimized with either the
-sum of absolute relative residuals (relative L1) or the sum of squared relative
-residuals (relative L2), while retaining the same observations, parameter
-bounds, starting points, Powell optimizer, and numerical settings. Both
-branches completed all 480 cases. TracerLPM was not rerun.
+We isolated the effect of the objective function by re-optimizing all 480
+PyAges EPM and DM cases with relative L1 and relative L2. Observations, bounds,
+starting points, the Powell optimizer, and all numerical settings were held
+fixed; TracerLPM was not rerun.
 
-Relative L2 produced a smaller absolute mean-age error in 288 cases, compared
-with 187 for L1 and five ties. The corresponding median errors were 1.79 and
-2.13 yr (Holm-adjusted paired Wilcoxon p = 2.7 x 10^-6). The advantage was
-therefore statistically consistent but modest in magnitude. Recovery of the
-second parameter did not differ clearly between the objectives: 223 cases
-favoured L2, 215 favoured L1, and 42 were ties (p = 0.181).
+Relative L2 gave a smaller mean-age error in 288 cases, compared with 187 for
+L1 and five ties. Median errors were 1.79 and 2.13 yr, respectively
+(Holm-adjusted paired Wilcoxon p = 2.7 × 10⁻⁶). This advantage was modest and
+did not extend to the second parameter, for which the two objectives performed
+similarly (p = 0.181). Using relative L1 also reduced the median
+between-software mean-age difference from 0.514 to 0.322 yr, but did not
+improve recovery of the generating parameters or remove the larger case-level
+discrepancies.
 
-Using the same relative-L1 criterion as TracerLPM reduced the median absolute
-between-software mean-age difference from 0.514 to 0.322 yr. It did not,
-however, improve recovery of the generating parameters or remove the larger
-case-level discrepancies. The objective function therefore explains part of
-the typical difference between the tools, but not all of it. Because the
-historical TracerLPM calculation and the current PyAges analysis remain
-different complete workflows, these results do not support a general ranking
-of either the loss functions or the software.
-
-Boundary solutions were retained in the comparison: 113 for L1, 125 for L2,
-and 135 cases on a bound in either branch. A cross-objective check identified
-six local-minimization exceptions, five in the L1 branch and one in the L2
-branch. They were retained without post-hoc restarts and are reported in the
-supplementary material.
-
-We revised the benchmark methods and results, and added a supplementary table
-and paired-error figure. The full 480-case paired dataset and the six numerical
-exceptions are retained as machine-readable supporting data.
+The objective function therefore explains part, but not all, of the difference
+between PyAges and TracerLPM. Neither objective is uniformly better: relative
+L2 performs slightly better for mean age on average, whereas second-parameter
+recovery and individual cases show no consistent winner. Boundary solutions
+and six local-minimization exceptions were retained and are reported with the
+  complete paired results in Appendix B and the machine-readable
+  reproducibility material.
 
 ### Manuscript changes and evidence
 
@@ -316,6 +316,15 @@ We revised the opening of the field-application section and the Discussion to
 make these complementary purposes explicit and to avoid presenting the field
 examples as additional software competitions.
 
+The USGS dataset proposed in Reviewer 2, Major Comment 4 provides a more direct
+field setting because it contains observations, model structures, and
+published TracerLPM interpretations. We have audited the release and completed
+a staged deterministic study on the strictly compatible cases. The results
+are discussed under RC2-M4. They remain comparisons between conditional
+interpretations, not independent validation of groundwater age, and have not
+been added to the manuscript pending scientific validation of the case
+selection and preprocessing assumptions.
+
 ### Manuscript changes and evidence
 
 - Sect. 4: clarified that Holten is an external comparison with a published
@@ -346,48 +355,35 @@ adequately represents actual measurement and sampling uncertainties.
 
 ### Response
 
-The proportional uncertainty assumption required explicit qualification and a
-sensitivity analysis. We assessed the four Ploemeur
-shifted-exponential calibrations with sigma_i = r |Cobs,i| and r = 0.10, 0.20,
-and 0.30. The observations, model, parameter bounds, uniform priors, forward
-operator, initialization, random seeds, and MCMC settings were otherwise held
-fixed. The canonical 20% chains were reused byte-for-byte, and the 10 and
-30% cases were calculated separately. Derived t50 values and predictions were
-computed from complete posterior rows.
+The proportional uncertainty assumption required both qualification and a
+sensitivity test. PyAges is designed for this type of controlled comparison:
+we changed only the relative-error scale, using sigma_i = r |Cobs,i| with r =
+0.10, 0.20, and 0.30 for the four Ploemeur calibrations. Observations, model,
+bounds, priors, forward calculation, initialization, seeds, and MCMC settings
+were held fixed. This isolates the effect of the error assumption from changes
+in the model or numerical procedure.
 
 The revised manuscript describes 20% as a pragmatic intermediate scale that
 may combine sampling, conditioning, analytical, and model-representation
-uncertainties. It is not presented as a universal instrumental precision, an
-optimal value, or an independently validated estimate of structural error.
-No absolute error floor was applied. The audited observations contain no zero
-concentration, and the minimum positive value is 2.36769 pptv.
+uncertainties. It is not treated as a universal instrumental precision or an
+optimal value. No absolute error floor was applied; the audited observations
+contain no zero concentration.
 
-All 12 posterior ensembles met the prespecified convergence and sampling
-criteria. Across mu, t0, and row-wise t50, the maximum rank-normalized
-split-R-hat was 1.00453, the minimum bulk ESS was 1,526, and the minimum tail
-ESS was 1,483. We distinguish these numerical diagnostics from model-data fit
-and scientific identifiability.
+All 12 posterior ensembles met the convergence criteria (maximum split-R-hat =
+1.00453; minimum bulk and tail ESS = 1,526 and 1,483). At F09, the full-record
+t50 medians were 1.55, 4.18, and 6.48 yr at 10, 20, and 30%, whereas the
+2014–2015 medians were 15.12, 13.29, and 13.59 yr. The full-record calibration
+therefore remained younger, although its absolute age depended on the error
+scale. At F11, the full-record medians remained near 85 yr, but the parameter
+bound and systematic tracer mismatch persisted; the 2014–2015 median decreased
+from 59.37 to 55.80 yr.
 
-The F09 full-record t50 medians were 1.55, 4.18, and 6.48 yr at 10, 20, and
-30%, respectively. At 10%, 44.1% of mu draws and 50.8% of t0 draws were
-within 1% of their lower allowed ranges. The corresponding medians for the
-independently calibrated 2014-2015 window were 15.12, 13.29, and 13.59 yr.
-The full-record calibration therefore remained younger at all three scales,
-but its absolute age and credible interval depended on the assumed error
-scale. In the 2014-2015 calibration, compensating changes in mu and t0 made t50
-more stable than its component parameters. This persistent contrast is
-descriptive and does not demonstrate a time-varying TTD or a causal mechanism.
-
-The F11 full-record t50 medians were 85.59, 85.38, and 85.06 yr. This apparent
-stability did not validate the model: frequent contact of mu with its upper
-bound and the systematic tracer mismatch persisted. The posterior-median
-normalized RMSE values for CFC-11, CFC-12, and CFC-113 decreased as r
-increased, but that decrease is partly mechanical because sigma_i is in the
-denominator. For the 2014-2015 window, the t50 median decreased from 59.37 to
-55.80 yr and the strong negative mu-t0 correlation showed compensation
-between the two parameters. These results reinforce the distinction between
-the stability of a derived quantity, separate parameter identifiability,
-chain convergence, and an adequate tracer fit.
+The sensitivity analysis therefore preserves the main contrasts while showing
+which numerical values depend on the assumed uncertainty. It also demonstrates
+why the configurable PyAges workflow is useful: one assumption can be varied
+without changing the rest of the inference problem. Convergence, stability of
+a derived age, parameter identifiability, and tracer fit nevertheless remain
+separate questions.
 
 ### Manuscript changes and evidence
 
@@ -451,7 +447,7 @@ structure.
 ## Reviewer 1 — Minor comments
 
 The official requests are reproduced verbatim in blue. All 13 minor comments
-are closed in tracked revision r035. For Minor Comment 7, the authors retained
+are closed in tracked revision r037. For Minor Comment 7, the authors retained
 the current Figure 1 together with the more detailed explanation in Sect. 2.2
 rather than expanding the figure into a software-architecture diagram.
 
@@ -658,38 +654,51 @@ software landscape.
 
 ### Response
 
-As described in our response to Reviewer 1, Major Comment 1, Appendix G now
-compares the documented scope of PyAges 1.0.2, PyTracerLab 0.2.9, and
-TracerLPM 1.1.0. Table G1 covers tracer and LPM support, numerical methods,
-calibration, extension, reproducibility, and published verification. The
-comparison is version-specific; we did not perform a direct
+Appendix G now compares the documented scope of the PyAges 1.1 publication
+target, PyTracerLab 0.2.9, and TracerLPM 1.1.0. Table G1 covers their tracer and
+LPM support, numerical methods, calibration, extension, reproducibility, and
+verification or demonstration evidence. We did not run a direct
 PyAges–PyTracerLab performance test.
 
-The current PyAges 1.0.2 source contains 19 registered LPM definitions,
-whereas the frozen article campaign used 12. The independent forward
-qualification covers four classical families. Tracer and LPM extensions use
-the same convolution and calibration interfaces, and each run retains its
-configuration and provider information.
+PyTracerLab provides a graphical interface and a wider choice of samplers. Its
+demonstrations are reported in the cited SSRN preprint, which had not been peer
+reviewed when we prepared the revision. Statements about release 0.2.9 are
+therefore based on the versioned package and documentation. The table lists
+DREAM as an available method, but does not take its presence as evidence of
+greater sampling efficiency.
 
-Table G1 also records a design choice specific to PyAges. Generic numerical
-operations are delegated to SciPy, while PyAges code implements tracer/LPM
-interfaces, convolution, validation, and run records. This limits the numerical
-code maintained within the package. We report the choice without ranking the
-long-term maintainability of the three tools.
+Our separate DREAMzs–MH comparison, described in the response to Reviewer 1,
+Major Comment 2, found no DREAMzs advantage for the low-dimensional PyAges
+cases tested. This was not a test of the DREAM implementation in PyTracerLab.
+
+TracerLPM is an established USGS release with a documented Excel/Solver
+workflow. Its approach to extension and reproducible batch analyses differs
+from that of PyAges, but the comparison does not rank the scientific validity
+or future maintenance of the tools.
+
+The PyAges entries in Table G1 are supported by the evidence assembled for this
+study. Its forward calculation was checked independently in 270 cases and then
+used in the 480 paired inversions, the sensitivity analyses, and the field
+examples. The source, configurations, tests, and numerical outputs are
+versioned and archived. PyAges also delegates general numerical operations to
+NumPy and SciPy, leaving its own code to handle tracer and LPM interfaces,
+convolution, validation, and run records.
 
 ### Manuscript changes and evidence
 
-- The comparison uses the versioned package and documentation for each tool;
-  the PyTracerLab preprint supports its architecture and examples but does not
-  establish release-specific claims on its own.
+- The PyTracerLab preprint supports its architecture and examples, but it was
+  not peer reviewed and is not used alone for release-specific claims.
 - Appendix G and Table G1 separate feature availability from scientific
   qualification. They also distinguish the 19 LPM definitions in the current
   source from the 12 used in the frozen article campaign.
-- The Introduction and Sect. 5.3 connect the design choices to the 270 forward
-  cases, 480 paired inversions, L1/L2 analysis, and Bayesian and field examples.
-- Sect. 4.1 states the tracer assumptions used at Holten. The 1.0.2 boundary is
-  unchanged: normalized `81Kr` and `36Cl_ideal` remain Unreleased and are not
-  listed as 1.0.2 capabilities.
+- The availability of DREAM is reported as a feature, not as evidence of
+  higher efficiency. The separate DREAMzs comparison is discussed under
+  Reviewer 1, Major Comment 2, and is not attributed to PyTracerLab.
+- The Introduction and Sect. 5.3 connect the design choices to the numerical
+  qualification and archived analyses reported in the manuscript.
+- Sect. 4.1 states the tracer assumptions used at Holten. The working-source
+  boundary is unchanged: normalized `81Kr` and `36Cl_ideal` remain Unreleased
+  and are not listed in Table G1 as capabilities of the 1.1 publication target.
 
 ## Reviewer 2 — Major comment 2: numerical verification and demonstrated added value
 
@@ -722,16 +731,17 @@ LPM families and several grid refinements, including cases with concentrations
 close to zero. It does not test computational speed. The
 CDF–partial-first-moment formulation computes continuous interval
 contributions from probability mass and first moment, while discrete masses
-are evaluated directly. This provides one calculation path for LPMs with
-contrasting shapes instead of requiring a separate numerical treatment for
-each case.
+are evaluated directly. Continuous LPMs with contrasting shapes are thus
+evaluated through one calculation path rather than separate numerical
+treatments for each case.
 
-The practical evidence is narrower than a general performance claim. The
-L1/L2 and observational-uncertainty analyses retain the same forward
+The L1/L2 and observational-uncertainty analyses retain the same forward
 calculation while changing one modeling choice. Differences between those
-analyses can therefore be attributed more directly to that choice. We revised
-the manuscript to distinguish this demonstrated use from untested claims about
-computational cost or general software superiority.
+analyses can therefore be attributed more directly to that choice. These
+results establish numerical consistency and support controlled sensitivity
+analysis; they do not establish a general performance advantage. We revised
+the manuscript accordingly and make no claim about computational cost that was
+not tested.
 
 ### Manuscript changes and evidence
 
@@ -839,47 +849,69 @@ than independent age measurements.
 
 </div>
 
-### Provisional response — USGS source audit in progress
+### Provisional response — USGS audit and staged deterministic study
 
-A broader evaluation could strengthen the assessment of the software's
-applicability and reveal difficult or unsuccessful cases. The published
-TracerLPM interpretations in the proposed USGS release are conditional
-benchmark interpretations, not independent measurements of groundwater age.
+We retrieved and audited the USGS release proposed by the reviewer. It contains
+1,282 records for 1,279 distinct SampleIDs. The reported TracerLPM ages and
+model outputs are conditional interpretations, not independent measurements of
+groundwater age. Tracer corrections, parameter bounds, preprocessing, and the
+historical objective must therefore be considered before comparing results.
 
-We are auditing the USGS release before deciding whether a scientifically
-comparable PyAges reanalysis is possible. The audit checks the source tables,
-units, tracer corrections, uncertainty information, and model assumptions
-against the capabilities of PyAges 1.0.2. No site subset or pilot result is
-reported in the present revision. Any calculation will be limited to cases
-whose inputs and preprocessing can be reconstructed from the published
-material, and a broader campaign will require a separate author decision.
+A staged deterministic study was completed on the cases whose direct
+calculation could be reconstructed without changing PyAges production code.
+It comprised 76 direct calculations at the published parameters, 62 local
+optimizations, and 34 broader multi-start controls. Direct agreement was common
+but not universal: 64 of 76 cases were within 0.25 observation-error RMS of the
+published predictions, whereas seven exceeded one observation-error RMS. The
+local optimizations converged in 59 of 62 cases, but ten showed large parameter
+displacements and eleven approached a bound. Of the 32 robust controls that
+completed within the time limit, twelve showed substantial disagreement among
+optimizers. Difficult and unsuccessful cases were retained.
 
-The audit also guards against treating a derived age as an independent
-observation or selecting only compatible sites. If a pilot is justified, it
-will include a difficult or unsuccessful case and will report convergence,
-model–data agreement, identifiability, and computational cost separately.
+Across all 34 selected robust cases, including the two controls that reached
+the time limit, the search had already found a lower value of the reconstructed
+PyAges objective than at the published parameter point; in 27 cases it was at
+least ten times lower. This does not show that the historical TracerLPM Solver
+missed its own optimum: the exact historical objective, bounds, tolerances, and
+some preprocessing conventions are not fully archived, and the two forward
+calculations are not numerically identical for every tracer. The defensible
+conclusion is that a lower valley was found for the reconstructed PyAges
+problem.
+
+Four extended diagnostic MCMC cases confirmed that numerical convergence and
+global exploration are separate questions. Two met the prespecified numerical
+criteria, although one converged only within one of the detected valleys; two
+remained non-converged after 20,000 transitions per chain. These cases are not
+a representative sample of US aquifers and do not support a national
+validation or a uniform MCMC campaign. The current result is therefore an
+audit extension, not a completed field-validation campaign. A broader analysis
+requires author validation of the hydrogeological strata, tracer corrections,
+bounds, and unsupported model conventions.
 
 ### Manuscript changes and evidence
 
-- No USGS result or broader-campaign conclusion has been inserted while the
-  source and compatibility audit is in progress.
+- No USGS result or broader-campaign conclusion has been inserted in the
+  manuscript while the scientific scope and preprocessing assumptions remain
+  under author review.
 - The manuscript presents Holten and Ploemeur as complementary benchmarks and
   demonstrations rather than comprehensive validation across field settings.
-- A staged audit and pilot specification records the source, compatibility,
-  selection, and decision gates.
-- No production code, canonical campaign output, MCMC chain, release, or tag
-  was changed for this comment.
+- The isolated study records source files, compatibility decisions, case
+  selection, configurations, deterministic results, diagnostic chains, and
+  unsuccessful cases without modifying the canonical article campaign.
+- No production code, canonical campaign output, release, or tag was changed
+  for this comment.
 
 <!-- Internal decision required before submission:
-RC2-M4 remains open pending the source-audit report. The authors must validate
-any representative subset and preprocessing assumption before authorizing a
-pilot or later campaign. Do not promise agreement with the USGS
-interpretations, an applicability range, a cost result, or a campaign outcome.
+RC2-M4 remains open pending author validation of the hydrogeological
+stratification, preprocessing assumptions, and the scope of any result to be
+reported. Do not present the current deterministic set as representative, do
+not describe the published interpretations as ground truth, and do not infer a
+national applicability range or general sampler performance.
 -->
 
 ## Reviewer 2 — Minor comments
 
-The three corrections below are already present in tracked revision r035. The
+The three corrections below are already present in tracked revision r037. The
 official comments are reproduced verbatim in blue.
 
 ### Minor comment 1 — missing `t0` symbols in Table 4

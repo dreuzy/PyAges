@@ -63,7 +63,7 @@ def test_synthetic_example_multichain_recovers_known_parameters(
     }
     assert (mh["nsteps"], mh["burn_in"], mh["thinning"]) == (4_000, 0.25, 1)
     assert (mh["chains"], mh["seed"]) == (4, 20260831)
-    assert mh["pilot"]["nsteps"] == 1_500
+    assert mh["proposal_tuning"]["nsteps"] == 1_500
     assert mh["diagnostics"] == {
         "max_rhat": 1.01,
         "min_bulk_ess": 300,

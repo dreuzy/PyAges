@@ -21,6 +21,8 @@ pyages run examples/templates/quickstart_temporal.yaml
 python -m scripts.qualification.run_system_check
 python -m scripts.qualification.run_system_check --params configs/system_check.yaml
 python -m scripts.qualification.run_calibration_benchmark
+python -m scripts.qualification.benchmark_shifted_exponential_discretization
+python -m scripts.qualification.independent_shifted_exponential_grid
 python -m scripts.maintenance.benchmark_model_space
 ```
 
@@ -48,6 +50,23 @@ Results are written under the configured results root. By default:
 ```
 
 You can override this with `PYAGES_RESULTS_DIR` (see the root `README.md`).
+
+### Local artifacts
+
+For new temporary work, group outputs under the Git-ignored `.artifacts/`
+directory. Use a short task name or date below the relevant directory:
+
+- `.artifacts/build/` for package builds and test installations.
+- `.artifacts/docs/` for local Sphinx builds and link checks.
+- `.artifacts/qualification/` for temporary test and qualification outputs.
+- `.artifacts/experiments/` for exploratory runs.
+- `.artifacts/scratch/` for other temporary files.
+
+Use the output option provided by the command when choosing one of these
+paths. Remove temporary builds, caches, and test environments when their
+checks are complete. Preserve outputs that support a published result in a
+versioned scientific archive with a manifest and checksums, as described in
+the [article reproducibility guide](https://github.com/dreuzy/PyAges/blob/main/article/README.md).
 
 ## Script overview
 
@@ -127,20 +146,116 @@ checks the ZIP sidecar, `CHECKSUMS.sha256`, complete member inventory, nested
 result-manifest hashes, and qualified multi-chain status. See
 `docs/dev/releasing.md` for the full commands and archive contract.
 
+### USGS adaptive-tempering qualification
+
+The USGS tempering scripts are release-qualification tools, not an implicit
+runtime path. Install the optional backend in an isolated environment before
+using them; the qualified constraint selects pyPESTO 0.8.0:
+
+```powershell
+python -m venv ..\pyages-runs\venv-tempering
+..\pyages-runs\venv-tempering\Scripts\python -m pip install --upgrade -r install\bootstrap-constraints.txt
+..\pyages-runs\venv-tempering\Scripts\python -m pip install -c install\constraints.txt -e ".[dev,tempering]"
+```
+
+`scripts.qualification.run_usgs_tempered_campaign` creates the full,
+restartable qualification campaign. Monitor it with
+`scripts.qualification.monitor_usgs_tempered_campaign`; pass `--recover` only
+when a documented recovery of interrupted work is intended. The supervisor is
+available for a separately configured detached launch.
+
+After the full campaign, `run_usgs_tempered_ess_extension` can extend selected
+cases in stages and stops a case as soon as it passes the USGS gates. Its
+default `ess_extension` plan contains the original seven difficult cases;
+`--plan-set priority_a` selects the separately recorded 16-case priority set.
+The registered recovery workflow additionally exposes `recovery_likely`,
+`recovery_pilot`, `recovery_accessible`, the promoted production set, and the
+final bounded `recovery_hard` set. Their selection and stopping rules are
+recorded in `docs/reports/usgs_remaining_42_recovery_campaign_2026-12-07.md`
+and `docs/reports/usgs_hard_remaining_campaign_2026-12-08.md`.
+The plan is an explicit CLI choice and is frozen in the output protocol. A
+portable Windows launcher is provided:
+
+```powershell
+.\scripts\qualification\launch_usgs_tempered_ess_extension.ps1 `
+  -Python ..\pyages-runs\venv-tempering\Scripts\python.exe `
+  -Campaign ..\pyages-runs\usgs-tempered-full `
+  -Source ..\pyages-runs\usgs-prepared-source `
+  -Output ..\pyages-runs\usgs-tempered-extension `
+  -Workers 8 `
+  -PlanSet ess_extension
+```
+
+The `launch_usgs_tempered_priority_a.ps1` wrapper fixes `priority_a` and uses
+six workers by default. Both launchers require all paths as arguments and write
+their PID and log locations to `launcher.json`; they contain no machine-local
+paths.
+
+For a complete recalculation, use the global qualified-campaign orchestrator
+instead of launching those stages by hand. It first runs or resumes the
+ordinary 1,138-case USGS campaign and generates its audit, then runs the common
+233-case tempering campaign, applies every registered per-case escalation in
+order, skips cases that already pass, and performs the registered warm restart
+for `HPAQPAS1-71__L1163` only when necessary. It succeeds only when the complete
+705-case posterior cohort meets the 1.10/100/100 gates:
+
+```powershell
+.\scripts\qualification\launch_usgs_qualified_campaign.ps1 `
+  -Python ..\pyages-runs\venv-tempering\Scripts\python.exe `
+  -Source ..\pyages-runs\usgs-prepared-source `
+  -RecentMh ..\pyages-runs\usgs-mh-proposals\case_candidate_summary.csv `
+  -Output ..\pyages-runs\usgs-qualified `
+  -Workers 8 `
+  -RunStandard
+```
+
+The generated ordinary audit is written to `standard_case_audit.csv`. To reuse
+an already audited ordinary campaign, omit `-RunStandard` and pass
+`-Audit <case_analysis_complete.csv>` instead. The output also contains
+`registered_case_routes.json` with the full escalation parameters for each of
+the 235 initially unqualified cases, one subdirectory per numerical rescue
+stage, `case_status.csv`, and a terminal `COMPLETE.marker` only after 705/705
+qualification. Repeating the same command resumes compatible partial stages.
+With an existing audit, add `-PlanOnly` to validate inputs and materialize the
+complete workflow without starting numerical work.
+
+The post-processing tools each write a deterministic Markdown analysis beside
+the campaign evidence:
+
+- `python -m scripts.qualification.analyze_usgs_tempering_effect --campaign
+  <full-campaign>` compares tempered diagnostics with the recorded ordinary-MH
+  baseline.
+- `python -m scripts.qualification.analyze_usgs_rerun_candidates --campaign
+  <full-campaign> --extension <extension>` prioritizes unresolved cases before
+  any further computation.
+- `python -m scripts.qualification.analyze_usgs_tempered_ess_extension
+  --original <full-campaign> --extension <extension>` compares the staged
+  extensions with their original results.
+
+These campaign scripts are distinct from the library fallback documented in
+`docs/user-guide/mcmc-strategies.md`: the fallback remains disabled unless the
+user explicitly sets `tempered_fallback.enabled: true`.
+
 ### Complete article reproduction
+
+See the
+[article-simulation reference](../docs/reference/article-simulations.md)
+for the campaign runners, robustness experiments, post-processing tools, and
+audits.
 
 Use an output directory outside the repository:
 
 ```powershell
 $env:PYTHONNOUSERSITE = "1"
-python -m scripts.article.reproduce_article preflight --output C:\pyages-runs\article-1.0.2
-python -m scripts.article.reproduce_article run --output C:\pyages-runs\article-1.0.2 --workers 6
-python -m scripts.article.reproduce_article validate --output C:\pyages-runs\article-1.0.2
+python -m scripts.article.reproduce_article preflight --output ..\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate --tracerlpm-config validation\tracerlpm\config\runner-config.article.local.yaml --dream-archive external\dream\dream-evidence.zip
+python -m scripts.article.reproduce_article run --output ..\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate --tracerlpm-config validation\tracerlpm\config\runner-config.article.local.yaml --dream-archive external\dream\dream-evidence.zip --workers 6
+python -m scripts.article.reproduce_article validate --output ..\pyages-runs\article-1.1 --profile publication-1.1 --identity pretag-candidate
 ```
 
 The workflow covers the independent forward cases, paired TracerLPM/Excel
-robustness campaign, shifted-exponential, Holten and Ploemeur campaigns,
-physical-IG conditioning, publication package, and hash-validated core archive.
+robustness campaign, the 1,138-case USGS/TracerLPM groundwater-age database,
+shifted-exponential, Holten and Ploemeur campaigns, physical-IG conditioning,
+publication package, and hash-validated core archive.
 The Holten--Dirichlet prior-sensitivity case is included as a distinct robustness
 stage. `resume` reuses validated stages and individual chain/shard
 outputs. `validate` checks the fresh campaign manifest, expected stage files,
@@ -149,20 +264,41 @@ package hashes, and archive hashes. Canonical runs require a clean Git worktree;
 
 The canonical preflight also requires the direct versions recorded in
 `install/environment.yml`, an installed PyAges version matching the source,
-the exact annotated tag `1.0.2` at `HEAD`, and a disabled Python user-site. Keep
-`PYTHONNOUSERSITE=1` set for direct commands; both Windows wrappers set it
-automatically. `--allow-untagged` is development only.
+the identity-appropriate source tag when one is required, and a disabled
+Python user-site. Keep `PYTHONNOUSERSITE=1` set for direct commands; both
+Windows wrappers set it automatically. `--allow-untagged` is development only.
+The complete `publication-1.1` profile additionally requires Windows, Excel
+desktop 64-bit with Solver, .NET 8, the separately supplied qualified TracerLPM
+workbook and XLL, and the frozen DREAM archive. Start from
+`validation/tracerlpm/config/runner-config.article.example.yaml`; the preflight
+checks all three external files before long-running stages start.
+
+For a machine-to-machine transfer, create a code-free dependency kit and then
+bootstrap the matching checkout:
+
+```powershell
+.\scripts\windows\prepare_article_transfer.ps1 `
+  -DreamArchive <dream-archive> -OutputDirectory <kit-dir> `
+  -ZipOutput <kit.zip>
+.\scripts\windows\bootstrap_article_machine.ps1 `
+  -AssetsPath <kit.zip> -CampaignDirectory <campaign-dir>
+```
+
+The kit builder validates all external hashes before copying. The bootstrap
+checks repository-contract hashes, creates the pinned Conda environment, loads
+the copied assets, runs the functional TracerLPM smoke and stops after the full
+preflight; it never starts the long article stages.
 
 The published `1.0` archive uses version DOI `10.5281/zenodo.22150863`. Its
 final uploadable bundle can be reproduced from the validated campaign with:
 
 ```powershell
 python -m scripts.release.build_zenodo_bundle `
-  --archive C:\pyages-runs\article-1.0-gmd-archive `
-  --output C:\pyages-runs\pyages-1.0-zenodo `
-  --zip-output C:\pyages-runs\pyages-1.0-zenodo.zip `
-  --tracerlpm-workbook C:\TracerLPM-Test\working\TracerLPM_V_1_0_FourTracers_v17.xlsm `
-  --tracerlpm-xll C:\Users\dreuzy\AppData\Roaming\Microsoft\AddIns\TracerLPMfunctions_64_v_1.xll `
+  --archive ..\pyages-runs\article-1.0-gmd-archive `
+  --output ..\pyages-runs\pyages-1.0-zenodo `
+  --zip-output ..\pyages-runs\pyages-1.0-zenodo.zip `
+  --tracerlpm-workbook external\tracerlpm\TracerLPM_V_1_0_FourTracers_v17.xlsm `
+  --tracerlpm-xll external\tracerlpm\TracerLPMfunctions_64_v_1.xll `
   --doi 10.5281/zenodo.22150863
 ```
 
@@ -187,6 +323,25 @@ must remain unchanged.
   Lightweight end-to-end sanity check (LPM generation, tracers, and plotting).
 - `scripts.qualification.run_calibration_benchmark`
   Compare Metropolis-Hastings and forward-uncertainty quantification runs.
+- `scripts.qualification.benchmark_shifted_exponential_discretization`
+  Production-backed benchmark comparing CDF–partial-first-moment convolution,
+  adaptive quadrature, and fixed Simpson grids while varying
+  shifted-exponential scale and position. It is the main benchmark, writes to
+  `results/shifted_exponential_discretization/` by default, and produces a
+  reproducible report, CSV evidence, and publication-size figures. For release
+  evidence, pass a new external `--output` directory; the runner refuses a
+  non-empty target and publishes the completed directory atomically.
+  The executable module remains the compatibility facade; its implementation
+  is distributed under `scripts/qualification/shifted_discretization/` into
+  configuration, numerical primitives, experiment cases, timing and Simpson
+  convergence, plotting, reporting, and provenance modules. Its
+  [architecture, numerical conventions, configuration fields, table schemas,
+  and extension rules](../docs/reference/shifted-discretization.md) are
+  documented beside the implementation.
+- `scripts.qualification.independent_shifted_exponential_grid`
+  Small equation-level cross-check that deliberately imports no PyAges code.
+  Its default output remains the retained reviewer-reserve evidence directory;
+  use `--output` for an isolated development run.
 
 Windows-only wrappers are grouped under `scripts/windows/`. The core entry
 point is `reproduce_article.bat OUTPUT_DIRECTORY`; per-campaign wrappers remain
@@ -301,6 +456,11 @@ validate the installation with `pyages check`.
   - Results under:
     `<results_root>/test_calib_comp/<timestamp>/prec_<error>/<tracers>/<lpm>/<case>/`
   - Benchmark results comparing MH and FUQ runs (plots + tables).
+- `scripts.qualification.benchmark_shifted_exponential_discretization`
+  - Results under: `results/shifted_exponential_discretization/` by default.
+  - `REPORT.md`, CSV/JSON evidence, a provenance manifest, and PDF/PNG figures.
+  - The output directory must be new or empty; use an external campaign path
+    for candidate evidence.
 
 ## Troubleshooting
 

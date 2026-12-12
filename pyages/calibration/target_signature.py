@@ -318,6 +318,8 @@ def _grid_settings_signature(settings: object) -> tuple[tuple[str, str | int], .
             raise ValueError(f"convolution setting {name!r} must not be boolean")
         if isinstance(value, int):
             signature.append((name, value))
+        elif isinstance(value, str):
+            signature.append((name, value))
         else:
             signature.append(
                 (

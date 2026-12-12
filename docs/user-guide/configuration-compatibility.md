@@ -1,6 +1,6 @@
 # Updating older configurations and API calls
 
-PyAges 1.0.2 deliberately has one configuration vocabulary and one managed
+PyAges 1.1.0rc3 deliberately has one configuration vocabulary and one managed
 Metropolis--Hastings (MH) execution path. It does not silently translate a
 1.x file: an unknown section or an old field now produces an error before a
 scientific calculation starts.
@@ -14,12 +14,12 @@ choice visible enough to review.
 Keep the original configuration, result directory, PyAges version, and Git
 commit together. Migrate a copy and write new results to a new directory. An
 old posterior is evidence from the old configuration; it must not be relabelled
-as a new 1.0.2 result.
+as a new 1.1.0rc3 result.
 
 You can identify the old syntax from the beginning of the YAML file:
 
 - `schema_version: 2` means the intermediate development schema that preceded
-  the current 1.0.2 contract; it was not a separate supported release;
+  the current 1.1.0rc3 contract; it was not a separate supported release;
 - no `schema_version` means the older, workflow-specific 1.x layout;
 - `schema_version: 3` is already the current PyAges layout.
 
@@ -30,7 +30,7 @@ to be reviewed by a person.
 
 ## A safe migration procedure
 
-1. Create a fresh 1.0.2 example beside the study:
+1. Create a fresh 1.1.0rc3 example beside the study:
 
    ```bash
    pyages new config migration-schema2
@@ -97,7 +97,7 @@ name instead of choosing one value arbitrarily.
 
 The intermediate schema-2 implementation treated one chain as the absence of a
 `multichain` block and several chains as a separate optional engine. PyAges
-1.0.2 uses one block for every positive chain count.
+1.1.0rc3 uses one block for every positive chain count.
 
 For example, this schema-2 fragment:
 
@@ -139,7 +139,7 @@ calibration:
     display_traj: false
     initialization:
       strategy: bounds_stratified
-    pilot:
+    proposal_tuning:
       enabled: true
       nsteps: 2000
       burn_in: 0.5
@@ -151,20 +151,25 @@ Apply these rules:
 
 - without an enabled old `multichain` block, set `chains: 1` and keep the old
   top-level `seed`;
-- with an enabled old block, move its `chains`, `initialization`, `pilot`, and
-  `diagnostics` directly below `metropolis_hastings`;
+- with an enabled old block, move its `chains`, `initialization`, and
+  `diagnostics` directly below `metropolis_hastings`, and move its `pilot`
+  settings to `proposal_tuning`;
 - rename `multichain.master_seed` to `seed`. This was the effective seed of an
   old multi-chain run; the sibling one-chain seed was not used;
-- rename `pilot.nstep` to `pilot.nsteps`;
+- rename the old `pilot.nstep` to `proposal_tuning.nsteps`;
 - remove `multichain.enabled`. The positive `chains` value now states the whole
   choice;
 - remove `monitor`. `display_traj` requests a trajectory figure for each
   production chain; low-level in-memory recording is not a YAML workflow
   option;
 - if an old schema-2 multi-chain block relied on the pilot default, write
-  `pilot.enabled: true` explicitly. The current default is `false`;
+  `proposal_tuning.enabled: true` explicitly. The current default is `false`;
 - an old block with `multichain.enabled: false` was a one-chain run. Migrate it
   as `chains: 1` and discard the inactive nested multi-chain settings.
+
+The current `metropolis_hastings` schema deliberately does not accept `pilot`
+as an alias. Using only `proposal_tuning` prevents an obsolete block from being
+silently ignored and makes its numerical purpose visible in every new file.
 
 The only supported initialization strategies are `bounds_stratified`,
 `prior_sample`, and `explicit`. The default is `bounds_stratified` for every
@@ -293,7 +298,7 @@ recorded `seed`.
 
 A migrated file is not guaranteed to reproduce the exact schema-2 MH
 trajectory.
-PyAges 1.0.2 derives a production seed for chain 1 through the same seed plan as
+PyAges 1.1.0rc3 derives a production seed for chain 1 through the same seed plan as
 all other chains, and `bounds_stratified` is now also the one-chain default.
 
 If an exact initial state matters, declare it explicitly:
@@ -316,7 +321,7 @@ deliberately changed stochastic execution contract.
 - The file starts with `schema_version: 3` and an explicit `workflow.kind`.
 - No old and new section names are mixed.
 - Every relative path resolves from the YAML directory.
-- `chains`, `seed`, initialization, pilot, and diagnostics are explicit enough
+- `chains`, `seed`, initialization, proposal tuning, and diagnostics are explicit enough
   for the study.
 - A temporal study explicitly states `prior_option`.
 - All LPM parameter files use `calibration_range`, not `bounds`.

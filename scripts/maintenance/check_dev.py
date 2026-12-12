@@ -2,7 +2,7 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Run the documented quick or full local contributor checks."""
+"""Run documented quick, full, or cross-machine portability checks."""
 
 from __future__ import annotations
 
@@ -85,6 +85,40 @@ FULL_ONLY_STEPS = (
     ),
 )
 
+PORTABILITY_STEPS = (
+    CheckStep("Dependency consistency", (sys.executable, "-m", "pip", "check")),
+    CheckStep(
+        "Exact qualified environment",
+        (
+            sys.executable,
+            "-m",
+            "scripts.maintenance.check_project_metadata",
+            "--check-installed",
+            "--extra",
+            "dev",
+            "--extra",
+            "docs",
+            "--extra",
+            "examples",
+            "--extra",
+            "tempering",
+            "--require-qualified-versions",
+        ),
+    ),
+    *QUICK_STEPS[2:],
+    *FULL_ONLY_STEPS,
+    CheckStep(
+        "TracerLPM benchmark contracts",
+        (
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "validation/tracerlpm/benchmark/tests",
+        ),
+    ),
+)
+
 
 def steps_for(profile: str) -> tuple[CheckStep, ...]:
     """Return the ordered steps belonging to one documented profile."""
@@ -92,6 +126,8 @@ def steps_for(profile: str) -> tuple[CheckStep, ...]:
         return QUICK_STEPS
     if profile == "full":
         return QUICK_STEPS + FULL_ONLY_STEPS
+    if profile == "portability":
+        return PORTABILITY_STEPS
     raise ValueError(f"unknown developer-check profile: {profile}")
 
 
@@ -117,8 +153,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "profile",
-        choices=("quick", "full"),
-        help="quick checks static contracts; full also runs inventory, tests, and docs",
+        choices=("quick", "full", "portability"),
+        help=(
+            "quick checks static contracts; full adds tests and docs; portability "
+            "requires every qualified optional dependency and TracerLPM contracts"
+        ),
     )
     args = parser.parse_args(argv)
     return run_checks(steps_for(args.profile))
