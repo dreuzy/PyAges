@@ -20,6 +20,7 @@ from scripts.article.usgs.build_case_catalog import (
     _index_markdown,
     _interactive_3d_markup,
     _load_interactive_payloads,
+    _methodology_markdown,
     _public_unavailable_ledger,
 )
 from scripts.article.usgs.validate_article_evidence import DEFAULT_CATALOG
@@ -167,6 +168,32 @@ def test_catalog_index_registers_only_summary_pages_in_the_toctree() -> None:
     assert "\nexcluded\n" in index
     assert "cases/CASE-1" not in index
     assert "cases/CASE-2" not in index
+
+
+def test_catalog_pages_identify_the_three_jurgens_sources_and_case_flow() -> None:
+    records = [
+        {
+            "candidate_key": "CASE-1",
+            "identity": {"n_free_parameters": 1},
+            "mcmc": {"qualified": True},
+        }
+    ]
+
+    index = _index_markdown(records, "2026-12-07", 0, 238)
+    methodology = _methodology_markdown()
+
+    for doi in (
+        "10.5066/P9W7T0DN",
+        "10.1038/s43247-022-00473-y",
+        "10.3133/tm4F3",
+    ):
+        assert doi in index
+        assert doi in methodology
+    assert "1,282 rows in Table 4" in methodology
+    assert "1,279 candidate cases" in methodology
+    assert "1,138 prepared reference calculations" in methodology
+    assert "705 enter the standard posterior campaign" in methodology
+    assert "195" in methodology
 
 
 def test_case_study_landing_registers_one_page_per_dimension() -> None:

@@ -10,6 +10,35 @@ hundreds of web pages. It covers the deterministic comparison of all
 for 705 cases, and the eligibility analysis for the
 238 unavailable individual targets.
 
+## Upstream USGS sources
+
+The source database, its scientific interpretation and the software used
+to produce the archived model results are three distinct USGS references:
+
+- **National data release (source tables):** Jurgens, B. C., Musgrove, M.,
+  McAdoo, M. A., McMahon, P. B., and Faulkner, K. E. (2022), *Data for
+  Distribution of Groundwater Age in Aquifers Used for Public Supply in
+  the Continental United States, 2004–2017 (Version 1.1: June 2022)*,
+  U.S. Geological Survey data release,
+  [doi:10.5066/P9W7T0DN](https://doi.org/10.5066/P9W7T0DN).
+- **Associated scientific article:** Jurgens, B. C., Faulkner, K. E.,
+  McMahon, P. B., Hunt, A. G., Casile, G. C., Young, M. B., and Belitz, K.
+  (2022), “Over a third of groundwater in USA public-supply aquifers is
+  Anthropocene-age and susceptible to surface contamination,”
+  *Communications Earth & Environment*, 3, 153,
+  [doi:10.1038/s43247-022-00473-y](https://doi.org/10.1038/s43247-022-00473-y).
+- **TracerLPM software and model conventions:** Jurgens, B. C., Böhlke,
+  J. K., and Eberts, S. M. (2012), *TracerLPM (Version 1): An Excel
+  workbook for interpreting groundwater age distributions from
+  environmental tracer data*, USGS Techniques and Methods 4-F3,
+  [doi:10.3133/tm4F3](https://doi.org/10.3133/tm4F3).
+
+PyAges uses the version 1.1 data-release tables as the source of the
+archived observations, fitted parameters and modeled tracer values. The
+journal article supplies the national scientific context; it is not the
+machine-readable input. The TracerLPM workbook and manual supply tracer
+histories and model conventions; they are not a second observation database.
+
 Case-level values remain available as compact CSV and complete JSON Lines
 downloads. Raw chains, logs and numerical configurations belong in the
 versioned reproduction archive rather than in Read the Docs.

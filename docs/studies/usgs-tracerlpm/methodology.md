@@ -4,10 +4,26 @@
 
 ## Population and eligibility
 
-The source population contains 1,138 reference calculations. Eligibility
-is decided before optimization: 900 calculations define an individual
-forward target and 238 do not. The latter remain in a separate ledger so
-that the published denominators cannot silently change.
+The immutable USGS data release contains 1,282 rows in Table 4
+(`LPM_ModOut`). PyAges groups the rows marked `Multiple dates and tracers`
+by sample identifier, producing 1,279 candidate cases. It then excludes
+141 BMM/helium-4 cases whose archived output semantics are unresolved,
+leaving 1,138 prepared reference calculations and 164 deduplicated tracer
+histories.
+
+Eligibility is decided before optimization: 900 of the 1,138 prepared
+calculations define an individual forward target and 238 do not. Of the
+900 evaluable targets, 705 enter the standard posterior campaign and 195
+require explicit historical-compatibility conventions for deterministic
+replay. The 238 unavailable targets and 141 preparation exclusions remain
+recorded separately so that no denominator can silently change.
+
+The database citation is Jurgens et al. (2022),
+[doi:10.5066/P9W7T0DN](https://doi.org/10.5066/P9W7T0DN). The associated
+national interpretation is Jurgens et al. (2022),
+[doi:10.1038/s43247-022-00473-y](https://doi.org/10.1038/s43247-022-00473-y),
+and the TracerLPM method reference is Jurgens, Böhlke, and Eberts (2012),
+[doi:10.3133/tm4F3](https://doi.org/10.3133/tm4F3).
 
 ## Deterministic comparison
 

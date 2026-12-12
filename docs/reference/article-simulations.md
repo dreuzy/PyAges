@@ -68,9 +68,43 @@ immutable compatibility profile.
 This is the database campaign under `scripts/article/usgs/`, not the separate
 PyAges--TracerLPM robustness benchmark run through Excel. Its immutable inputs
 are the USGS national groundwater-age archive and the TracerLPM 1.1 workbook.
-Preparation reconstructs 1,279 grouped cases from 1,282 source rows, retains
-1,138 defensible cases, records 141 exclusions, and deduplicates 164 tracer
-histories.
+They have different roles and must not be cited as if they were one source:
+
+- **Database used as input:** Jurgens, B. C., Musgrove, M., McAdoo, M. A.,
+  McMahon, P. B., and Faulkner, K. E. (2022), *Data for Distribution of
+  Groundwater Age in Aquifers Used for Public Supply in the Continental United
+  States, 2004–2017 (Version 1.1: June 2022)*, USGS data release,
+  [doi:10.5066/P9W7T0DN](https://doi.org/10.5066/P9W7T0DN). PyAges reads the
+  frozen Tables 1–10 from this release; Table 4 is the main campaign input.
+- **Scientific interpretation of the national database:** Jurgens, B. C.,
+  Faulkner, K. E., McMahon, P. B., Hunt, A. G., Casile, G. C., Young, M. B.,
+  and Belitz, K. (2022), “Over a third of groundwater in USA public-supply
+  aquifers is Anthropocene-age and susceptible to surface contamination,”
+  *Communications Earth & Environment*, 3, 153,
+  [doi:10.1038/s43247-022-00473-y](https://doi.org/10.1038/s43247-022-00473-y).
+  This article provides the scientific context; it is not the input archive.
+- **Software, model equations and workbook conventions:** Jurgens, B. C.,
+  Böhlke, J. K., and Eberts, S. M. (2012), *TracerLPM (Version 1): An Excel
+  workbook for interpreting groundwater age distributions from environmental
+  tracer data*, USGS Techniques and Methods 4-F3,
+  [doi:10.3133/tm4F3](https://doi.org/10.3133/tm4F3). The frozen version 1.1
+  workbook supplies tracer histories and definitions, not a second set of
+  field observations.
+
+The preparation and article-evidence populations are related as follows:
+
+| Step | Cases | Meaning |
+| --- | ---: | --- |
+| USGS Table 4 source rows | 1,282 | Immutable rows in the Jurgens et al. data release |
+| Cases after multi-date grouping | 1,279 | Rows marked `Multiple dates and tracers` are grouped by sample identifier |
+| Prepared campaign cases | 1,138 | 141 BMM/helium-4 cases with unresolved archived semantics remain excluded |
+| Individually evaluable targets | 900 | Complete deterministic L1 and chi-square comparison |
+| Unavailable individual targets | 238 | Preserved in the exclusion ledger, not silently dropped |
+| Standard posterior / historical compatibility | 705 / 195 | Separate evidence cohorts within the 900 evaluable targets |
+
+Preparation also deduplicates 164 tracer histories. These counts describe
+PyAges transformations of the cited USGS release; they are not sample counts
+reported directly by the associated journal article.
 
 The separate `run_legacy_compatibility_mcmc.py` extension reruns 195 corrected
 historical-compatibility cases. It is an audit campaign, not one of the four

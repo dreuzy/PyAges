@@ -51,8 +51,26 @@ normalized CSV and YAML resources are the packaged inputs used by PyAges.
 
 | Repository material | Source and transformations | Redistribution and attribution |
 | --- | --- | --- |
-| `data_core/sources/usgs/national_groundwater_age_v1_1/DataForNationalGroundwaterAge_1_1.zip` | Immutable USGS ScienceBase attachment *Data for National Groundwater Age*, version 1.1, DOI <https://doi.org/10.5066/P9W7T0DN>. It contains Tables 1 through 10 used by the portable article campaign. | USGS-authored data are public domain in the United States and the ScienceBase item identifies CC0 1.0. Cite the USGS data release and do not imply USGS endorsement. |
+| `data_core/sources/usgs/national_groundwater_age_v1_1/DataForNationalGroundwaterAge_1_1.zip` | Immutable USGS ScienceBase attachment *Data for Distribution of Groundwater Age in Aquifers Used for Public Supply in the Continental United States, 2004–2017 (Version 1.1: June 2022)*, DOI <https://doi.org/10.5066/P9W7T0DN>. It contains Tables 1 through 10 used by the portable article campaign. | USGS-authored data are public domain in the United States and the ScienceBase item identifies CC0 1.0. Cite Jurgens, Musgrove, McAdoo, McMahon, and Faulkner (2022), retain the data-release DOI, and do not imply USGS endorsement. |
 | `data_core/sources/usgs/tracerlpm_v1_1/TracerLPM_V_1_1.xlsm` | Byte-exact official TracerLPM 1.1 workbook extracted from the USGS x64 installer for the campaign's archived tracer histories and definitions. Macros are never executed by the preparation procedure. | The official release page labels TracerLPM public domain. This file is not relicensed under CeCILL 2.1. Retain the TracerLPM and USGS attribution, cite Jurgens, Böhlke, and Eberts (2012), <https://doi.org/10.3133/tm4F3>, and do not imply USGS endorsement. |
+
+The three Jurgens references have distinct roles in the campaign provenance:
+
+- **Source data:** Jurgens, B. C., Musgrove, M., McAdoo, M. A., McMahon,
+  P. B., and Faulkner, K. E. (2022), *Data for Distribution of Groundwater Age
+  in Aquifers Used for Public Supply in the Continental United States,
+  2004–2017 (Version 1.1: June 2022)*, U.S. Geological Survey data release,
+  <https://doi.org/10.5066/P9W7T0DN>.
+- **Associated scientific interpretation:** Jurgens, B. C., Faulkner, K. E.,
+  McMahon, P. B., Hunt, A. G., Casile, G. C., Young, M. B., and Belitz, K.
+  (2022), *Over a third of groundwater in USA public-supply aquifers is
+  Anthropocene-age and susceptible to surface contamination*, *Communications
+  Earth & Environment*, 3, 153,
+  <https://doi.org/10.1038/s43247-022-00473-y>.
+- **Software and method:** Jurgens, B. C., Böhlke, J. K., and Eberts, S. M.
+  (2012), *TracerLPM (Version 1): An Excel workbook for interpreting groundwater
+  age distributions from environmental tracer data*, USGS Techniques and
+  Methods 4-F3, <https://doi.org/10.3133/tm4F3>.
 
 The exact SHA-256 values and byte sizes are recorded in
 `data_core/sources/usgs/SOURCES.yaml`. The generated 1,138-case campaign,

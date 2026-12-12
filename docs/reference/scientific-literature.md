@@ -36,6 +36,30 @@ come.
   Useful for understanding what an LPM can summarize, and why a complete age
   distribution is more informative than a single apparent or mean age.
 
+## USGS national groundwater-age database
+
+- **Jurgens, B. C., Musgrove, M., McAdoo, M. A., McMahon, P. B., and
+  Faulkner, K. E. (2022). _Data for Distribution of Groundwater Age in
+  Aquifers Used for Public Supply in the Continental United States, 2004–2017
+  (Version 1.1: June 2022)_. U.S. Geological Survey data release.**
+  [doi:10.5066/P9W7T0DN](https://doi.org/10.5066/P9W7T0DN).
+  This is the machine-readable source of the ten USGS tables frozen for the
+  article campaign. In particular, Table 4 contains the archived LPM inputs,
+  fitted parameters, and modeled tracer values used to construct cases.
+- **Jurgens, B. C., Faulkner, K. E., McMahon, P. B., Hunt, A. G., Casile,
+  G. C., Young, M. B., and Belitz, K. (2022). “Over a third of groundwater in
+  USA public-supply aquifers is Anthropocene-age and susceptible to surface
+  contamination.” _Communications Earth & Environment_, 3, 153.**
+  [doi:10.1038/s43247-022-00473-y](https://doi.org/10.1038/s43247-022-00473-y).
+  This is the associated national scientific interpretation, not the file from
+  which PyAges reads campaign rows.
+
+The TracerLPM manual by Jurgens, Böhlke, and Eberts (2012), cited in the
+preceding section, is the separate software and model-convention reference.
+The data release, journal article, and software manual therefore support
+different parts of the provenance chain and should all be retained when the
+USGS campaign is described.
+
 ## Mathematical and statistical interpretation
 
 - **Waugh, D. W., and Hall, T. M. (2002). “Age of stratospheric air: theory,
