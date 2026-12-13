@@ -7,8 +7,8 @@
     "pillow": "12.2.0"
   },
   "builder": {
-    "path": "build_figures.py",
-    "sha256": "ff2ef8702a32939728cebd6739d08bb1ddce1369cade6c5d2de773593ba90946",
+    "path": "scripts/article/build_gmd_figures.py",
+    "sha256": "cf82c48f9fb2533b11f508b189159c4dddaab1f11d5642be66c3aad32ee4c077",
     "legacy_revision_dependency": false
   },
   "configuration": {

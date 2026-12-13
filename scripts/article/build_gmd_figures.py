@@ -18,11 +18,12 @@ import sys
 from dataclasses import dataclass
 from glob import glob
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence, cast
 
 import matplotlib
 import numpy as np
 import pandas as pd
+from matplotlib.axes import Axes
 from PIL import Image
 from PIL import __version__ as pillow_version
 
@@ -34,7 +35,10 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.text import Text  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
+SCRIPT_PATH = Path(__file__).resolve()
+REPOSITORY_ROOT = SCRIPT_PATH.parents[2]
+BUNDLE_ROOT = REPOSITORY_ROOT / "article" / "figure-proposals" / "gmd-v1.1" / "final"
+HERE = BUNDLE_ROOT
 DEFAULT_SOURCES = HERE / "figure_sources.json"
 DEFAULT_OUTPUT = HERE / "outputs"
 DATA_DIR = HERE / "data"
@@ -57,7 +61,10 @@ def portable_path(path: Path) -> str:
     try:
         return resolved.relative_to(HERE).as_posix()
     except ValueError:
-        return str(resolved)
+        try:
+            return resolved.relative_to(REPOSITORY_ROOT).as_posix()
+        except ValueError:
+            return str(resolved)
 
 
 PUBLICATION_STYLE: dict[str, Any] = {
@@ -72,7 +79,7 @@ PUBLICATION_STYLE: dict[str, Any] = {
     "ps.fonttype": 42,
     "svg.fonttype": "none",
 }
-plt.rcParams.update(PUBLICATION_STYLE)
+plt.rcParams.update(cast(Any, PUBLICATION_STYLE))
 
 
 @dataclass(frozen=True)
@@ -229,7 +236,7 @@ def read_draws(chain_files: Sequence[Path], names: Sequence[str]) -> pd.DataFram
         columns = list(names)
         if "relative_l1_percent" in header.columns:
             columns.append("relative_l1_percent")
-        frame = pd.read_csv(path, usecols=columns)
+        frame = pd.read_csv(path, usecols=cast(Any, columns))
         frame["chain"] = chain_index
         frames.append(frame)
     draws = pd.concat(frames, ignore_index=True)
@@ -341,7 +348,7 @@ def short_colorbar_tick(value: float, _: int) -> str:
     return f"{value:.2g}"
 
 
-def add_usgs_legend(axis: plt.Axes) -> None:
+def add_usgs_legend(axis: Axes) -> None:
     handles = [
         Line2D(
             [0],
@@ -381,7 +388,7 @@ def add_usgs_legend(axis: plt.Axes) -> None:
 
 
 def plot_usgs_panel(
-    axis: plt.Axes,
+    axis: Axes,
     case: CaseData,
     panel: PanelSpec,
     letter: str,
@@ -578,9 +585,10 @@ def audit_b1(frame: pd.DataFrame) -> dict[str, Any]:
             raise ValueError(f"Expected 240 {model} rows, found {len(subset)}")
         model_record: dict[str, Any] = {"rows": int(len(subset))}
         for objective in ("l1", "l2"):
-            values = pd.to_numeric(
-                subset[f"{objective}_tau_absolute_error"], errors="coerce"
-            ).to_numpy(dtype=float)
+            error_series = cast(pd.Series, subset[f"{objective}_tau_absolute_error"])
+            values = np.asarray(
+                pd.to_numeric(error_series, errors="coerce"), dtype=float
+            )
             if np.any(~np.isfinite(values)) or np.any(values <= 0.0):
                 raise ValueError(f"B1 {model}/{objective} has invalid log-axis errors")
             model_record[f"{objective}_minimum_error"] = float(values.min())
@@ -589,8 +597,8 @@ def audit_b1(frame: pd.DataFrame) -> dict[str, Any]:
         result["models"][model] = model_record
 
     result["tau_recovery_comparison"] = b1_tau_comparison(frame)
-    l1_success = b1_boolean(frame["l1_success"])
-    l2_success = b1_boolean(frame["l2_success"])
+    l1_success = b1_boolean(cast(pd.Series, frame["l1_success"]))
+    l2_success = b1_boolean(cast(pd.Series, frame["l2_success"]))
     retained_l1_non_success = []
     for _, row in frame.loc[~l1_success].iterrows():
         retained_l1_non_success.append(

@@ -187,7 +187,7 @@ components:
         category: report
         description: Release checks for dimensions, resolution, size and input stability.
       - id: gmd_figure_builder
-        repository_source: article/figure-proposals/gmd-v1.1/final/build_figures.py
+        repository_source: scripts/article/build_gmd_figures.py
         destination: scripts/gmd_figures/build_figures.py
         category: source
         description: Standalone post-processing entry point for the final figures.

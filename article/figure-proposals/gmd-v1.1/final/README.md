@@ -1,15 +1,15 @@
 # Final GMD figure builder
 
-This directory is the maintained, standalone entry point for the two selected
-GMD figures. It does not import any `revision-*` script or the earlier proposal
-builder.
+This bundle and `scripts/article/build_gmd_figures.py` are the maintained,
+standalone entry point for the two selected GMD figures. The builder does not
+import any `revision-*` script or the earlier proposal builder.
 
 ## Build
 
 From the repository root:
 
 ```powershell
-python article/figure-proposals/gmd-v1.1/final/build_figures.py
+python scripts/article/build_gmd_figures.py
 ```
 
 The tested release environment is Python 3.12.4. Exact plotting-library
@@ -32,7 +32,7 @@ on absolute paths under `C:\pyages-runs`.
 Edit `figure_sources.json`, or pass another configuration file:
 
 ```powershell
-python article/figure-proposals/gmd-v1.1/final/build_figures.py `
+python scripts/article/build_gmd_figures.py `
   --sources C:\path\to\updated_figure_sources.json
 ```
 
