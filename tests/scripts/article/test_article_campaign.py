@@ -102,8 +102,8 @@ def test_archive_stage_requires_the_exact_release_tag(tmp_path):
     assert "--allow-untagged" not in command
 
 
-def test_current_profiles_use_rc3_without_relabelling_the_historical_profile():
-    assert reproduce_article.__version__ == "1.1.0rc3"
+def test_current_profiles_use_stable_version_without_relabelling_historical_profile():
+    assert reproduce_article.__version__ == "1.1.0"
     assert reproduce_article._profile("publication-1.1")["source_version"] == (
         reproduce_article.__version__
     )
@@ -172,7 +172,8 @@ def test_publication_profile_validates_the_article_specific_usgs_catalog(tmp_pat
     )
 
 
-def test_pretag_candidate_does_not_require_a_git_tag(monkeypatch):
+def test_historical_pretag_candidate_does_not_require_a_git_tag(monkeypatch):
+    monkeypatch.setattr(reproduce_article, "__version__", "1.1.0rc3")
     monkeypatch.setattr(
         reproduce_article.importlib.metadata,
         "version",
@@ -191,7 +192,7 @@ def test_pretag_candidate_does_not_require_a_git_tag(monkeypatch):
     )
 
 
-def test_release_identity_requires_matching_installed_version_and_annotated_tag(
+def test_final_release_requires_matching_installed_version_and_annotated_tag(
     monkeypatch,
 ):
     monkeypatch.setattr(
@@ -217,7 +218,7 @@ def test_release_identity_requires_matching_installed_version_and_annotated_tag(
             reproduce_article.RELEASE_TAG,
             False,
             profile_name="publication-1.1",
-            identity="release-candidate",
+            identity="final-release",
         )
         == []
     )
@@ -246,7 +247,7 @@ def test_release_identity_rejects_lightweight_tag(monkeypatch):
         reproduce_article.RELEASE_TAG,
         False,
         profile_name="publication-1.1",
-        identity="release-candidate",
+        identity="final-release",
     ) == [
         f"release tag {reproduce_article.RELEASE_TAG!r} must be annotated, "
         "not lightweight"

@@ -12,13 +12,11 @@ checkout may be ahead of the last successful online build; the exact
 documentation for uncommitted work is the version under `docs/` in that
 checkout.
 
-Project version: **PyAges 1.1.0rc3**. This is the current, untagged pre-release
-candidate identity for the configuration, calibration, reporting, extension,
-and code-quality work in this source tree; it is not the final 1.1.0 release.
-Public interfaces, scientific workflows, and validation gates are documented
-and tested. The exact source used for a calculation must be identified by the
-Git commit until an annotated `1.1.0rc3` tag is created. The published
-`1.1.0rc2` tag remains the immutable identity of the preceding candidate.
+Project version: **PyAges 1.1.0**. This is the stable identity for the
+configuration, calibration, reporting, extension, and code-quality work in
+this source tree. Public interfaces, scientific workflows, and validation
+gates are documented and tested. Scientific calculations should record both
+this version and their exact Git commit.
 
 Developing from source? Start with the
 [ten-minute developer setup](docs/dev/getting-started.md) and then follow the
@@ -43,9 +41,9 @@ The complete `1.0` article archive is preserved on Zenodo under the
 version-specific DOI
 [`10.5281/zenodo.22150863`](https://doi.org/10.5281/zenodo.22150863). See the
 [citation guidance](docs/reference/citation.md) for the distinction between
-the archived `1.0` campaign, the published `1.0.1` maintenance release, the
-`1.0.2` maintenance release, tagged `1.1.0rc1` and `1.1.0rc2` candidates, and
-current untagged `1.1.0rc3` candidate. Release changes
+the archived `1.0` campaign, the published `1.0.1` and `1.0.2` maintenance
+releases, the three immutable `1.1.0` release candidates, and stable `1.1.0`.
+Release changes
 are recorded in the
 [changelog](CHANGELOG.md) and the current
 [configuration reference](docs/user-guide/configuration.md).
@@ -70,7 +68,7 @@ Or activate it on macOS/Linux:
 source .venv/bin/activate
 ```
 
-Install the PyAges 1.1.0rc3 candidate from this checkout:
+Install PyAges 1.1.0 from this checkout:
 
 ```bash
 python -m pip install .
@@ -92,15 +90,14 @@ The distribution, Python import, and command all use the single identifier
 `pyages`. The wheel contains the reusable library, its CLI,
 and core model data. Repository examples and site studies remain in the Git
 source tree. Stable package-index availability does not change the version of
-this checkout. A prerelease artifact must be requested explicitly and should
-be pinned to the candidate version under review.
+this checkout. Prerelease artifacts remain available only when selected
+explicitly by their exact version.
 
-Use `python -m pip install pyages` when deliberately selecting the newest
-published stable compatible release. Once published, this candidate requires
-an explicit prerelease request:
+Use `python -m pip install pyages` to select the newest published stable
+compatible release. Pin this release exactly when reproducibility requires it:
 
 ```
-python -m pip install --pre pyages==1.1.0rc3
+python -m pip install pyages==1.1.0
 ```
 
 ## Quickstart (fast, no source examples required)

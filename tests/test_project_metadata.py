@@ -92,7 +92,7 @@ def test_installed_dependency_check_rejects_stale_editable_metadata(monkeypatch)
 
     assert installed_dependency_errors() == [
         "installed project version does not match the source checkout: "
-        "pyages==1.2.0, expected 1.1.0rc3"
+        "pyages==1.2.0, expected 1.1.0"
     ]
 
 
@@ -136,16 +136,19 @@ def test_dependabot_groups_dependency_updates_by_qualification_scope():
 
 
 def test_release_identity_is_aligned():
-    assert release_identity_errors("1.1.0rc3") == []
-    assert release_identity_errors("1.1.0rc2") == [
-        "tag/version mismatch: tag=1.1.0rc2, package=1.1.0rc3"
+    assert release_identity_errors("1.1.0") == []
+    assert release_identity_errors("1.1.0rc3") == [
+        "tag/version mismatch: tag=1.1.0rc3, package=1.1.0"
     ]
-    assert release_identity_errors("v1.1.0rc3") == [
-        "tag/version mismatch: tag=v1.1.0rc3, package=1.1.0rc3"
+    assert release_identity_errors("v1.1.0") == [
+        "tag/version mismatch: tag=v1.1.0, package=1.1.0"
     ]
 
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "Development Status :: 4 - Beta" in project["project"]["classifiers"]
+    assert (
+        "Development Status :: 5 - Production/Stable"
+        in project["project"]["classifiers"]
+    )
 
 
 def test_package_publish_workflow_uses_isolated_trusted_publishing_jobs():
