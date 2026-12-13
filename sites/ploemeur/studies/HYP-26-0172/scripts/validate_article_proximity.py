@@ -56,9 +56,7 @@ def _require_columns(frame: pd.DataFrame, columns: set[str], label: str) -> None
 def _unique_row(
     frame: pd.DataFrame, *, well: str, workflow_column: str, workflow: str, label: str
 ) -> pd.Series:
-    selected = frame.loc[
-        (frame["well"] == well) & (frame[workflow_column] == workflow)
-    ]
+    selected = frame.loc[(frame["well"] == well) & (frame[workflow_column] == workflow)]
     if len(selected) != 1:
         raise ValueError(
             f"Expected one {label} row for {well}/{workflow}, found {len(selected)}"
@@ -118,7 +116,13 @@ def _threshold_check(
 
 
 def _relation_check(
-    *, case: str, left_name: str, left: float, operator: str, right_name: str, right: float
+    *,
+    case: str,
+    left_name: str,
+    left: float,
+    operator: str,
+    right_name: str,
+    right: float,
 ) -> Check:
     if operator != "<":  # pragma: no cover - all declared relations use '<'
         raise ValueError(f"Unsupported relation operator: {operator}")
@@ -343,34 +347,31 @@ def build_checks(
         label="inverse-Gaussian",
     )
     relation_checks = (
-            _relation_check(
-                case="shifted_F09_full_younger_than_independent_window",
-                left_name="shifted F09 full",
-                left=float(shifted_f09_full["t50_median"]),
-                operator="<",
-                right_name="shifted F09 independent window",
-                right=float(shifted_f09_window["t50_median"]),
-            ),
-            _relation_check(
-                case="ig_F11_full_older_than_shifted_full",
-                left_name="shifted F11 full",
-                left=float(shifted_f11_full["t50_median"]),
-                operator="<",
-                right_name="IG F11 full",
-                right=float(ig_f11_full["t50_median"]),
-            ),
-            _relation_check(
-                case=(
-                    "ig_F11_conditioned_window_older_than_"
-                    "shifted_independent_window"
-                ),
-                left_name="shifted F11 independent window",
-                left=float(shifted_f11_window["t50_median"]),
-                operator="<",
-                right_name="IG F11 conditioned window",
-                right=float(ig_f11_window["t50_median"]),
-            ),
-        )
+        _relation_check(
+            case="shifted_F09_full_younger_than_independent_window",
+            left_name="shifted F09 full",
+            left=float(shifted_f09_full["t50_median"]),
+            operator="<",
+            right_name="shifted F09 independent window",
+            right=float(shifted_f09_window["t50_median"]),
+        ),
+        _relation_check(
+            case="ig_F11_full_older_than_shifted_full",
+            left_name="shifted F11 full",
+            left=float(shifted_f11_full["t50_median"]),
+            operator="<",
+            right_name="IG F11 full",
+            right=float(ig_f11_full["t50_median"]),
+        ),
+        _relation_check(
+            case=("ig_F11_conditioned_window_older_than_shifted_independent_window"),
+            left_name="shifted F11 independent window",
+            left=float(shifted_f11_window["t50_median"]),
+            operator="<",
+            right_name="IG F11 conditioned window",
+            right=float(ig_f11_window["t50_median"]),
+        ),
+    )
     declared_relations = set(reference["required_relations"])
     observed_relations = {check.case for check in relation_checks}
     if declared_relations != observed_relations:
@@ -388,8 +389,10 @@ def validate_campaign(
 ) -> bool:
     """Validate one campaign and write CSV, JSON, Markdown, and provenance."""
 
-    shifted_path = campaign_root / "shifted_exponential" / (
-        "ploemeur_shiftedexp_final_summary.csv"
+    shifted_path = (
+        campaign_root
+        / "shifted_exponential"
+        / ("ploemeur_shiftedexp_final_summary.csv")
     )
     ig_root = campaign_root / "inverse_gaussian"
     ig_path = ig_root / "ploemeur_ig_stabilized_results.csv"
@@ -425,7 +428,7 @@ def validate_campaign(
     write_json(output_directory / "proximity_summary.json", summary)
     report = f"""# HYP-26-0172 article-proximity validation
 
-**Overall status: {summary['status']}**
+**Overall status: {summary["status"]}**
 
 This report compares a fresh calculation with versioned values from the
 resubmitted article. It is a stochastic proximity check, not a claim of

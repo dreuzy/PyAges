@@ -84,9 +84,7 @@ def run_campaign(*, phase: str, output: Path, workers: int) -> int:
         )
     if phase == "resume":
         shifted_summary = (
-            output
-            / "shifted_exponential"
-            / "ploemeur_shiftedexp_final_summary.csv"
+            output / "shifted_exponential" / "ploemeur_shiftedexp_final_summary.csv"
         )
         if not shifted_summary.is_file():
             raise FileNotFoundError(
@@ -123,9 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     if not 1 <= args.workers <= 5:
         parser.error("--workers must be between 1 and 5")
     output = args.output.resolve()
-    commands = campaign_commands(
-        phase=args.phase, output=output, workers=args.workers
-    )
+    commands = campaign_commands(phase=args.phase, output=output, workers=args.workers)
     if args.phase == "plan":
         for label, command in commands:
             print(f"{label}: {' '.join(command)}")

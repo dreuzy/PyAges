@@ -59,6 +59,7 @@ def portable_path(path: Path) -> str:
     except ValueError:
         return str(resolved)
 
+
 PUBLICATION_STYLE: dict[str, Any] = {
     "font.family": "sans-serif",
     "font.size": 9.5,
@@ -268,9 +269,7 @@ def load_case(source: SourceSpec) -> CaseData:
         for value in metadata["direct_points"]
         if str(value).startswith("Direct L1")
     )
-    point = {
-        name: float(metadata["direct_points"][label][name]) for name in names
-    }
+    point = {name: float(metadata["direct_points"][label][name]) for name in names}
     return CaseData(
         source=source,
         metadata=metadata,
@@ -345,12 +344,22 @@ def short_colorbar_tick(value: float, _: int) -> str:
 def add_usgs_legend(axis: plt.Axes) -> None:
     handles = [
         Line2D(
-            [0], [0], marker="o", linestyle="none", color=MCMC_COLOR,
-            markeredgewidth=0.0, markersize=3.0,
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            color=MCMC_COLOR,
+            markeredgewidth=0.0,
+            markersize=3.0,
         ),
         Line2D(
-            [0], [0], marker="x", linestyle="none", color=L1_COLOR,
-            markeredgewidth=1.1, markersize=3.8,
+            [0],
+            [0],
+            marker="x",
+            linestyle="none",
+            color=L1_COLOR,
+            markeredgewidth=1.1,
+            markersize=3.8,
         ),
     ]
     axis.legend(
@@ -432,10 +441,9 @@ def plot_usgs_panel(
     if show_legend:
         add_usgs_legend(axis)
 
-    visible = (
-        displayed[x_name].between(*panel.x_limits, inclusive="both")
-        & displayed[y_name].between(*panel.y_limits, inclusive="both")
-    )
+    visible = displayed[x_name].between(*panel.x_limits, inclusive="both") & displayed[
+        y_name
+    ].between(*panel.y_limits, inclusive="both")
     record = {
         "retained_finite_draws": int(len(case.draws)),
         "displayed_draws": int(len(selected_rows)),
@@ -468,9 +476,7 @@ def build_usgs_figure(
     figure, axes = plt.subplots(
         1, 3, figsize=(mm(180), mm(76)), constrained_layout=False
     )
-    figure.subplots_adjust(
-        left=0.075, right=0.90, top=0.84, bottom=0.20, wspace=0.40
-    )
+    figure.subplots_adjust(left=0.075, right=0.90, top=0.84, bottom=0.20, wspace=0.40)
     records: dict[str, Any] = {}
     surface = None
     for index, (axis, panel) in enumerate(zip(axes, PANELS, strict=True)):
@@ -619,9 +625,7 @@ def build_b1_figure(
     figure, axes = plt.subplots(
         1, 2, figsize=(mm(165), mm(70)), constrained_layout=False
     )
-    figure.subplots_adjust(
-        left=0.09, right=0.985, top=0.87, bottom=0.20, wspace=0.25
-    )
+    figure.subplots_adjust(left=0.09, right=0.985, top=0.87, bottom=0.20, wspace=0.25)
     for panel_index, (axis, model) in enumerate(zip(axes, ("EPM", "DM"), strict=True)):
         subset = frame.loc[frame["model"].eq(model)]
         x = subset["l1_tau_absolute_error"].to_numpy(dtype=float)
@@ -629,12 +633,8 @@ def build_b1_figure(
         combined = np.concatenate((x, y))
         lower = float(combined.min()) * 0.72
         upper = float(combined.max()) * 1.38
-        axis.scatter(
-            x, y, s=16, alpha=0.60, color="#303030", edgecolors="none"
-        )
-        axis.plot(
-            [lower, upper], [lower, upper], "--", color="#666666", linewidth=1.0
-        )
+        axis.scatter(x, y, s=16, alpha=0.60, color="#303030", edgecolors="none")
+        axis.plot([lower, upper], [lower, upper], "--", color="#666666", linewidth=1.0)
         axis.set_xscale("log")
         axis.set_yscale("log")
         axis.set_xlim(lower, upper)
@@ -710,7 +710,10 @@ def validate_output_file(
     height_mm = height_px / float(dpi[1]) * 25.4
     if min(float(dpi[0]), float(dpi[1])) < 599.0:
         raise ValueError(f"PNG resolution is below 600 dpi: {path}: {dpi}")
-    if abs(width_mm - expected_width_mm) > 0.2 or abs(height_mm - expected_height_mm) > 0.2:
+    if (
+        abs(width_mm - expected_width_mm) > 0.2
+        or abs(height_mm - expected_height_mm) > 0.2
+    ):
         raise ValueError(
             f"PNG physical size mismatch for {path}: {width_mm:.3f} x {height_mm:.3f} mm"
         )
@@ -729,7 +732,8 @@ def validate_output_file(
 def captions(b1_information: Mapping[str, Any]) -> str:
     comparison = b1_information["tau_recovery_comparison"]
     optimizer = b1_information["optimizer_status"]
-    return """# Final proposed captions
+    return (
+        """# Final proposed captions
 
 ## USGS objective geometry and MCMC draws
 
@@ -739,8 +743,10 @@ Black points are retained target-temperature draws from pyPESTO adaptive paralle
 
 ## Figure B1
 
-""" + f"""**Figure B1.** Paired absolute mean-transit-time recovery errors for the same 480 synthetic PyAges inversions optimized with relative L1 (horizontal axis) and relative L2 (vertical axis): (a) EPM and (b) DM. Each panel contains all 240 cases for that model. Points are monochrome and do not encode whether a registered parameter bound was reached. The dashed line is the 1:1 relation; points below it have a smaller mean-transit-time error with L2. Both axes are logarithmic, and no zero error requires replacement or censoring. In the RC2 paired results, L2 produced the smaller error in {comparison["l2_lower_error"]} cases, L1 in {comparison["l1_lower_error"]}, with {comparison["ties"]} ties under the registered absolute/relative tolerance rule. All 480 finite paired endpoints are shown; {optimizer["l1_reported_success"]} L1 and {optimizer["l2_reported_success"]} L2 optimizations reported success, with one finite L1 endpoint retained after an abnormal line-search termination.
 """
+        + f"""**Figure B1.** Paired absolute mean-transit-time recovery errors for the same 480 synthetic PyAges inversions optimized with relative L1 (horizontal axis) and relative L2 (vertical axis): (a) EPM and (b) DM. Each panel contains all 240 cases for that model. Points are monochrome and do not encode whether a registered parameter bound was reached. The dashed line is the 1:1 relation; points below it have a smaller mean-transit-time error with L2. Both axes are logarithmic, and no zero error requires replacement or censoring. In the RC2 paired results, L2 produced the smaller error in {comparison["l2_lower_error"]} cases, L1 in {comparison["l1_lower_error"]}, with {comparison["ties"]} ties under the registered absolute/relative tolerance rule. All 480 finite paired endpoints are shown; {optimizer["l1_reported_success"]} L1 and {optimizer["l2_reported_success"]} L2 optimizations reported success, with one finite L1 endpoint retained after an abnormal line-search termination.
+"""
+    )
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -782,15 +788,11 @@ def main() -> None:
     quality_records = []
     for path in usgs_outputs:
         quality_records.append(
-            validate_output_file(
-                path, expected_width_mm=180.0, expected_height_mm=76.0
-            )
+            validate_output_file(path, expected_width_mm=180.0, expected_height_mm=76.0)
         )
     for path in b1_outputs:
         quality_records.append(
-            validate_output_file(
-                path, expected_width_mm=165.0, expected_height_mm=70.0
-            )
+            validate_output_file(path, expected_width_mm=165.0, expected_height_mm=70.0)
         )
     widths_mm = [
         record["expected_physical_size_mm"][0]
@@ -802,9 +804,7 @@ def main() -> None:
         raise ValueError("A final figure is narrower than the 80 mm minimum")
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    CAPTIONS_PATH.write_text(
-        captions(b1_information), encoding="utf-8", newline="\n"
-    )
+    CAPTIONS_PATH.write_text(captions(b1_information), encoding="utf-8", newline="\n")
     write_json(
         DATA_DIR / "non_regression.json",
         {
@@ -852,8 +852,8 @@ def main() -> None:
 - PDF format: vector; PNG resolution: {PNG_DPI} dpi.
 - USGS physical size: 180 x 76 mm.
 - B1 physical size: 165 x 70 mm.
-- Largest PDF: {max(path.stat().st_size for path in outputs if path.suffix == '.pdf')} bytes (limit {PDF_SIZE_LIMIT}).
-- Largest PNG: {max(path.stat().st_size for path in outputs if path.suffix == '.png')} bytes (limit {RASTER_SIZE_LIMIT}).
+- Largest PDF: {max(path.stat().st_size for path in outputs if path.suffix == ".pdf")} bytes (limit {PDF_SIZE_LIMIT}).
+- Largest PNG: {max(path.stat().st_size for path in outputs if path.suffix == ".png")} bytes (limit {RASTER_SIZE_LIMIT}).
 - Input result files checked by SHA-256: {len(protected)}; changed: {len(changed)}.
 - Simulations, forward evaluations, optimizations, and MCMC runs: **0**.
 """,

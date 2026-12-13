@@ -58,9 +58,7 @@ def _write_qualified_campaign(root: Path) -> None:
         shifted[column] = value
     shifted_root = root / "shifted_exponential"
     shifted_root.mkdir(parents=True)
-    shifted.to_csv(
-        shifted_root / "ploemeur_shiftedexp_final_summary.csv", index=False
-    )
+    shifted.to_csv(shifted_root / "ploemeur_shiftedexp_final_summary.csv", index=False)
 
     ig_rows = []
     for well in ("F09", "F11"):
@@ -139,14 +137,11 @@ def test_article_proximity_validator_rejects_age_regression(tmp_path):
     campaign = tmp_path / "article_compat"
     _write_qualified_campaign(campaign)
     summary_path = (
-        campaign
-        / "shifted_exponential"
-        / "ploemeur_shiftedexp_final_summary.csv"
+        campaign / "shifted_exponential" / "ploemeur_shiftedexp_final_summary.csv"
     )
     shifted = pd.read_csv(summary_path)
     shifted.loc[
-        (shifted["well"] == "F09")
-        & (shifted["calibration"] == "full_record"),
+        (shifted["well"] == "F09") & (shifted["calibration"] == "full_record"),
         "t50_median",
     ] = 50.0
     shifted.to_csv(summary_path, index=False)
@@ -179,9 +174,7 @@ def test_article_compat_plan_is_localized_and_non_executing():
 
 
 def test_article_compat_resume_uses_gated_ig_resume(tmp_path):
-    commands = RUNNER.campaign_commands(
-        phase="resume", output=tmp_path, workers=2
-    )
+    commands = RUNNER.campaign_commands(phase="resume", output=tmp_path, workers=2)
 
     assert commands[0][1][3:5] == ["--stage", "resume"]
     assert commands[1][1][2].endswith("validate_article_proximity")
