@@ -248,6 +248,7 @@ def test_repository_scripts_are_grouped_by_responsibility():
             "audit_ploemeur_article_nonregression.py",
             "build_article_non_ploemeur_report.py",
             "build_final_scientific_audit.py",
+                "build_gmd_figures.py",
             "campaign_comparison.py",
             "non_ploemeur_cases.py",
             "postprocess_existing.py",
