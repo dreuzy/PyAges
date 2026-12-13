@@ -1,0 +1,100 @@
+{
+  "candidate_key": "GLACPAS1-52__L686",
+  "case_path": "C:\\pyages-runs\\_usgs_portability_prepare_smoke_20261203\\inputs\\cases\\GLACPAS1-52__L686\\case.json",
+  "case_sha256": "C35C40AF6137BACBA010FF446B812508E2752A44E582AC4ABC7CA5FE8B0A98A6",
+  "chain_figure": "C:\\pyages-runs\\usgs_tempered_full_233_20261207T004743\\objective_surfaces_showcase_2d\\GLACPAS1-52__L686\\objective_surface_by_chain.png",
+  "chain_summary": "C:\\pyages-runs\\usgs_tempered_full_233_20261207T004743\\objective_surfaces_showcase_2d\\GLACPAS1-52__L686\\cold_chain_summary.csv",
+  "direct_audit": "C:\\pyages-runs\\reviewer-rc2-m4-usgs-feasibility-20261130T021353+0100\\audits\\audit_complet_tracerlpm_20261203T070955+0100\\analysis_directe_complete_900\\priority_cases_900.csv",
+  "direct_points": {
+    "Direct L1 (POWELL)": {
+      "c2__mean_age": 9617.089103946164,
+      "fraction_component_1": 0.7086864203370403
+    },
+    "Direct χ² (POWELL)": {
+      "c2__mean_age": 9617.087879120963,
+      "fraction_component_1": 0.7086864059467192
+    }
+  },
+  "display_log_vmax": 181.1225242367888,
+  "display_log_vmin": 0.21311582502675036,
+  "display_low_cap": 13.800866304955006,
+  "error_types": {},
+  "figure": "C:\\pyages-runs\\usgs_tempered_full_233_20261207T004743\\objective_surfaces_showcase_2d\\GLACPAS1-52__L686\\objective_surface_full.png",
+  "final_class": "Q-U_usgs_only",
+  "finite_nodes": 90601,
+  "format_version": 8,
+  "grid": "C:\\pyages-runs\\usgs_tempered_full_233_20261207T004743\\objective_surfaces_showcase_2d\\GLACPAS1-52__L686\\objective_surface_grid.npz",
+  "grid_minimum_parameters": {
+    "c2__mean_age": 9757.498107295127,
+    "fraction_component_1": 0.7100000000000001
+  },
+  "grid_minimum_relative_l1_percent": 0.21311582502675036,
+  "grid_nodes": 90601,
+  "input_variant": "frozen_source",
+  "invalid_nodes": 0,
+  "lpm_name": "BMM-EPM-DM",
+  "parameter_names": [
+    "fraction_component_1",
+    "c2__mean_age"
+  ],
+  "parameter_ranges": {
+    "c2__mean_age": [
+      0.01,
+      26136.13885882623
+    ],
+    "fraction_component_1": [
+      0.0,
+      1.0
+    ]
+  },
+  "resolution": 301,
+  "runtime_seconds": 13.239751699999033,
+  "solution_zoom_x": [
+    0.687557168500197,
+    0.7297964147790398
+  ],
+  "solution_zoom_y": [
+    6985.148013778159,
+    12775.743365186418
+  ],
+  "special_point_objectives": {
+    "Best target-temperature draw": 0.1181195944431473,
+    "Direct L1 (POWELL)": 2.0305838124538778e-06,
+    "Direct χ² (POWELL)": 1.3309022096123862e-11,
+    "Published": 1.979887284351712,
+    "Target-temperature posterior median": 1.5245147544923547
+  },
+  "special_points": {
+    "Best target-temperature draw": {
+      "c2__mean_age": 9538.553329295431,
+      "fraction_component_1": 0.7080181525060057
+    },
+    "Direct L1 (POWELL)": {
+      "c2__mean_age": 9617.089103946164,
+      "fraction_component_1": 0.7086864203370403
+    },
+    "Direct χ² (POWELL)": {
+      "c2__mean_age": 9617.087879120963,
+      "fraction_component_1": 0.7086864059467192
+    },
+    "Published": {
+      "c2__mean_age": 8712.04628627541,
+      "fraction_component_1": 0.695382494758571
+    },
+    "Target-temperature posterior median": {
+      "c2__mean_age": 11087.810730783109,
+      "fraction_component_1": 0.7117403875215258
+    }
+  },
+  "status": "complete",
+  "tracers": "3H+14C",
+  "zoom_threshold": 8.519905926155715,
+  "zoom_x": [
+    0.6366666666666667,
+    0.78
+  ],
+  "zoom_y": [
+    3833.3088992945145,
+    26136.13885882623
+  ]
+}

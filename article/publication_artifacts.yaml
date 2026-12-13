@@ -148,3 +148,56 @@ components:
         destination: provenance/external/dream-validation.json
         category: provenance
         description: Size and SHA-256 validation of the separately archived DREAM evidence.
+
+  gmd-figures:
+    artifacts:
+      - id: gmd_usgs_objective_pdf
+        repository_source: article/figure-proposals/gmd-v1.1/final/outputs/figure_usgs_objective_mcmc.pdf
+        destination: figures/figure_usgs_objective_mcmc.pdf
+        category: figure
+        description: Submission-quality vector USGS objective-geometry and MCMC figure.
+      - id: gmd_usgs_objective_png
+        repository_source: article/figure-proposals/gmd-v1.1/final/outputs/figure_usgs_objective_mcmc.png
+        destination: figures/figure_usgs_objective_mcmc.png
+        category: figure
+        description: 600 dpi raster fallback for the USGS objective-geometry figure.
+      - id: gmd_objective_b1_pdf
+        repository_source: article/figure-proposals/gmd-v1.1/final/outputs/figure_b1_l1_l2.pdf
+        destination: figures/figure_b1_l1_l2.pdf
+        category: figure
+        description: Submission-quality vector paired relative-L1/relative-L2 figure.
+      - id: gmd_objective_b1_png
+        repository_source: article/figure-proposals/gmd-v1.1/final/outputs/figure_b1_l1_l2.png
+        destination: figures/figure_b1_l1_l2.png
+        category: figure
+        description: 600 dpi raster fallback for the paired objective figure.
+      - id: gmd_figure_captions
+        repository_source: article/figure-proposals/gmd-v1.1/final/captions.md
+        destination: captions/gmd_figures.md
+        category: caption
+        description: Audited captions for the two final GMD figures.
+      - id: gmd_figure_manifest
+        repository_source: article/figure-proposals/gmd-v1.1/final/data/figure_manifest.json
+        destination: provenance/source_manifests/gmd_figure_manifest.json
+        category: provenance
+        description: Input, output and plotting-environment hashes for the final figures.
+      - id: gmd_figure_build_report
+        repository_source: article/figure-proposals/gmd-v1.1/final/BUILD_REPORT.md
+        destination: reports/gmd_figure_build.md
+        category: report
+        description: Release checks for dimensions, resolution, size and input stability.
+      - id: gmd_figure_builder
+        repository_source: article/figure-proposals/gmd-v1.1/final/build_figures.py
+        destination: scripts/gmd_figures/build_figures.py
+        category: source
+        description: Standalone post-processing entry point for the final figures.
+      - id: gmd_figure_sources
+        repository_source: article/figure-proposals/gmd-v1.1/final/figure_sources.json
+        destination: scripts/gmd_figures/figure_sources.json
+        category: provenance
+        description: Portable mapping from the figure builder to retained numerical inputs.
+      - id: gmd_figure_requirements
+        repository_source: article/figure-proposals/gmd-v1.1/final/requirements.txt
+        destination: scripts/gmd_figures/requirements.txt
+        category: provenance
+        description: Plotting-library versions used for the deterministic figure build.

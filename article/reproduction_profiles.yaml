@@ -71,6 +71,7 @@ profiles:
       - usgs-selected
       - usgs-article-evidence
       - dream-external
+      - gmd-figures
 
   postprocess-1.1:
     description: Derived publication products from already completed numerical campaigns.
@@ -91,3 +92,4 @@ profiles:
       - usgs-selected
       - usgs-article-evidence
       - dream-external
+      - gmd-figures
