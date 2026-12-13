@@ -1887,6 +1887,7 @@ def refresh_existing_catalog(output: Path) -> dict[str, Any]:
     metadata_path.write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     manifest = build_site_visualizations(
         records=records,
@@ -2020,11 +2021,17 @@ def build_catalog(  # noqa: C901
             missing_chain_cases.append(key)
 
     flat = [_flat_row(record) for record in records]
-    pd.DataFrame(flat).to_csv(output / "data" / "case_catalog.csv", index=False)
-    public_unavailable.to_csv(
-        output / "data" / "unavailable_cases_238.csv", index=False
+    pd.DataFrame(flat).to_csv(
+        output / "data" / "case_catalog.csv", index=False, lineterminator="\n"
     )
-    with (output / "data" / "case_catalog.jsonl").open("w", encoding="utf-8") as stream:
+    public_unavailable.to_csv(
+        output / "data" / "unavailable_cases_238.csv",
+        index=False,
+        lineterminator="\n",
+    )
+    with (output / "data" / "case_catalog.jsonl").open(
+        "w", encoding="utf-8", newline="\n"
+    ) as stream:
         for record in records:
             stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
 
@@ -2088,6 +2095,7 @@ def build_catalog(  # noqa: C901
     (output / "data" / "catalog_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     build_site_visualizations(
         records=records,
