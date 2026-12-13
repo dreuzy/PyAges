@@ -277,7 +277,10 @@ def test_publishable_mode_requires_clean_annotated_matching_tag(
     )
     payload = archive.verify_archive(output)
     assert payload["publication"]["publishable"]
-    assert payload["publication"]["artifact_status"] == "release-candidate"
+    expected_status = (
+        "release-candidate" if Version(__version__).is_prerelease else "release"
+    )
+    assert payload["publication"]["artifact_status"] == expected_status
     assert payload["publication"]["candidate_id"] == __version__
     assert payload["publication"]["target_release"] == Version(__version__).base_version
     assert payload["publication"]["blockers"] == []
