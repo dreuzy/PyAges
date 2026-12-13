@@ -23,6 +23,27 @@ New runtime LPM or tracer data should be added under `data_lpm/` or
 `data_tracer/` respectively and covered by a test. Raw material used to derive
 those runtime resources belongs under `sources/`.
 
+## Tracer qualification metadata
+
+Every built-in tracer YAML declares one machine-readable `qualification`:
+`qualified`, `idealized`, `site_specific`, `illustrative`, or `incomplete`.
+Technical usability remains an executable property checked by
+`pyages check tracer`, rather than a second declaration in the YAML.
+
+The ordinary catalogue recommendation is derived from this one value.
+`qualified` and `idealized` definitions are visible by default;
+`site_specific`, `illustrative`, and `incomplete` definitions remain available
+by exact name for reproducibility, but construction warns unless the caller
+explicitly acknowledges their qualification. An `incomplete` definition also
+makes the tracer checker fail.
+
+`SO4`, `NO3`, and `Li` are deliberately quarantined from the ordinary
+catalogue. `SO4` is a constant stable-solute example and therefore has no age
+sensitivity; `NO3` has no active source and is incomplete; `Li` is an ideal
+linear accumulation clock with no universal lithium interpretation. The public
+explanation is in `docs/user-guide/tracer-catalog.md`; the evidence and status
+transition procedure is in `docs/dev/tracer-qualification.md`.
+
 ## Carbon-14 runtime contracts
 
 The three carbon-14 identifiers are intentionally distinct:

@@ -82,7 +82,6 @@ def _as_float_array(values: list[Any], *, field_name: str) -> np.ndarray:
     Errors name the model field so a user can correct the parameter sheet
     without having to interpret a later numerical-library error.
     """
-
     try:
         array = np.asarray(values, dtype=float)
     except (TypeError, ValueError) as exc:
@@ -96,7 +95,6 @@ def _load_model_spec(
     directory_lpm: str | Path | None,
 ) -> tuple[Path, lpm_params.LpmParameterSnapshot]:
     """Locate and load the exact shape-free parameter sheet for this model."""
-
     resolved_dir = (
         Path(directory_lpm) if directory_lpm is not None else DIRECTORY_LPM_DATA
     )
@@ -111,7 +109,6 @@ def _load_shape_spec(spec: dict[str, Any]) -> ShapeFreeSpec:
     the last configured edge begins the old-water bin and
     ``support_end_max`` supplies its finite computational endpoint.
     """
-
     shapefree_cfg = spec.get("shapefree")
     if not isinstance(shapefree_cfg, dict):
         raise ValueError(f"{MODEL_NAME}: params.yaml is missing a 'shapefree' section")
@@ -134,7 +131,6 @@ def _load_shape_spec(spec: dict[str, Any]) -> ShapeFreeSpec:
 
 def _validated_edges(config: dict[str, Any]) -> np.ndarray:
     """Check ordered finite age-class limits beginning at zero years."""
-
     edges = _as_float_array(list(config.get("edges", [])), field_name="shapefree.edges")
     if edges.size < 2:
         raise ValueError(
@@ -152,7 +148,6 @@ def _validated_edges(config: dict[str, Any]) -> np.ndarray:
 
 def _validated_support_end(config: dict[str, Any], old_bin_start: float) -> float:
     """Check the calculation endpoint chosen for the open old-water class."""
-
     support_end_max = config.get("support_end_max")
     if support_end_max is None:
         raise ValueError(
@@ -183,7 +178,6 @@ def _parameter_defaults(
     final old-water class receives whatever fraction remains after the younger
     classes have been allocated.
     """
-
     parameter_defs = spec.get("parameters")
     if not isinstance(parameter_defs, list) or not parameter_defs:
         raise ValueError(
@@ -269,7 +263,6 @@ class ShapeFreeNOldBinLpm(LpmBase):
         includes the finite support endpoint.  This assigns every edge to one
         bin and preserves a density value at the maximum modeled age.
         """
-
         result = np.zeros_like(t_arr, dtype=float)
         widths = np.diff(edges)
         fractions = self.fractions()
@@ -298,7 +291,6 @@ class ShapeFreeNOldBinLpm(LpmBase):
         Inside a class, the fraction grows linearly because water ages are
         assumed uniform within that class.
         """
-
         if value <= edges[0]:
             return 0.0
         if value >= edges[-1]:
@@ -364,7 +356,6 @@ class ShapeFreeNOldBinLpm(LpmBase):
 
     def _cdf_inv_scalar(self, probability: float, edges: np.ndarray) -> float:
         """Invert one probability by locating its bin and interpolating within it."""
-
         p = probability
         if p <= 0.0:
             return float(edges[0])

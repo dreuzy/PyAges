@@ -68,10 +68,37 @@ output/                    rapports par cas et consolidés
 - Windows avec Excel desktop 64 bits ;
 - SDK .NET 8 pour compiler, ou l'exécutable déjà compilé ;
 - Solver disponible dans Excel ;
-- XLL TracerLPM 64 bits installé au chemin configuré ;
+- fichier XLL TracerLPM 64 bits présent au chemin configuré ; aucune copie dans
+  le dossier des compléments Excel ni installation manuelle dans Excel n'est
+  requise, car le runner le charge dans son instance Excel avec `RegisterXLL` ;
+- bibliothèques Microsoft Visual C++ 2010 SP1 x64 (`MSVCP100.dll` et
+  `MSVCR100.dll`) obtenues auprès de Microsoft si elles ne sont pas déjà
+  installées ;
 - macros et ActiveX autorisés pour le classeur selon la politique Office locale.
 
 La copie qualifiée du classeur contient le contournement local pour Excel français : dix références VBA à `Solver Add-In` ont été remplacées par `Complément Solveur`.
+
+## Provenance et limites du XLL
+
+Le XLL qualifié est l'exemplaire exact distribué dans l'archive x64 officielle
+USGS : `TracerLPMfunctions_64_v_1.xll`, 132 608 octets, SHA-256
+`17C37328D606864754A2F115FEC1CA56A70A06FC05BC5123DEB1A462FC91F9A7`.
+L'exemplaire installé localement et celui extrait de la distribution officielle
+ont la même empreinte.
+
+Le binaire est un XLL x64 non signé, compilé en 2012 avec Visual Studio 2010.
+Il importe les bibliothèques Excel, Windows et Visual C++ attendues, mais aucun
+module réseau, shell ou registre. Il conserve les protections ASLR et DEP de
+l'époque, sans les protections plus récentes telles que Control Flow Guard.
+Ces observations ne constituent pas une preuve formelle d'innocuité : le hash
+doit être vérifié avant chaque qualification, et l'exécution doit rester sur
+un poste Windows/Excel dédié.
+
+La publication peut redistribuer ce XLL exact avec l'attribution USGS et sa
+notice de domaine public. Elle ne redistribue ni le MSI complet ni les DLL
+Microsoft qu'il contient. Le rapport détaillé, y compris la chaîne d'acquisition,
+les exports, les imports, la signature et l'analyse antivirus, est
+`docs/reports/tracerlpm_xll_rights_security_audit_2026-12-04.md`.
 
 ## Compiler
 
@@ -137,7 +164,22 @@ majuscules/minuscules.
 
 ## Configuration principale
 
-Copier `config/runner-config.example.yaml` vers `config/runner-config.local.yaml`, puis renseigner les chemins locaux. Le fichier local contient :
+Pour la campagne qualifiée de l'article, lancer le parcours depuis la racine du
+dépôt, placer les deux fichiers fournis séparément sous
+`external/tracerlpm/` — répertoire ignoré par Git —, puis copier
+`config/runner-config.article.example.yaml` vers un fichier `*.local.yaml`
+ignoré par Git. Dans l'archive scientifique extraite, les mêmes fichiers sont
+déjà rangés sous `external/tracerlpm/` et la configuration adjacente emploie des
+chemins relatifs au répertoire racine de l'archive.
+
+Il ne faut pas installer manuellement le XLL dans Excel : après validation de
+son SHA-256, le runner charge exactement le fichier indiqué par `xll_path` avec
+`RegisterXLL`. Les dossiers `work_root` et `output_root` doivent rester hors de
+la copie de travail Git ; le modèle les place sous `../pyages-runs/`.
+
+Pour les autres campagnes, copier `config/runner-config.example.yaml` vers
+`config/runner-config.local.yaml`, puis renseigner les chemins locaux. Le
+fichier local contient :
 
 - `workbook_path` et `xll_path` : fichiers réellement utilisés ;
 - `workbook_sha256` et `xll_sha256` : empreintes impératives avant exécution ;

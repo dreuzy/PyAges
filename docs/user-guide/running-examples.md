@@ -31,6 +31,10 @@ those numerical checks does not prove that the chosen age model is a good
 description of the aquifer.
 
 For a minimal, fast run, use the templates under `examples/templates/`.
+`smoke_multichain.yaml` is the copyable example for the optional
+`proposal` block. It exercises bounded-logit coordinates and several fixed
+step sizes, but its short chains are an installation test rather than a
+scientific qualification.
 
 ### Binary-mixture recovery
 

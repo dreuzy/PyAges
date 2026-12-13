@@ -46,8 +46,8 @@ pyages run examples/natural/ploemeur/exemple_ploemeur_multichain.yaml
 ```
 
 This PyAges 1.0.2 profile is not part of `pyages==1.0.1`. It runs five
-dispersed chains, with 2,000 pilot and 5,000 production transitions per chain,
-no thinning, a fixed covariance learned from pooled within-chain pilot
+dispersed chains, with 2,000 tuning and 5,000 production transitions per chain,
+no thinning, a fixed covariance learned from pooled within-chain tuning
 variation, and required R-hat/bulk-ESS/tail-ESS gates. The current runner
 executes the 35,000 MH transitions sequentially.
 
@@ -78,7 +78,7 @@ pyages run examples/natural/ploemeur/exemple_ploemeur_ig_shifted_prior_multichai
 ```
 
 It fits `ig_shifted` parameters `mu`, `sigma`, and `shift` with five chains,
-5,000 pilot transitions and 15,000 production transitions per chain. The
+5,000 tuning transitions and 15,000 production transitions per chain. The
 source rows have zero uncertainty placeholders, so this profile sets each
 uncertainty to 20% of the mean tracer-history response evaluated at the sampling
 date, following the maintained inverse-Gaussian Ploemeur study assumption. This

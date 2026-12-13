@@ -20,6 +20,7 @@ def test_write_json_atomic_creates_parent_and_writes_strict_json(tmp_path) -> No
         "label": "échantillon",
         "value": 2.5,
     }
+    assert b"\r\n" not in destination.read_bytes()
     assert destination.read_bytes().endswith(b"\n")
 
 

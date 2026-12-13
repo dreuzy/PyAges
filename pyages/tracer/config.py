@@ -41,7 +41,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping, cast
 
 import yaml
 
@@ -58,7 +58,47 @@ _CORE_KEYS = {
     "unit",
     "datemin",
     "datemax",
+    "qualification",
+    "sampling",
+    "outside_oldest",
 }
+
+ChronicleSampling = Literal["linear", "left_cell"]
+ChronicleOldestPolicy = Literal["zero", "extend_oldest"]
+
+_CHRONICLE_SAMPLING = frozenset({"linear", "left_cell"})
+_CHRONICLE_OLDEST_POLICIES = frozenset({"zero", "extend_oldest"})
+
+TracerQualification = Literal[
+    "qualified",
+    "idealized",
+    "site_specific",
+    "illustrative",
+    "incomplete",
+]
+
+_QUALIFICATIONS = frozenset(
+    {
+        "qualified",
+        "idealized",
+        "site_specific",
+        "illustrative",
+        "incomplete",
+    }
+)
+_RECOMMENDED_QUALIFICATIONS = frozenset({"qualified", "idealized"})
+
+
+def qualification_is_recommended(
+    qualification: TracerQualification | None,
+) -> bool:
+    """Return the catalogue recommendation derived from one qualification.
+
+    Absence of a qualification makes no recommendation claim. Compatibility
+    for older files is handled separately by keeping them constructible and
+    warning-free. Packaged PyAges definitions always state an explicit value.
+    """
+    return qualification in _RECOMMENDED_QUALIFICATIONS
 
 
 @dataclass(frozen=True)
@@ -69,7 +109,9 @@ class TracerConfig:
     entry into the groundwater system. ``production_rate`` adds tracer produced
     during travel, while ``decay_rate`` removes radioactive tracer during
     travel. ``datemin`` and ``datemax`` bound valid recharge dates when no CSV
-    chronicle supplies those bounds.
+    chronicle supplies those bounds. The optional ``qualification`` summarizes
+    the definition's intended scientific use; it never alters the numerical
+    response.
 
     The object cannot be modified after creation.
     """
@@ -81,7 +123,10 @@ class TracerConfig:
     decay_rate: float | None = None
     datemin: float | None = None
     datemax: float | None = None
+    qualification: TracerQualification | None = None
     scientific_scope: dict[str, Any] | None = None
+    sampling: ChronicleSampling = "linear"
+    outside_oldest: ChronicleOldestPolicy = "zero"
 
     @classmethod
     def from_mapping(cls, name: str, values: Mapping[str, Any]) -> "TracerConfig":
@@ -126,6 +171,36 @@ class TracerConfig:
             )
 
         scientific_scope = _normalized_scientific_scope(values, name)
+        qualification = cast(
+            TracerQualification | None,
+            _choice(
+                values,
+                "qualification",
+                name,
+                allowed=_QUALIFICATIONS,
+                default=None,
+            ),
+        )
+        sampling = cast(
+            ChronicleSampling,
+            _choice(
+                values,
+                "sampling",
+                name,
+                allowed=_CHRONICLE_SAMPLING,
+                default="linear",
+            ),
+        )
+        outside_oldest = cast(
+            ChronicleOldestPolicy,
+            _choice(
+                values,
+                "outside_oldest",
+                name,
+                allowed=_CHRONICLE_OLDEST_POLICIES,
+                default="zero",
+            ),
+        )
 
         return cls(
             unit=unit,
@@ -135,7 +210,10 @@ class TracerConfig:
             decay_rate=decay_rate,
             datemin=datemin,
             datemax=datemax,
+            qualification=qualification,
             scientific_scope=scientific_scope,
+            sampling=sampling,
+            outside_oldest=outside_oldest,
         )
 
 
@@ -224,6 +302,26 @@ def _optional_bool(
     if not isinstance(value, bool):
         raise _tracer_errors.TracerConfigError(
             f"Tracer {tracer_name}: {key} must be true or false, got {value!r}"
+        )
+    return value
+
+
+def _choice(
+    values: Mapping[str, Any],
+    key: str,
+    tracer_name: str,
+    *,
+    allowed: frozenset[str],
+    default: str | None,
+) -> str | None:
+    """Read one controlled status label without accepting close spellings."""
+    if key not in values:
+        return default
+    value = values[key]
+    if not isinstance(value, str) or value not in allowed:
+        choices = ", ".join(sorted(allowed))
+        raise _tracer_errors.TracerConfigError(
+            f"Tracer {tracer_name}: {key} must be one of: {choices}"
         )
     return value
 

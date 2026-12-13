@@ -29,6 +29,7 @@ from pyages.calibration.exploration.plotting import (
 )
 from pyages.config.runtime import DisplayOptions
 from pyages.convolution import ConvolutionTracers
+from pyages.convolution.settings import ConvolutionSettings
 from pyages.data_io.lpm_results import write_lpm_name
 from pyages.lpm.factory import build_lpm
 
@@ -59,6 +60,7 @@ class SystematicSampling:
         lpm_directory: str | Path | None = None,
         tracer_data_directory: str | Path | None = None,
         tracer_objects: Iterable[BatchConvolutionTracerProtocol] | None = None,
+        grid_settings: ConvolutionSettings | None = None,
     ) -> None:
         """Build tracers, an LPM, and the regular grid to be evaluated.
 
@@ -74,6 +76,7 @@ class SystematicSampling:
                 names=names,
                 date=date,
                 tracer_data_dir=tracer_data_directory,
+                grid_settings=grid_settings,
             )
         else:
             if tracer_data_directory is not None:
@@ -83,6 +86,7 @@ class SystematicSampling:
             self._tracers = ConvolutionTracers.from_tracers(
                 tracer_objects,
                 date=date,
+                grid_settings=grid_settings,
             )
             if self._tracers.tracer_names() != names:
                 raise ValueError(

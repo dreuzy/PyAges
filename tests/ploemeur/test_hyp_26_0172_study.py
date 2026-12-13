@@ -13,6 +13,10 @@ import pytest
 import yaml
 from PIL import Image
 
+from pyages.concentrations import Concentrations
+from sites.ploemeur.observations.ploemeur import observation_path
+from sites.ploemeur.workflows.ploemeur_workflow import load_observations_well_dates
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO_ROOT / "sites" / "ploemeur" / "studies" / "HYP-26-0172" / "scripts"
 POSTPROCESSING = SCRIPTS.parent / "postprocessing"
@@ -36,6 +40,26 @@ def test_study_matrix_validates():
     assert "Validated 10 experiments" in result.stdout
 
 
+def test_enabled_study_observations_have_explicit_units():
+    checked = set()
+    for row in STUDY_COMMON.load_matrix():
+        params = STUDY_COMMON.load_yaml(
+            STUDY_COMMON.resolve_repo_path(row["params_path"])
+        )
+        well_dates = load_observations_well_dates(params)
+        for well in params["observations"]["wells"]:
+            date_range = well_dates[well]
+            dates = f"{date_range['start']}_{date_range['end']}"
+            path = observation_path(well, dates)
+            if path in checked:
+                continue
+            checked.add(path)
+            frame = Concentrations.from_file(path).frame
+            assert set(frame["unit"]) == {"pptv"}
+
+    assert len(checked) == 6
+
+
 def test_study_configs_enable_managed_multichain_convergence():
     for row in STUDY_COMMON.load_matrix():
         params = STUDY_COMMON.load_yaml(
@@ -44,8 +68,8 @@ def test_study_configs_enable_managed_multichain_convergence():
         mh = params["calibration"]["metropolis_hastings"]
         assert mh["nsteps"] == 40_000
         assert mh["chains"] == 4
-        assert mh["pilot"]["enabled"] is True
-        assert mh["pilot"]["nsteps"] == 2_000
+        assert mh["proposal_tuning"]["enabled"] is True
+        assert mh["proposal_tuning"]["nsteps"] == 2_000
         assert mh["diagnostics"] == {
             "max_rhat": 1.01,
             "min_bulk_ess": 300,
@@ -79,7 +103,7 @@ def test_smoke_profile_keeps_diagnostics_but_allows_exploratory_pooling(
     assert mh["nsteps"] == 100
     assert mh["thinning"] == 1
     assert mh["chains"] == 4
-    assert mh["pilot"]["nsteps"] == 100
+    assert mh["proposal_tuning"]["nsteps"] == 100
     assert mh["diagnostics"]["require_convergence"] is False
     assert manifest["nsteps"] == 100
     assert manifest["chains"] == 4

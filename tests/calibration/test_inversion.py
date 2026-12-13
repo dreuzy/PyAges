@@ -14,7 +14,7 @@ import pytest
 
 from pyages.calibration import CalibrationProblem, ObjectiveSpec, invert_lpm
 from pyages.concentrations import Concentrations
-from pyages.convolution import ConvolutionTracers
+from pyages.convolution import ConvolutionError, ConvolutionTracers
 from pyages.lpm import build_lpm
 
 
@@ -215,6 +215,59 @@ def test_repeated_optimizer_candidate_reuses_exact_objective(monkeypatch) -> Non
 
     assert result.success
     assert prediction_calls == 3
+
+
+def test_inversion_can_penalize_unsafe_convolution_proposals(monkeypatch) -> None:
+    problem = _synthetic_problem()
+    original_predict = problem.predict_for_lpm
+    observed_penalty = None
+
+    def reject_large_age(lpm, parameters):
+        if float(parameters[0]) > 50.0:
+            raise ConvolutionError("unsafe trial")
+        return original_predict(lpm, parameters)
+
+    def probe_invalid_then_return_valid(objective, initial, **kwargs):
+        del initial, kwargs
+        nonlocal observed_penalty
+        observed_penalty = objective(np.asarray([75.0]))
+        assert np.isfinite(objective(np.asarray([25.0])))
+        return SimpleNamespace(
+            x=np.asarray([25.0]),
+            success=True,
+            status=0,
+            message="converged",
+            nit=1,
+            nfev=2,
+        )
+
+    monkeypatch.setattr(problem, "predict_for_lpm", reject_large_age)
+    monkeypatch.setattr(
+        "pyages.calibration.inversion.minimize",
+        probe_invalid_then_return_valid,
+    )
+
+    result = invert_lpm(
+        problem,
+        starts=[[25.0]],
+        penalize_convolution_errors=True,
+    )
+
+    assert result.success
+    assert observed_penalty == pytest.approx(1.0e100)
+    assert result.parameters["mu"] == pytest.approx(25.0)
+
+
+def test_inversion_propagates_convolution_errors_by_default(monkeypatch) -> None:
+    problem = _synthetic_problem()
+
+    def reject_prediction(*args, **kwargs):
+        raise ConvolutionError("strict trial")
+
+    monkeypatch.setattr(problem, "predict_for_lpm", reject_prediction)
+
+    with pytest.raises(ConvolutionError, match="strict trial"):
+        invert_lpm(problem, starts=[[25.0]])
 
 
 def test_bounded_powell_zero_direction_failure_uses_auditable_recovery(

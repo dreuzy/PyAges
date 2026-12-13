@@ -59,11 +59,6 @@ def workflow_temp_folder() -> str:
     return str(path)
 
 
-def workflow_temp_file_path(filename: str) -> str:
-    """Return the full path for a workflow-generated temp data file."""
-    return str(Path(workflow_temp_folder()) / filename)
-
-
 def data_selection_filename(well: str, start: int, end: int) -> str:
     """Build the output filename for a selected data range."""
     return f"{well}_{start}_{int(end)}"

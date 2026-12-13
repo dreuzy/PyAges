@@ -402,6 +402,23 @@ def _validate_record_configuration(
         chains,
         pilot,
     )
+    rejection_budget = chain_config.max_convolution_error_rejections
+    if any(chain.convolution_error_rejections > rejection_budget for chain in chains):
+        raise ValueError(
+            "production convolution-error rejections cannot exceed the "
+            "configured per-chain budget"
+        )
+    if (
+        pilot is not None
+        and pilot.convolution_error_rejections is not None
+        and any(
+            count > rejection_budget for count in pilot.convolution_error_rejections
+        )
+    ):
+        raise ValueError(
+            "pilot convolution-error rejections cannot exceed the configured "
+            "per-chain budget"
+        )
     _validate_explicit_initialization(run_config, initialization_states)
     _validate_diagnostics_against_config(run_config, chains, diagnostics)
 

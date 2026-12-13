@@ -273,6 +273,22 @@ def test_constant_tracer_uses_minimal_prepared_grid():
     assert np.array_equal(grid.k_mid, np.array([1.0]))
 
 
+def test_continuous_convolution_reuses_prepared_geometry(monkeypatch):
+    import pyages.convolution.convolution as convolution_module
+
+    lpm = build_lpm("exp", directory_lpm=str(test_paths.lpm_data_dir()))
+    conv = Convolution(ConstantTracer(concentration=2.0, datemin=1900.0), 2010.0)
+    conv.prepare(lpm)
+
+    monkeypatch.setattr(
+        convolution_module,
+        "prepare_integration_kernel",
+        lambda *_args, **_kwargs: pytest.fail("integration geometry was rebuilt"),
+    )
+
+    assert conv.convolve(lpm) == pytest.approx(2.0 * conv.window_mass(lpm))
+
+
 def test_chronicle_nodes_are_preserved_as_prepared_grid_edges():
     tracer = Tracer(test_paths.tracer_data_dir(), "cfc11")
     conv = Convolution(tracer, 2010.0)

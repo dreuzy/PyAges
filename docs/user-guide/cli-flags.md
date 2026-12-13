@@ -72,16 +72,20 @@ pyages list lpms --verbose
 
 ## `pyages list tracers`
 
-Lists conflict-free built-in and installed external tracer names. External
-entry-point targets are not imported for normal catalogue discovery.
+Lists conflict-free recommended built-in and installed external tracer names.
+Built-ins explicitly marked as not recommended for age inference are hidden by
+default but remain accessible by exact name. External entry-point targets are
+not imported for normal catalogue discovery.
 
 | Flag | Type | Description |
 | --- | --- | --- |
 | `-v`, `--verbose` | flag | Show built-in details or external provider metadata. |
+| `--all` | flag | Include retained built-ins not recommended for age inference and show their status with `--verbose`. |
 
 Example:
 ```
 pyages list tracers --verbose
+pyages list tracers --all --verbose
 ```
 
 ## `pyages run <config.yaml>`
@@ -250,10 +254,15 @@ workflow. See {doc}`external-tracers` for the guided path.
 ## `pyages check tracer <name>`
 
 Builds one tracer through normal registry rules and checks its packaging,
-provenance, recharge table, and finite numerical response. `--directory`
-selects only the given tracer root and disables registry fallback.
+status metadata, provenance, recharge table, finite numerical response, and
+age sensitivity over its configured domain. An explicitly incomplete source or
+an identically zero response fails. `--directory` selects only the given tracer
+root and disables registry fallback.
 
 ```console
 pyages check tracer cfc11
 pyages check tracer my_tracer --directory study-data/tracers
 ```
+
+See {doc}`tracer-catalog` for the distinction between a passing technical
+response, an idealized model, and a scientifically qualified input.

@@ -25,6 +25,7 @@ from pyages.lpm.core.registry import register_lpm
 from pyages.lpm.models._dirac_approximation import (
     build_regularized_dirac_pdf,
 )
+from pyages.lpm.models._mixture_analytics import binary_point_mass_quantiles
 
 
 @register_lpm("dirac_double_1_set")
@@ -106,13 +107,12 @@ class DiracDouble1SetLpm(LpmBase):
 
     def cdf_inv(self, p):
         """Return the generalized quantile of the two-spike distribution."""
-        probabilities = self._validated_probabilities(p)
-        result = np.where(
-            probabilities <= self.p["rate"],
+        return binary_point_mass_quantiles(
             self.p["mufree"],
             self.__muset,
+            self.p["rate"],
+            p,
         )
-        return float(result) if probabilities.ndim == 0 else result
 
     def mean(self):
         """Return the two ages averaged using their water fractions."""

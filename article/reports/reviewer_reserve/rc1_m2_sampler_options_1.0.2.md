@@ -62,6 +62,14 @@ raw and processed chains, diagnostics, timing results, and PyDREAM failure
 record. No DREAM code, import, option, dependency, or generated result was
 added to the PyAges repository.
 
+The external bridge source was audited clean at commit
+`7bb9411e567ce2ae5498edccdaa831ff5b898846`. It has no configured remote, so
+the frozen reviewer and publication evidence must include a source snapshot;
+the commit identifier by itself is not a durable retrieval mechanism. This
+bridge evaluates PyAges targets with external DREAM-family samplers and must
+not be described as a PyTracerLab bridge or as evidence about PyTracerLab's
+own DREAM implementation.
+
 ## Options considered
 
 | Option | Potential reason to test | Main qualification needed |

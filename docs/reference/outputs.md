@@ -268,13 +268,13 @@ LPM directory shown above.
 |-- results_calibration.txt
 |-- run_provenance.txt
 |-- mcmc_diagnostics.tsv
-|-- proposal_covariance.tsv                    # pilot enabled
+|-- proposal_covariance.tsv                    # proposal tuning enabled
 |-- chains/
 |   |-- chain_001/
 |   |   |-- chain_metadata.txt
 |   |   `-- lpm_dist_calibrated.txt
 |   `-- chain_<N>/...
-|-- pilot/                                     # pilot enabled
+|-- pilot/                                     # proposal tuning enabled; technical label
 |   |-- pilot_metadata.txt
 |   `-- chain_<N>_samples.tsv                  # save_samples: true only
 |-- lpm_dist_calibrated.txt                    # pooled only after the gate
@@ -301,25 +301,82 @@ error message; the workflow manifest is then complete.
 | `not_qualified` | Diagnostics exist but at least one applicable row fails; pooling is blocked unless `require_convergence: false` explicitly selects exploratory output. |
 | `diagnostics_unavailable` | No complete diagnostic table could be calculated; the reason is stored in `diagnostics_message`, and qualified pooling is impossible. |
 
+### Adaptive-tempering fallback artifacts
+
+If the disabled-by-default tempered fallback is enabled and ordinary MH fails
+its required gate, PyAges first writes a complete copy of that rejected attempt
+under `ordinary_mh_failed/`. The managed files at the MH root are then replaced
+by the adaptive-parallel-tempering attempt. Its `chains/chain_<N>/` tables are
+the retained temperature-one chains; hotter auxiliary chains never appear in
+the canonical posterior tables.
+
+The root `parameters_calibration.txt` records
+`method: Adaptive_Parallel_Tempering`, the configured temperature count and
+maximum temperature, and the pyPESTO backend version. The nested ordinary
+record keeps its own configuration, seeds, chain metadata, and diagnostics.
+Root posterior tables are still written only if the fallback cold chains pass
+the same configured gate. If they fail, both attempts remain as evidence and
+the workflow terminates with `MHConvergenceError`.
+
+Every tempered `chain_metadata.txt` records the initial and final temperature
+ladders, exchange rates by adjacent-temperature edge, proposal acceptance by
+temperature, cold and hot visits by replica, completed cold-to-hot-to-cold
+round trips, and target evaluations by temperature. Vector fields carry a
+`_json` suffix and contain strict JSON arrays inside the existing scalar
+key/value format. `results_calibration.txt` additionally records
+`tempering_minimum_swap_acceptance_rate`, `tempering_round_trips_total`, and
+`tempering_ensembles_without_round_trip` across all independent ensembles.
+These auxiliary diagnostics characterize whether tempering actually moved
+information through the ladder; they do not alter cold-chain R-hat/ESS
+qualification.
+
+The transport counters cover all tempered transitions, including burn-in and
+temperature adaptation. Arrays are ordered cold-to-hot. For tempered chains,
+the generic `acceptance_rate` is the rate at which the cold state changed due
+to either a local proposal or an exchange; the temperature-specific proposal
+field separates local proposal acceptance from swaps.
+
+The fallback may use `tempered_fallback/ensemble_<N>/` as isolated runtime
+directories while constructing fresh calibration problems. Those directories
+are not posterior evidence; use the canonical root cold-chain tables and the
+nested `ordinary_mh_failed/` record. The decision path and a complete tree are
+shown in {doc}`../user-guide/mcmc-strategies`.
+
 The generic gate covers a strict R-hat limit, minimum bulk/tail ESS, and a
 finite MCSE. It does not impose an acceptance interval, relative-MCSE limit,
 residual criterion, parameter-recovery criterion, or model-adequacy decision.
 Those checks must be registered by a case-specific scientific protocol.
 
 `run_provenance.txt` is a key/value table containing the realized run seed plus
-the distinct initialization, pilot, and production seed for every
+the distinct initialization, proposal-tuning, and production seed for every
 chain. Each `chain_metadata.txt` records its production seed, initial parameter
-values, retained-row count, `acceptance_rate`, and `runtime_seconds`. The
+values, retained-row count, `acceptance_rate`, `runtime_seconds`, and exact
+`target_evaluations` count. The run summary separates proposal tuning, production, and
+total target-evaluation counts so efficiency comparisons can include tuning
+cost. The
 parameter table uses `nsteps`, `thinning`, `burn_in`, and `pilot_burn_in`.
+For `multiple_step_sizes`, each chain metadata file also records the step-size
+multiplier, attempt count, acceptance count, and acceptance rate of every
+component.
+For a transformed proposal, `transform_coordinate_rejections` counts draws
+outside the open interval representable in physical floating-point values;
+these draws are rejected without clipping or evaluating the forward model.
 
-`proposal_covariance.tsv` is a square labeled matrix in squared parameter
-units. It is the regularized, pooled within-chain covariance learned from all
-pilots; the multiplier recorded in `parameters_calibration.txt` scales its
-standard deviations for production. `pilot_metadata.txt` records initial and
-final pilot states, acceptance fractions, retained counts, per-chain runtimes,
-and that realized multiplier. `results_calibration.txt` distinguishes summed
-pilot and production runtimes and also reports their total.
-Optional pilot sample tables contain parameters only and never contribute rows
+`proposal_covariance.tsv` is a square labeled matrix in the squared configured
+proposal coordinates: physical parameter units for `physical`, dimensionless
+logit units for `bounded_logit`. It is the regularized, pooled within-chain
+covariance learned from all tuning chains; the multiplier recorded in
+`parameters_calibration.txt` scales its standard deviations for production.
+That file also records `proposal_strategy`, `proposal_coordinates`, and any
+`step_size_multipliers` and `step_size_probabilities`.
+Result files retain `pilot/`, `pilot_metadata.txt`, and `pilot_*` fields as
+stable technical labels for this proposal-tuning phase. Here, `pilot` never
+means a posterior chain. `pilot_metadata.txt` records initial and final tuning
+states, acceptance fractions, retained counts, per-chain runtimes,
+target-evaluation counts, and the realized multiplier.
+`results_calibration.txt` distinguishes summed proposal-tuning and production runtimes
+and also reports their total.
+Optional tuning sample tables contain parameters only and never contribute rows
 to the posterior files.
 
 `mcmc_diagnostics.tsv` contains one row for every monitored model parameter or
@@ -370,7 +427,7 @@ aggregate optimizer run, iteration, evaluation, and convergence fields.
 For every managed MH run this file additionally records
 `qualification_status`, `diagnostics_message`, `chain_count`, retained counts,
 whether pooling was written, `mean_acceptance_rate`,
-`minimum_acceptance_rate`, `maximum_acceptance_rate`, summed pilot and
+`minimum_acceptance_rate`, `maximum_acceptance_rate`, summed proposal-tuning and
 production runtimes, `total_runtime_seconds`, and failed diagnostic counts.
 Summed sampler runtimes do not prove wall-clock parallelism.
 

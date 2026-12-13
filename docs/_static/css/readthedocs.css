@@ -63,3 +63,165 @@
     min-width: 760px;
   }
 }
+
+/* High-DPI, dependency-free viewer for the USGS three-parameter examples. */
+.pyages-usgs-3d {
+  margin: 1.25rem 0 1.75rem;
+  padding: 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 10%);
+}
+
+.pyages-usgs-3d__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.pyages-usgs-3d__toolbar label {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0;
+  font-weight: 600;
+}
+
+.pyages-usgs-3d__toolbar select,
+.pyages-usgs-3d__toolbar button {
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #64748b;
+  border-radius: 4px;
+  background: #fff;
+  color: #172033;
+}
+
+.pyages-usgs-3d__toolbar button {
+  cursor: pointer;
+}
+
+.pyages-usgs-3d__toolbar button:hover,
+.pyages-usgs-3d__toolbar button:focus-visible,
+.pyages-usgs-3d__toolbar select:focus-visible {
+  border-color: #0369a1;
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+}
+
+.pyages-usgs-3d__stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #d5dde7;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.pyages-usgs-3d canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 430px;
+  aspect-ratio: 16 / 10;
+  touch-action: none;
+  cursor: grab;
+}
+
+.pyages-usgs-3d canvas:active {
+  cursor: grabbing;
+}
+
+.pyages-usgs-3d canvas:focus-visible {
+  outline: 3px solid #0284c7;
+  outline-offset: -3px;
+}
+
+.pyages-usgs-3d__color {
+  position: absolute;
+  top: 8%;
+  right: 0.65rem;
+  bottom: 8%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.25rem;
+  justify-items: center;
+  padding: 0.35rem;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 84%);
+  color: #1f2937;
+  font-size: 0.72rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.pyages-usgs-3d__gradient {
+  width: 0.72rem;
+  min-height: 8rem;
+  border: 1px solid rgb(15 23 42 / 25%);
+  background: linear-gradient(
+    to bottom,
+    #440154,
+    #3b528b,
+    #21918c,
+    #5ec962,
+    #fde725
+  );
+}
+
+.pyages-usgs-3d__axes,
+.pyages-usgs-3d__note,
+.pyages-usgs-3d__help {
+  margin: 0.55rem 0 0;
+}
+
+.pyages-usgs-3d__axes {
+  color: #172033;
+  font-weight: 600;
+}
+
+.pyages-usgs-3d__note,
+.pyages-usgs-3d__help {
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+.pyages-usgs-3d__data {
+  display: none;
+}
+
+.pyages-usgs-3d--error canvas,
+.pyages-usgs-3d--error .pyages-usgs-3d__color,
+.pyages-usgs-3d--error .pyages-usgs-3d__toolbar {
+  display: none;
+}
+
+@media screen and (max-width: 768px) {
+  .pyages-usgs-3d {
+    padding: 0.55rem;
+  }
+
+  .pyages-usgs-3d canvas {
+    min-height: 330px;
+    aspect-ratio: 4 / 3;
+  }
+
+  .pyages-usgs-3d__toolbar {
+    align-items: stretch;
+  }
+
+  .pyages-usgs-3d__toolbar label,
+  .pyages-usgs-3d__toolbar select {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pyages-usgs-3d canvas {
+    scroll-behavior: auto;
+  }
+}

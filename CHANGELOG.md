@@ -5,11 +5,112 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
+## 1.1.0rc3 - 2026-12-12
+
+This is the third release candidate for PyAges 1.1.0. It contains only changes
+made after the immutable annotated `1.1.0rc2` tag at commit
+`52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d`.
+
+### Added
+
+- Added one resumable USGS qualification orchestrator and portable Windows
+  launcher. They can run the standard 1,138-case campaign and generate its
+  audit before running the common tempering campaign, applying the registered
+  case-specific recovery plans and conditional warm restart, recording the
+  full escalation route for all 235 initially unqualified cases, and creating
+  a terminal success marker only after all 705 posterior cases pass the
+  1.10/100/100 diagnostic gates.
+
+### Changed
+
+- Standardized the USGS objective-surface labels in scientific English and
+  regenerated the corresponding representative two-dimensional figures.
+
+## 1.1.0rc2 - 2026-12-09
+
+This is the second release candidate for PyAges 1.1.0. It contains only changes
+made after the immutable annotated `1.1.0rc1` tag at commit
+`af0c839c4441662b1e6ffb36be2d3b93a2faeeab`.
+
+### Added
+
+- Added a disabled-by-default adaptive parallel-tempering fallback backed by
+  the optional `pyages[tempering]` / pyPESTO dependency. Ordinary multi-chain
+  MH always runs first; only a required convergence failure launches
+  independent tempered ensembles, diagnoses their cold chains, and preserves
+  the rejected ordinary result separately. Each ensemble also records its
+  adapted temperature ladder, edge-wise exchange rates, proposal acceptance,
+  replica visits, complete round trips, and target-evaluation distribution.
+- Added opt-in `bounded_logit` coordinates and the `multiple_step_sizes`
+  Metropolis--Hastings proposal strategy under a dedicated YAML `proposal`
+  block. The physical posterior is preserved by an
+  exact Jacobian Hastings correction, proposal covariance can be learned during
+  the dedicated `proposal_tuning` phase in the selected coordinates,
+  unrepresentable transformed draws are rejected without boundary clipping,
+  and per-step-size attempts, acceptances, and exact tuning versus production
+  target-evaluation costs are audited.
+  For tuning-enabled runs, one step size in physical coordinates remains the
+  default while the new modes await representative-case qualification.
+- Added a portable `publication-1.1` article profile that composes the frozen
+  `core-1.0.2` campaign, reviewer analyses, USGS evidence, and external DREAM
+  validation without rewriting historical manifests.
+- Added a four-stage USGS campaign contract (`prepare`, `run`, `assemble`, and
+  `validate`) with stable semantic manifests separated from machine-specific
+  execution records.
+- Added modular scientific-archive assembly so article, USGS, retained-chain,
+  and external-evidence modules can be transferred and verified independently.
+
+### Changed
+
+- Hardened the tempered fallback release contract: every ensemble now verifies
+  the resolved likelihood and prior fingerprint from ordinary MH, relaunches
+  remove stale managed fallback namespaces, deterministic replay preserves the
+  caller's NumPy random state through a process-local serialization lock, and
+  release-candidate CI exercises the optional `tempering` extra on every
+  supported Python version plus Windows. Runtime compatibility checks reject
+  unsupported pyPESTO versions or missing instrumented sampler hooks before an
+  ensemble starts.
+- Renamed the user-facing MH YAML block from the ambiguous `pilot` to
+  `proposal_tuning`. Stable contributor objects and result-file labels retain
+  `pilot` as an explicitly documented technical compatibility term.
+- Qualification bundles now distinguish non-publishable pretag candidates from
+  tagged release candidates with explicit `candidate_id`, `target_release`,
+  source commit, and normalized environment evidence.
+- Extended the release branch CI coverage and documented a fresh-clone,
+  second-computer portability gate before an RC tag is created.
+- Split the shifted-exponential discretization benchmark into focused internal
+  modules while retaining its stable command-line facade, and extended its
+  provenance manifest to hash every implementation module. Documented the
+  module boundaries, numerical conventions, complete configuration, table
+  schemas, artifact lifecycle, and extension rules beside the implementation.
+
+## 1.1.0rc1 - 2026-12-03
+
+This is the first release candidate for PyAges 1.1.0. It freezes the proposed
+minor-release scope for qualification; it is not the final 1.1.0 release.
+
+### Added
+
+- Added the production-backed shifted-exponential discretization benchmark and
+  a separate equation-level implementation that is independent from PyAges.
+  The two roles and their output locations are now explicit under
+  `scripts.qualification`.
+
+### Fixed
+
+- Stabilized the partial-exponential model's analytical partial first moment
+  when a convolution-grid edge lies immediately above the youngest supported
+  age, preventing round-off cancellation from aborting valid MCMC proposals.
+- Added an opt-in, per-chain budget for converting isolated MCMC proposal
+  `ConvolutionError` failures into audited rejections. Initial states remain
+  strict, rejection counts are serialized for pilot and production chains,
+  and exceeding the budget aborts the chain.
+
 ## 1.0.2 - 2026-11-30
 
-PyAges 1.0.2 is the single current release identity. It includes all changes
-listed in this section, including work that previously carried intermediate
-development version labels.
+PyAges 1.0.2 is the stable maintenance release that precedes the 1.1.0 release
+candidates. It includes all changes listed in this section, including work that
+previously carried intermediate development version labels.
 
 ### Added
 

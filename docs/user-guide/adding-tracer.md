@@ -9,6 +9,48 @@ select a separate tracer root, then set `tracers.data_directory` to that same
 root in the workflow YAML. A separately installed data package is described in
 {doc}`external-tracers`.
 
+## Choose how the tracer is supplied
+
+PyAges accepts tracer definitions through three file-based routes:
+
+- packaged definitions under `data_core/data_tracer/`;
+- a project-specific root selected with `tracers.data_directory` in a workflow
+  or with the corresponding `directory` argument in the Python API;
+- a separately installed data package advertised through the
+  `pyages.tracers` entry-point group.
+
+The three routes use the same layout. A tracer named `<name>` is defined by
+`<name>/<name>.yaml` below the selected root. If that file contains
+`recharge: true`, PyAges also loads `<name>/recharge.csv`. A directory added to
+a selected file root does not require editing a central list. Use
+`pyages list tracers` to inspect the conflict-free names visible in the current
+environment. For installed data packages, PyAges records the supplying package
+and source-file hashes, and reports duplicate names instead of choosing one
+package by installation order. See {doc}`external-tracers` for the packaging,
+conflict, and provenance rules.
+
+For synthetic tests, a tracer response can instead be supplied directly as a
+Python function:
+
+```python
+import numpy as np
+
+from pyages.tracer.simple_tracers import SyntheticTracer
+
+tracer = SyntheticTracer(
+    name="synthetic_decay",
+    unit="arbitrary",
+    concentration_fn=lambda recharge_date, age: 100.0 * np.exp(-age / 20.0),
+)
+```
+
+`SyntheticTracer` satisfies the `ConvolutionTracerProtocol` used by the same
+forward calculation as file-based tracers. It is a contributor interface for
+programmatic and qualification studies rather than part of the stable tracer
+facade. In every route, the declared tracer unit must exactly match the
+observation unit before calibration. PyAges checks these labels but does not
+perform physical-unit conversion; see {doc}`concentrations`.
+
 ## Quick Method: Use the Template Generator
 
 The easiest way to create a new tracer is with the template generator:
@@ -82,6 +124,17 @@ Create `data_core/data_tracer/mytracer/mytracer.yaml`:
 # Unit of concentration measurement
 unit: pptv
 
+# Optional, but recommended for a new contribution. A generated definition is
+# illustrative until its scientific evidence has been reviewed.
+qualification: illustrative
+
+scientific_scope:
+  model: generated_placeholder
+  role: replace with the intended scientific use
+  included: []
+  excluded: [site-specific validation]
+  source: replace with a persistent scientific citation
+
 # Recharge chronicle from CSV file
 recharge: true
 
@@ -150,12 +203,19 @@ pyages check tracer mytracer --directory project-data/tracers
 The checker constructs the tracer, records its provenance, validates canonical
 `recharge.csv` columns and finite rows, requires unique increasing dates,
 checks that a recharge or production source exists, and exercises finite
-scalar and vector responses at representative travel times.
+scalar and vector responses at representative travel times. It also reports
+the declared qualification and checks whether the response
+varies over the configured recharge-date/age range.
 
 Passing this check proves technical usability, not scientific correctness or
 site-specific informativeness. The provider must still justify the source
 chronicle, units, transformations, decay or production assumptions, and
 expected values against cited independent references.
+
+Do not promote a generated definition from `illustrative` to `idealized` or
+`qualified` merely because this checker passes. Follow
+{doc}`../dev/tracer-qualification` and make the intended interpretation visible
+in {doc}`tracer-catalog`.
 
 For a tracer contributed to PyAges, run the focused repository tests:
 
@@ -186,9 +246,17 @@ workflow, {doc}`../dev/testing` for test scopes, and
 
 ### Basic Configuration
 
+The `qualification` field below is optional for project-specific or legacy
+files. Its omission makes no qualification claim and retains historical
+availability. Declare it explicitly for a contribution to the built-in PyAges
+catalogue, where repository policy requires a reviewed classification.
+
 ```yaml
 # Required: concentration unit
 unit: pptv      # or TU, pmC, Bq/L, fraction_modern, mol, etc.
+
+# Optional for external and project-specific tracer files
+qualification: qualified
 
 # Required: recharge source (choose one)
 recharge: true                 # Load from recharge.csv

@@ -47,6 +47,27 @@ The file therefore provides a shared qualified baseline, not a bit-for-bit
 reconstruction of every package in every environment. Use `python -m pip list`
 when you need to record what one concrete environment actually contains.
 
+### Snapshot a pretag candidate environment
+
+An intermachine candidate uses the qualified direct pins to recreate an
+environment and a snapshot to describe what the resolver actually installed.
+Do not copy `.venv` between computers. On each machine, record at least:
+
+```bash
+python -VV
+python -m pip check
+python -m pip freeze --all
+python -m pip list --format=json
+```
+
+Canonical multi-chain qualification archives capture these records, platform
+metadata, and copies of `bootstrap-constraints.txt`, `constraints.txt`, and
+`environment.yml`. Their manifest also records `candidate_id`, the exact Git
+SHA, and `target_release`. Differences in a transitive package or platform are
+therefore visible even when both machines satisfy the same direct pins. Such a
+difference is evidence to review; it is not silently described as a bit-exact
+environment reproduction.
+
 ## Create the normal developer environment
 
 After creating and activating `.venv`, run both commands from the repository
@@ -73,10 +94,16 @@ The second command installs PyAges and its direct dependencies:
   Python edits are visible immediately;
 - `[dev]` requests the optional tools used for testing and code checks.
 
-Add `docs` for documentation work and `examples` for notebooks or spreadsheets:
+The `dev` group also includes `openpyxl` and `psutil` because the complete test
+suite imports the spreadsheet-preparation and process-supervision helpers used
+by the maintained article workflows. A clean `.[dev]` installation is therefore
+sufficient to collect and run the complete default test suite.
+
+Add `docs` for documentation work, `examples` for notebooks or spreadsheets,
+and `tempering` only for the optional adaptive parallel-tempering backend:
 
 ```bash
-python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"
+python -m pip install -c install/constraints.txt -e ".[dev,docs,examples,tempering]"
 ```
 
 ## Check what is installed
@@ -94,6 +121,7 @@ does not compare the environment with PyAges' qualified pins.
 
 The metadata command performs the project-specific checks. It verifies that:
 
+- the installed `pyages` distribution version matches the source checkout;
 - every direct dependency has a qualified pin;
 - each pin is inside the compatibility range for Python 3.12, 3.13, and 3.14;
 - the selected runtime and `dev` dependencies are installed and compatible;
@@ -104,7 +132,7 @@ the exact qualified versions:
 
 ```bash
 python -m scripts.maintenance.check_project_metadata \
-  --check-installed --extra dev --extra docs --extra examples \
+  --check-installed --extra dev --extra docs --extra examples --extra tempering \
   --require-qualified-versions
 python -m pip_audit --local --skip-editable
 ```
@@ -122,6 +150,11 @@ security defect.
 article campaign on Python 3.12. Its older direct versions are deliberate
 scientific provenance. Do not synchronize that file automatically with the
 normal developer pins.
+
+Security-only updates to non-scientific interactive tooling are recorded
+explicitly. JupyterLab 4.6.6 replaces 4.6.3 in this baseline without changing
+Python or the NumPy, SciPy, pandas, and Matplotlib numerical core used by the
+campaign.
 
 The command below installs PyAges without allowing `pip` to replace the Conda
 packages:

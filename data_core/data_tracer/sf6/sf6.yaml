@@ -13,6 +13,7 @@
 # Unit of concentration measurement
 # Options: pptv (parts per trillion by volume), TU (Tritium Units), pmC (percent modern carbon)
 unit: pptv
+qualification: qualified
 
 # =============================================================================
 # Recharge Configuration

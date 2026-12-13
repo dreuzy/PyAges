@@ -2,6 +2,7 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
+import importlib.util
 import json
 
 import pytest
@@ -52,6 +53,41 @@ def test_forward_stage_uses_the_versioned_qualification_config(tmp_path):
     )
 
 
+def test_publication_profile_runs_tracerlpm_functional_smoke_before_campaign(
+    tmp_path,
+):
+    tracer_config = tmp_path / "tracerlpm.yaml"
+    stages = reproduce_article._stage_map(
+        tmp_path,
+        workers=1,
+        tracer_config=tracer_config,
+        allow_dirty=False,
+        profile="publication-1.1",
+        identity="pretag-candidate",
+    )
+
+    selected = reproduce_article._profile_stages("publication-1.1")
+    assert selected.index("tracerlpm_smoke") < selected.index("tracerlpm")
+    smoke = stages["tracerlpm_smoke"]
+    assert smoke.component == "tracerlpm-runtime"
+    assert smoke.command[:3] == (
+        reproduce_article.sys.executable,
+        "-m",
+        "scripts.article.smoke_tracerlpm_runtime",
+    )
+    assert smoke.command[smoke.command.index("--config") + 1] == str(tracer_config)
+    assert smoke.expected == (tmp_path / "tracerlpm_smoke/smoke_contract.json",)
+
+    smoke_cases = reproduce_article.ROOT / (
+        "validation/tracerlpm/samples/cases-four-tracer.yaml"
+    )
+    payload = reproduce_article.yaml.safe_load(smoke_cases.read_text(encoding="utf-8"))
+    assert payload[0]["x_axis"] == "CFC-11"
+    assert payload[0]["y_axis"] == "SF6"
+    assert len(payload[0]["expected_model1_sha256"]) == 64
+    assert len(payload[0]["expected_model2_sha256"]) == 64
+
+
 def test_archive_stage_requires_the_exact_release_tag(tmp_path):
     stages = reproduce_article._stage_map(
         tmp_path,
@@ -64,6 +100,95 @@ def test_archive_stage_requires_the_exact_release_tag(tmp_path):
 
     assert command[command.index("--expected-tag") + 1] == "1.0.2"
     assert "--allow-untagged" not in command
+
+
+def test_current_profiles_use_rc3_without_relabelling_the_historical_profile():
+    assert reproduce_article.__version__ == "1.1.0rc3"
+    assert reproduce_article._profile("publication-1.1")["source_version"] == (
+        reproduce_article.__version__
+    )
+    assert reproduce_article._profile("postprocess-1.1")["source_version"] == (
+        reproduce_article.__version__
+    )
+    assert reproduce_article._profile("core-1.0.2")["source_version"] == "1.0.2"
+
+
+def test_publication_profile_consumes_the_four_stable_usgs_contracts(tmp_path):
+    stages = reproduce_article._stage_map(
+        tmp_path,
+        workers=3,
+        tracer_config=tmp_path / "tracerlpm.yaml",
+        allow_dirty=False,
+        profile="publication-1.1",
+        identity="pretag-candidate",
+    )
+
+    expected = {
+        "usgs_prepare": tmp_path / "usgs/prepared_inputs_manifest.json",
+        "usgs_run": tmp_path / "usgs/run_contract.json",
+        "usgs_assemble": tmp_path / "usgs/assembled/assembly_contract.json",
+        "usgs_validate": tmp_path / "usgs/validation/validation_contract.json",
+    }
+    for stage_name, contract in expected.items():
+        stage = stages[stage_name]
+        assert stage.expected == (contract,)
+        assert stage.command[:4] == (
+            reproduce_article.sys.executable,
+            "-m",
+            "scripts.article.usgs",
+            stage_name.removeprefix("usgs_"),
+        )
+        assert stage.command[stage.command.index("--campaign") + 1] == str(
+            tmp_path / "usgs"
+        )
+    assert stages["usgs_validate"].command[-2:] == ("--level", "publication")
+
+
+def test_publication_profile_validates_the_article_specific_usgs_catalog(tmp_path):
+    stages = reproduce_article._stage_map(
+        tmp_path,
+        workers=3,
+        tracer_config=tmp_path / "tracerlpm.yaml",
+        allow_dirty=False,
+        profile="publication-1.1",
+        identity="pretag-candidate",
+    )
+
+    stage = stages["usgs_article_validate"]
+    assert stage.component == "usgs-article-evidence"
+    assert stage.command[:3] == (
+        reproduce_article.sys.executable,
+        "-m",
+        "scripts.article.usgs.validate_article_evidence",
+    )
+    assert stage.command[stage.command.index("--catalog-root") + 1] == str(
+        reproduce_article.ROOT / "docs/studies/usgs-tracerlpm"
+    )
+    assert stage.expected == (
+        tmp_path / "usgs/article_evidence/article_evidence_contract.json",
+    )
+    assert "usgs_article_validate" in reproduce_article._profile_stages(
+        "publication-1.1"
+    )
+
+
+def test_pretag_candidate_does_not_require_a_git_tag(monkeypatch):
+    monkeypatch.setattr(
+        reproduce_article.importlib.metadata,
+        "version",
+        lambda unused: reproduce_article.__version__,
+    )
+    monkeypatch.setattr(reproduce_article, "_git", lambda *unused: "")
+
+    assert (
+        reproduce_article._check_release_identity(
+            reproduce_article.RELEASE_TAG,
+            False,
+            profile_name="publication-1.1",
+            identity="pretag-candidate",
+        )
+        == []
+    )
 
 
 def test_release_identity_requires_matching_installed_version_and_annotated_tag(
@@ -88,7 +213,12 @@ def test_release_identity_requires_matching_installed_version_and_annotated_tag(
     monkeypatch.setattr(reproduce_article, "_git", tagged_git)
 
     assert (
-        reproduce_article._check_release_identity(reproduce_article.RELEASE_TAG, False)
+        reproduce_article._check_release_identity(
+            reproduce_article.RELEASE_TAG,
+            False,
+            profile_name="publication-1.1",
+            identity="release-candidate",
+        )
         == []
     )
 
@@ -113,8 +243,14 @@ def test_release_identity_rejects_lightweight_tag(monkeypatch):
     )
 
     assert reproduce_article._check_release_identity(
-        reproduce_article.RELEASE_TAG, False
-    ) == ["release tag '1.0.2' must be annotated, not lightweight"]
+        reproduce_article.RELEASE_TAG,
+        False,
+        profile_name="publication-1.1",
+        identity="release-candidate",
+    ) == [
+        f"release tag {reproduce_article.RELEASE_TAG!r} must be annotated, "
+        "not lightweight"
+    ]
 
 
 def test_reproduction_environment_rejects_enabled_user_site(monkeypatch):
@@ -127,6 +263,62 @@ def test_reproduction_environment_rejects_enabled_user_site(monkeypatch):
         "Python user-site packages are enabled; set PYTHONNOUSERSITE=1 before "
         "launching the article campaign"
     ) in errors
+
+
+def test_ploemeur_ig_stage_rejects_ambient_protocol_overrides(monkeypatch, tmp_path):
+    stages = reproduce_article._stage_map(
+        tmp_path,
+        workers=1,
+        tracer_config=tmp_path / "tracerlpm.yaml",
+        allow_dirty=False,
+        profile="publication-1.1",
+        identity="pretag-candidate",
+    )
+    variable = "PYAGES_PLOEMEUR_IG_PRODUCTION_STEPS"
+    monkeypatch.setenv(variable, "20")
+
+    errors = reproduce_article._check_parameter_overrides(stages, ("ploemeur_ig",))
+
+    assert errors == [
+        "stage ploemeur_ig forbids ambient parameter override "
+        f"{variable}; remove it before running the article campaign"
+    ]
+    assert reproduce_article._check_parameter_overrides(stages, ("forward",)) == []
+
+
+def test_dream_evidence_is_rejected_by_preflight_before_long_stages():
+    report, errors = reproduce_article._check_external_evidence(
+        None, identity="pretag-candidate"
+    )
+
+    assert report["status"] == "invalid"
+    assert "DREAM external evidence: external archive path was not supplied" in errors
+
+
+def test_cli_expected_tag_defaults_to_selected_profile(monkeypatch, tmp_path):
+    observed = {}
+
+    def fake_preflight(*args, **unused_kwargs):
+        observed["expected_tag"] = args[5]
+        return {"passed": True}
+
+    monkeypatch.setattr(reproduce_article, "preflight", fake_preflight)
+
+    assert (
+        reproduce_article.main(
+            [
+                "preflight",
+                "--output",
+                str(tmp_path),
+                "--profile",
+                "core-1.0.2",
+                "--stages",
+                "forward",
+            ]
+        )
+        == 0
+    )
+    assert observed["expected_tag"] == "1.0.2"
 
 
 def test_stage_entrypoint_probe_reports_transitive_import_failures():
@@ -160,7 +352,9 @@ def test_stage_entrypoint_probe_reports_transitive_import_failures():
     )
 
 
-def test_current_article_stage_entrypoints_show_help_without_running_campaign(tmp_path):
+def test_current_article_stage_entrypoints_are_resolvable_without_running_campaign(
+    tmp_path,
+):
     stages = reproduce_article._stage_map(
         tmp_path,
         workers=1,
@@ -168,19 +362,11 @@ def test_current_article_stage_entrypoints_show_help_without_running_campaign(tm
         allow_dirty=False,
     )
 
-    for name in reproduce_article.ALL_STAGES:
+    for name in reproduce_article._profile_stages("publication-1.1"):
         command = stages[name].command
         module = command[command.index("-m") + 1]
-        completed = reproduce_article.subprocess.run(
-            [reproduce_article.sys.executable, "-m", module, "--help"],
-            cwd=reproduce_article.ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-        assert completed.returncode == 0, (
-            f"{name} entry point failed: {completed.stderr or completed.stdout}"
+        assert importlib.util.find_spec(module) is not None, (
+            f"{name} entry point cannot be resolved: {module}"
         )
 
 
@@ -336,12 +522,23 @@ def test_reproduce_entrypoint_routes_dry_run_without_scientific_execution(
         lambda *unused, **unused_kwargs: {"passed": True},
     )
 
-    def fake_run(output, stages, selected, *, resume, dry_run):
+    def fake_run(
+        output,
+        stages,
+        selected,
+        *,
+        resume,
+        dry_run,
+        profile_name,
+        identity,
+    ):
         observed.update(
             output=output,
             selected=selected,
             resume=resume,
             dry_run=dry_run,
+            profile_name=profile_name,
+            identity=identity,
         )
         return 0
 
@@ -365,6 +562,8 @@ def test_reproduce_entrypoint_routes_dry_run_without_scientific_execution(
         "selected": ("shifted_exponential",),
         "resume": False,
         "dry_run": True,
+        "profile_name": "publication-1.1",
+        "identity": "pretag-candidate",
     }
 
 

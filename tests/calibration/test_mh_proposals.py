@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import math
+import pickle
+from copy import deepcopy
 from types import SimpleNamespace
 
 import numpy as np
@@ -21,6 +23,8 @@ from pyages.calibration.methods.mh.ig_coordinates import (
 from pyages.calibration.methods.mh.proposals import (
     ComponentwiseRandomWalk,
     GaussianRandomWalk,
+    MultiScaleGaussianRandomWalk,
+    TransformedGaussianRandomWalk,
     native_to_sum_difference,
     regularize_empirical_covariance,
     sum_difference_inverse_jacobian,
@@ -28,6 +32,7 @@ from pyages.calibration.methods.mh.proposals import (
     sum_difference_to_native,
 )
 from pyages.calibration.methods.mh.sampler import _MHState
+from pyages.calibration.methods.mh.transforms import BoundedLogitTransform
 from tests.calibration._mh_test_support import bind_posterior_target
 
 
@@ -127,6 +132,209 @@ def test_zero_ridge_still_repairs_a_singular_empirical_covariance() -> None:
 
     assert np.allclose(covariance, covariance.T)
     assert np.all(np.linalg.eigvalsh(covariance) > 0.0)
+
+
+@pytest.mark.parametrize(
+    ("covariance", "message"),
+    [
+        (np.ones(2), "square matrix"),
+        (np.array([[1.0, np.nan], [np.nan, 1.0]]), "finite"),
+        (np.array([[1.0, 0.5], [0.0, 1.0]]), "symmetric"),
+        (np.array([[1.0, 2.0], [2.0, 1.0]]), "positive definite"),
+    ],
+)
+@pytest.mark.parametrize("proposal_type", ["gaussian", "transformed", "multi_scale"])
+def test_gaussian_proposals_share_strict_covariance_validation(
+    covariance: np.ndarray,
+    message: str,
+    proposal_type: str,
+) -> None:
+    transform = BoundedLogitTransform(np.zeros(2), np.ones(2))
+
+    with pytest.raises(ValueError, match=message):
+        if proposal_type == "gaussian":
+            GaussianRandomWalk(covariance)
+        elif proposal_type == "transformed":
+            TransformedGaussianRandomWalk(covariance, transform)
+        else:
+            MultiScaleGaussianRandomWalk(
+                covariance,
+                np.array([0.5, 1.0]),
+                np.array([0.5, 0.5]),
+            )
+
+
+@pytest.mark.parametrize(
+    "samples",
+    [np.ones(3), np.ones((1, 2))],
+)
+def test_empirical_covariance_requires_multiple_multivariate_draws(
+    samples: np.ndarray,
+) -> None:
+    with pytest.raises(ValueError, match="at least two multivariate draws"):
+        regularize_empirical_covariance(samples)
+
+
+@pytest.mark.parametrize("relative_ridge", [-1.0, math.inf])
+def test_empirical_covariance_rejects_an_invalid_ridge(relative_ridge: float) -> None:
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        regularize_empirical_covariance(np.eye(2), relative_ridge)
+
+
+def test_gaussian_proposal_validates_coordinate_specific_dimensions() -> None:
+    with pytest.raises(ValueError, match="coordinate_system"):
+        GaussianRandomWalk(np.eye(2), "unknown")
+    with pytest.raises(ValueError, match="2x2"):
+        GaussianRandomWalk(np.eye(1), "sum_difference")
+    with pytest.raises(ValueError, match="3x3"):
+        GaussianRandomWalk(np.eye(2), "scipy_ig")
+    with pytest.raises(ValueError, match="dimensions differ"):
+        GaussianRandomWalk(np.eye(2)).draw([1.0], np.random.default_rng(1))
+
+
+def test_gaussian_proposal_copy_pickle_and_scale_contracts() -> None:
+    proposal = GaussianRandomWalk.diagonal([1.0, 2.0])
+
+    assert deepcopy(proposal) is proposal
+    restored = pickle.loads(pickle.dumps(proposal))
+    assert restored.coordinate_system == proposal.coordinate_system
+    assert np.array_equal(restored.covariance, proposal.covariance)
+    assert not restored.covariance.flags.writeable
+    with pytest.raises(ValueError, match="finite positive"):
+        GaussianRandomWalk.diagonal([1.0, 0.0])
+
+
+def test_scipy_ig_draw_and_invalid_hastings_inputs_are_explicit() -> None:
+    proposal = GaussianRandomWalk(np.eye(3), "scipy_ig")
+    current = np.array([2400.0, 21000.0, 34.0])
+
+    drawn = proposal.draw(current, np.random.default_rng(41))
+
+    assert drawn.shape == (3,)
+    assert np.all(np.isfinite(drawn))
+    assert proposal.log_hastings_ratio(current, [1.0, -1.0, 0.0]) == 0.0
+    assert proposal.log_hastings_ratio(current, [1.0, np.nan, 0.0]) == 0.0
+
+
+def test_componentwise_proposal_reports_preparation_errors_and_metadata() -> None:
+    proposal = ComponentwiseRandomWalk("configured", 0.25)
+    lpm = SimpleNamespace(
+        get_param_names=lambda: ["first", "second"],
+        configured_parameter_steps=lambda: {"first": 1.0, "extra": 2.0},
+    )
+    with pytest.raises(ValueError, match="missing=.*second.*extra=.*extra"):
+        proposal.prepare(lpm)
+    with pytest.raises(RuntimeError, match="prepare"):
+        proposal.draw([1.0, 2.0], np.random.default_rng(1))
+
+    proposal.names = ("first", "second")
+    proposal.steps = np.array([1.0, 2.0])
+    with pytest.raises(ValueError, match="dimensions differ"):
+        proposal.draw([1.0], np.random.default_rng(1))
+    metadata: dict[str, object] = {}
+    proposal.add_metadata(metadata)
+    assert metadata == {
+        "MH_delta_source": "configured",
+        "MH_delta_first": 1.0,
+        "MH_delta_second": 2.0,
+    }
+
+
+def test_componentwise_bounds_preparation_and_metadata_are_explicit() -> None:
+    proposal = ComponentwiseRandomWalk("bounds", 0.25)
+    untouched: dict[str, object] = {}
+    proposal.add_metadata(untouched)
+    assert untouched == {}
+    lpm = SimpleNamespace(
+        get_param_names=lambda: ["first", "second"],
+        get_calibration_range_width=lambda name: {"first": 4.0, "second": 8.0}[name],
+    )
+
+    proposal.prepare(lpm)
+    metadata: dict[str, object] = {}
+    proposal.add_metadata(metadata)
+
+    assert np.array_equal(proposal.steps, [1.0, 2.0])
+    assert proposal.log_hastings_ratio([1.0, 2.0], [2.0, 3.0]) == 0.0
+    assert metadata == {
+        "MH_delta_source": "bounds",
+        "MH_delta_fraction": 0.25,
+        "MH_delta_first": 1.0,
+        "MH_delta_second": 2.0,
+    }
+
+
+@pytest.mark.parametrize("invalid_step", [0.0, -1.0, math.inf])
+def test_componentwise_preparation_rejects_invalid_steps(invalid_step: float) -> None:
+    proposal = ComponentwiseRandomWalk("configured", 0.25)
+    lpm = SimpleNamespace(
+        get_param_names=lambda: ["first"],
+        configured_parameter_steps=lambda: {"first": invalid_step},
+    )
+
+    with pytest.raises(ValueError, match="finite and positive"):
+        proposal.prepare(lpm)
+
+
+def test_empirical_covariance_rejects_non_finite_samples() -> None:
+    with pytest.raises(ValueError, match="finite values"):
+        regularize_empirical_covariance(np.array([[1.0, np.nan], [2.0, 3.0]]))
+
+
+@pytest.mark.parametrize(
+    ("multipliers", "probabilities", "message"),
+    [
+        ([1.0], [1.0], "at least two"),
+        ([0.0, 1.0], [0.5, 0.5], "multipliers must be finite and positive"),
+        ([0.5, 1.0], [1.0], "probabilities must match"),
+        ([0.5, 1.0], [0.0, 1.0], "probabilities must be finite and positive"),
+        ([0.5, 1.0], [0.4, 0.5], "probabilities must sum to one"),
+    ],
+)
+def test_multi_scale_proposal_validates_its_mixture(
+    multipliers: list[float],
+    probabilities: list[float],
+    message: str,
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        MultiScaleGaussianRandomWalk(
+            np.eye(2),
+            np.asarray(multipliers),
+            np.asarray(probabilities),
+        )
+
+
+def test_transformed_and_multi_scale_proposals_validate_and_track_draws() -> None:
+    transform = BoundedLogitTransform(np.zeros(2), np.ones(2))
+    transformed = TransformedGaussianRandomWalk(np.eye(2), transform)
+    multi_scale = MultiScaleGaussianRandomWalk(
+        np.eye(2),
+        np.array([0.5, 1.0]),
+        np.array([0.5, 0.5]),
+        transform,
+    )
+    with pytest.raises(ValueError, match="dimensions differ"):
+        transformed.draw([0.5], np.random.default_rng(1))
+    with pytest.raises(ValueError, match="dimensions differ"):
+        multi_scale.draw([0.5], np.random.default_rng(1))
+
+    current = np.array([0.25, 0.75])
+    proposed = multi_scale.draw(current, np.random.default_rng(21))
+
+    assert multi_scale.last_component_index in {0, 1}
+    assert proposed.shape == current.shape
+    assert multi_scale.log_hastings_ratio(current, proposed) == pytest.approx(
+        transform.log_abs_det_forward_jacobian(current)
+        - transform.log_abs_det_forward_jacobian(proposed)
+    )
+
+
+@pytest.mark.parametrize(
+    "function", [native_to_sum_difference, sum_difference_to_native]
+)
+def test_sum_difference_coordinates_require_two_parameters(function) -> None:
+    with pytest.raises(ValueError, match="exactly two"):
+        function([1.0])
 
 
 def test_scipy_ig_proposal_roundtrip_and_hastings_jacobian():

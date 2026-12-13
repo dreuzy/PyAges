@@ -34,7 +34,7 @@ from pyages.cli.commands.stages import stages_group
 @click.group()
 @click.version_option(version=__version__, prog_name="pyages")
 def cli():
-    """PyAges - Groundwater Age Dating Toolkit.
+    r"""PyAges - Groundwater Age Dating Toolkit.
 
     A Python package for groundwater age dating using lumped parameter models
     and environmental tracers.

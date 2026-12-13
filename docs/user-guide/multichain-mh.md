@@ -1,13 +1,15 @@
 # Running and qualifying multi-chain MH
 
-PyAges 1.0.2 has one MH execution model: `chains: 1` is the smallest valid run,
+PyAges 1.1.0rc3 has one MH execution model: `chains: 1` is the smallest valid run,
 and larger values use the same runner, result record, and writer.
 
 This guide covers the complete operational path: dispersed initialization,
-pilot tuning, independent production streams, diagnostics, qualification,
-pooling, and inspection. The exhaustive field reference is in
+pre-production proposal tuning, independent production streams, diagnostics,
+qualification, pooling, and inspection. The exhaustive field reference is in
 {ref}`one-to-many-chain-mh-configuration`; the statistical definitions are
-in {doc}`../science/inference`.
+in {doc}`../science/inference`. For the symptom-to-action decision table,
+automatic parallel-tempering fallback, and its executable integration test,
+start with {doc}`mcmc-strategies`.
 
 ## Start from a reproducible profile
 
@@ -40,17 +42,31 @@ the exact preceding publication, so the manifest hashes only artifacts from
 that run and a stale concurrent run cannot overwrite it. Archive the preceding
 result first when it must be retained as qualification evidence.
 
-## Understand the stages
+## Understand proposal tuning
 
-A run with several chains and an enabled pilot follows this sequence:
+`proposal_tuning` is a short numerical preparation phase. Before collecting
+posterior samples, PyAges needs to learn which parameter combinations can move
+together and what a reasonable reference move size is. For example, `mu` and
+`shift` may be strongly correlated even though they have different physical
+units. Tuning estimates that correlation from preliminary chains.
+
+These preliminary draws answer only **how should the sampler move?** They do
+not answer **which ages are supported by the observations?** They never enter
+the posterior tables, and they do not change the LPM, data, error model, prior,
+or parameter limits.
+
+A run with several chains and enabled proposal tuning follows this sequence:
 
 1. `bounds_stratified` draws one dispersed Latin-hypercube start per chain
    inside the LPM calibration ranges, or within the effective marginal prior mass
    when an informative prior is enabled.
-2. A distinct pilot random stream advances each start and retains tuning draws.
-3. PyAges centers each pilot chain separately and estimates one pooled
-   within-chain covariance. A scale-aware ridge makes it positive definite.
-4. The covariance and proposal multiplier are frozen before production.
+2. A distinct tuning random stream advances each start and retains preliminary
+   draws.
+3. PyAges optionally maps finite bounds to bounded-logit coordinates, centers each
+   tuning chain separately, and estimates one pooled within-chain covariance.
+   A scale-aware ridge makes it positive definite.
+4. The coordinates, covariance, proposal multiplier, and optional step-size
+   probabilities are frozen before production.
 5. Production uses a fresh mutable calibration problem and a distinct random
    stream for every chain. The LPM and convolution diagnostics are private to
    that chain; only the already prepared, immutable tracer grids are shared.
@@ -60,7 +76,7 @@ A run with several chains and an enabled pilot follows this sequence:
    after the user explicitly requests exploratory pooling with
    `require_convergence: false`.
 
-Pilot draws tune the random walk; they are never posterior draws. The proposal
+Tuning draws prepare the random walk; they are never posterior draws. The proposal
 covariance is not a prior covariance and is not learned from the first
 production chain. The pooled-within-chain estimator is the only supported
 method, so there is no covariance-method selector in the configuration.
@@ -85,14 +101,20 @@ calibration:
     thinning: 1
     chains: 4
     seed: 12345
+    max_convolution_error_rejections: 0
     initialization:
       strategy: bounds_stratified
-    pilot:
+    proposal_tuning:
       enabled: true
       nsteps: 2000
       burn_in: 0.5
       relative_ridge: 1.0e-6
       proposal_multiplier: auto
+    proposal:
+      strategy: multiple_step_sizes
+      coordinates: bounded_logit
+      step_size_multipliers: [0.25, 1.0, 3.0]
+      step_size_probabilities: [0.2, 0.7, 0.1]
     diagnostics:
       max_rhat: 1.01
       min_bulk_ess: 300
@@ -100,13 +122,20 @@ calibration:
       require_convergence: true
 ```
 
-The integer `chains` alone selects the chain count. Its default is 1, and the
-pilot is disabled by default. A one-chain run has qualification status
+The integer `chains` alone selects the chain count. Its default is 1, and
+proposal tuning is disabled by default. A one-chain run has qualification status
 `not_applicable`, because between-chain convergence cannot be measured; its
 sole chain is still written as the root posterior.
 
-`chains` is the number of pilot and production chains and accepts any integer
-from one upward. `seed` is the root of separate initialization, pilot,
+`max_convolution_error_rejections` defaults to zero, so forward-model errors
+remain fail-fast. A positive value is a per-chain incident budget: a candidate
+proposal that raises `ConvolutionError` is rejected without changing the
+current state, and the event is counted in the chain and run metadata. Initial
+states are never protected by this mechanism, and exceeding the budget aborts
+the chain. Review every nonzero count rather than treating it as convergence.
+
+`chains` is the number of tuning and production chains and accepts any integer
+from one upward. `seed` is the root of separate initialization, tuning,
 and production streams. A fixed value
 replays the run; `null` realizes and records a fresh root seed.
 
@@ -114,6 +143,40 @@ Use `thinning: 1` for diagnostic runs unless storage is a demonstrated constrain
 Thinning discards information and cannot improve mixing. Increase production
 length when ESS is insufficient. Do not weaken a gate merely to obtain a
 pooled file.
+
+### Choose coordinates and move sizes
+
+The tuning phase answers a numerical question: in which combinations of parameters
+does the posterior vary, and what is a useful reference move size? The
+`proposal` block then controls how production chains use that learned geometry.
+It does not change the prior, likelihood, calibration limits, or number of
+chains.
+
+Start with `coordinates: physical`. Proposed moves are expressed directly in
+the LPM parameter units, so the learned tuning covariance is easiest to interpret.
+Consider `bounded_logit` when chains often approach finite calibration limits
+and many physical-coordinate proposals would step outside them. The mapping
+stretches the neighbourhood of each bound onto an unbounded numerical axis.
+PyAges includes the exact Jacobian correction, so samples and outputs still
+represent the same posterior in physical parameters. This option is a numerical
+aid, not a substitute for checking whether the bounds are hydrologically
+defensible. Starting values must be strictly inside every finite interval.
+
+`strategy: single_step_size` uses the tuning phase's reference size for every move.
+`multiple_step_sizes` randomly alternates between fixed sizes. In the example,
+20% of proposals use a cautious quarter-size move, 70% use the reference size,
+and 10% use a move three times larger. Small moves can help in narrow regions,
+while occasional long moves can cross a wider part of a connected posterior.
+These are multiple move sizes *inside each independent chain*. They are not
+inter-chain exchanges, and they do not by themselves prove good mixing or
+resolve separated posterior modes.
+
+For tuning-enabled runs, the historical qualified setting is one step size in
+physical coordinates. Without proposal tuning, PyAges keeps the existing componentwise
+proposal. `multiple_step_sizes` and `bounded_logit` are opt-in development
+settings with unit and integration coverage. They require representative-case
+qualification before replacing the historical setting in publication
+workflows.
 
 (multichain-mh-python-contributor-interface)=
 ## Embed the runner in contributor code
@@ -123,6 +186,11 @@ The YAML workflow and `pyages run` are the supported user interfaces. The
 objects below are selected contributor interfaces: they are documented for
 extensions, but their presence in the generated API does not add them to the
 public compatibility surface defined in {doc}`../reference/public-api`.
+
+The contributor API and result files retain the technical name `pilot`
+(`MHPilotConfig`, `record.pilot`, and `pilot/`) for compatibility. In this
+guide, every such object is the implementation record of YAML
+`proposal_tuning`; it never contains production posterior draws.
 ```
 
 The following source-checkout example constructs synthetic observations, uses
@@ -137,6 +205,7 @@ from pyages.calibration.methods.mh import (
     MHRunConfig,
     MHInitializationConfig,
     MHPilotConfig,
+    MHProposalConfig,
     MHRunRecord,
     MetropolisHastingsRunner,
 )
@@ -170,6 +239,12 @@ run_config = MHRunConfig(
         burn_in=0.5,
         relative_ridge=1.0e-6,
         proposal_multiplier=None,  # None selects 2.38 / sqrt(dimension).
+    ),
+    proposal=MHProposalConfig(
+        strategy="multiple_step_sizes",
+        coordinates="bounded_logit",
+        step_size_multipliers=(0.25, 1.0, 3.0),
+        step_size_probabilities=(0.2, 0.7, 0.1),
     ),
     diagnostics=MHDiagnosticsConfig(
         max_rhat=1.01,
@@ -219,7 +294,7 @@ discussed in {doc}`../dev/extending-calibration-workflows`.
 ## Inspect the in-memory run structure
 
 The runner does not retain four long-lived `MetropolisHastings` objects. It
-creates one temporary sampler for each pilot or production chain, runs it, and
+creates one temporary sampler for each tuning or production chain, runs it, and
 keeps the resulting values and provenance. The durable in-memory result is the
 `MHRunRecord` returned by `run()`:
 
@@ -247,11 +322,11 @@ record
 
 The prototype requested as `problem_factory("initialization", 0)` is not an
 extra chain. It supplies the common parameter names, calibration ranges, prior, and target
-signature used to construct the dispersed starts. Pilot and production then
+signature used to construct the dispersed starts. Tuning and production then
 receive fresh mutable problems numbered from 1 through `run_config.chains`.
 Those problems and their temporary samplers are not stored on `record`.
 
-### Locate pilot and production chains
+### Locate proposal-tuning and production chains
 
 In the contributor example above, the following assertions describe the
 result topology:
@@ -271,12 +346,12 @@ assert tuple(chain.chain_id for chain in record.chains) == (1, 2, 3, 4)
 assert record.chains[0].chain_id == 1  # Python index 0, scientific chain ID 1.
 ```
 
-Pilot matrices contain native parameters only and have shape
+Proposal-tuning matrices contain native parameters only and have shape
 `(retained_pilot_draws, parameter_count)`. They are retained only when
 `save_samples=True` is set on `MHPilotConfig`; the example above uses the
 default `False`, so `record.pilot.samples is None`. Regardless of that storage
-choice, final pilot states, covariance, acceptance rates, retained counts, and
-runtimes remain in `record.pilot`. Pilot draws tune the proposal and never enter
+choice, final tuning states, covariance, acceptance rates, retained counts, and
+runtimes remain in `record.pilot`. Tuning draws prepare the proposal and never enter
 the posterior.
 
 Production chains are always kept separately in `record.chains`. Inspect them
@@ -413,7 +488,7 @@ non-qualified run into a qualified one.
 
 The YAML workflow serializes the same logical structure under
 `chains/chain_<N>/`, with diagnostics in `mcmc_diagnostics.tsv` and optional
-pilot matrices under `pilot/`. The complete persistent layout is documented in
+tuning matrices under the technical `pilot/` directory. The complete persistent layout is documented in
 {doc}`../reference/outputs`.
 
 ## Interpret qualification and failure
@@ -427,12 +502,18 @@ The workflow records one of three statuses:
 | `diagnostics_unavailable` | Diagnostics could not be calculated; the recorded message gives the cause. |
 
 With `require_convergence: true`, either non-qualified status preserves chain,
-seed, pilot, and diagnostic evidence, then fails the workflow. No pooled root
+seed, proposal-tuning, and diagnostic evidence, then fails the workflow. No pooled root
 posterior is produced. The workflow writes `result_manifest.json` with
 `status: failed`, the exception message, and hashes of the preserved evidence;
 this is not a completion marker. With
 `require_convergence: false`, pooling is explicitly exploratory and the
 non-qualified status remains recorded.
+
+When `tempered_fallback.enabled: true`, this is the trigger for one optional
+adaptive parallel-tempering attempt. The rejected ordinary result is copied to
+`ordinary_mh_failed/`; only independently diagnosed cold fallback chains can
+produce the root posterior. The complete decision path and maintained tests
+are in {doc}`mcmc-strategies`.
 
 Qualification does not include a scientific acceptance-rate interval, a
 relative-MCSE threshold, residual adequacy, uniqueness of the LPM, or external
@@ -611,9 +692,9 @@ inspection; they do not replace it.
 ## Budget the calculation
 
 The current runner executes chains sequentially. Approximate cost is
-therefore the sum of all pilot and production transitions:
+therefore the sum of all proposal-tuning and production transitions:
 
-| Profile | Pilot transitions | Production transitions | Retained production rows |
+| Profile | Proposal-tuning transitions | Production transitions | Retained production rows |
 |---|---:|---:|---:|
 | Synthetic | 4 × 1,500 | 4 × 4,000 | 11,996 |
 | Ploemeur F09 | 5 × 2,000 | 5 × 5,000 | 19,995 |

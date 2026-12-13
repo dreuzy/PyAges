@@ -497,7 +497,3 @@ def decimal_year_from_sampling_date(date_text: str) -> float:
         dt.year
         + (dt - year_start).total_seconds() / (next_year - year_start).total_seconds()
     )
-
-
-def rounded_decimal_year(date_text: str, ndigits: int = 5) -> float:
-    return round(decimal_year_from_sampling_date(date_text), ndigits)

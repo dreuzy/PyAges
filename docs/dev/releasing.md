@@ -13,6 +13,115 @@ for the exact candidate. A solo maintainer may perform this review from a fresh
 clone and clean environment. If another contributor is available, an external
 review is preferred but is not a release prerequisite.
 
+## Release-candidate sequence
+
+The first two candidates for the next minor release use the PEP 440 versions
+and exact Git tags `1.1.0rc1` and `1.1.0rc2`; neither is the final `1.1.0`
+release. Both annotated tags are already published and must remain immutable.
+The second candidate identifies commit
+`52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d`. All corrections made after that
+commit belong to `1.1.0rc3`, which is currently an untagged pretag candidate.
+To prepare it:
+
+1. integrate the intended corrections on the dedicated candidate branch and
+   resolve every tracked and untracked file intentionally;
+2. keep the package, citation, README, changelog heading, article reproduction
+   profiles, and active documentation aligned at `1.1.0rc3` (the development
+   classifier remains beta for an RC);
+3. transfer a pretag candidate identified by its full commit and candidate ID,
+   then pass the second-computer gate below;
+4. run the complete release gate below from the resulting clean commit;
+5. only after those gates pass, create the annotated tag `1.1.0rc3` on that
+   exact commit and dispatch the read-only **Release candidate** workflow with
+   the same tag;
+6. retain all candidates' distributions and qualification archives without
+   moving, deleting, or reusing either tag.
+
+Corrections found after a candidate tag is published produce a new clean commit
+and the next RC tag. The
+final release is a separate `1.1.0` commit and tag, with its stable classifier
+and final release metadata. A candidate tag is never renamed or force-moved to
+become the final release.
+
+## Pretag candidates and the second-computer gate
+
+The package may already report `1.1.0rc3` while the final candidate commit is
+still being assembled. Until the annotated tag exists, such an artifact is a
+**pretag candidate**, not a release candidate that can be published. Identify
+each transferred build with a review identifier such as
+`rc3-pretag-c001`, the full Git SHA, and the final target `1.1.0`. A later
+untagged commit becomes `c002`. The RC number is already `rc3` because `rc2`
+has been tagged; the candidate number does not advance again unless `rc3` is
+also tagged.
+
+The draft qualification archive records this distinction in its publication
+record:
+
+```text
+artifact_status: pretag-candidate
+candidate_id: rc3-pretag-c001
+target_release: 1.1.0
+publishable: false
+```
+
+Its environment directory contains normalized `pip freeze --all`, `pip list`
+JSON, the result of `pip check`, runtime/platform metadata, and the three
+qualified input files from `install/`. These are an exact description of the
+tested environment, not a universal cross-platform lock.
+
+Before tagging, push the candidate branch so the full SHA can be fetched on a
+second computer. On that computer, use a checkout path different from the
+first machine and perform the following gate from a fresh clone. Do not copy a
+virtual environment or a previous result directory.
+
+```powershell
+git fetch origin
+git checkout --detach <full-candidate-sha>
+git status --porcelain=v1 --untracked-files=all
+
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+$env:PYTHONNOUSERSITE = "1"
+python -m pip install --upgrade -r install/bootstrap-constraints.txt
+python -m pip install -c install/constraints.txt -e ".[dev,docs,examples,tempering]"
+python -m scripts.maintenance.check_dev portability
+```
+
+The status command must produce no output. The portability profile checks the
+exact qualified direct and bootstrap versions, the installed dependency graph,
+static contracts, standard tests, strict documentation, and the TracerLPM
+benchmark contracts. Then run the expensive scientific qualification with an
+external pytest directory, build fresh distributions, and seal a non-publishable
+candidate archive:
+
+```powershell
+$candidate = "rc3-pretag-c001"
+$evidence = "D:\pyages-candidates\$candidate"
+New-Item -ItemType Directory -Force $evidence | Out-Null
+
+python -m pytest -q --run-extensive `
+  --basetemp "$evidence\pytest"
+python -m build --outdir "$evidence\dist"
+python -m scripts.qualification.build_ci_multichain_archive `
+  --basetemp "$evidence\pytest" `
+  --dist-dir "$evidence\dist" `
+  --mode draft `
+  --candidate-id $candidate `
+  --target-release 1.1.0 `
+  --output "$evidence\pyages-$candidate-multichain-qualification.zip"
+python -m scripts.qualification.build_multichain_archive verify `
+  "$evidence\pyages-$candidate-multichain-qualification.zip"
+```
+
+Also compile the Windows/.NET adapter and run the machine-specific Excel/XLL
+qualification when TracerLPM evidence is in scope. Compare candidate inputs by
+SHA-256 and scientific outputs by their declared semantic hashes or numerical
+tolerances. A different checkout root must not alter case counts, selected
+inputs, or scientific summaries. Record the second machine's full SHA,
+platform, commands, archive sidecar, and verdict. The pretag gate is complete
+only when both machines identify the same source and input hashes and neither
+procedure depends on a path from the first computer.
+
 ## Release gate
 
 1. Stop or finish processes that write inside the checkout.
@@ -20,9 +129,11 @@ review is preferred but is not a release prerequisite.
    Install the qualified packaging tools with
    `python -m pip install --upgrade -r install/bootstrap-constraints.txt`, then
    install the qualified direct dependency set with
-   `python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"`.
+   `python -m pip install -c install/constraints.txt -e
+   ".[dev,docs,examples,tempering]"`.
    Run `python -m scripts.maintenance.check_project_metadata --check-installed
-   --extra dev --extra docs --extra examples --require-qualified-versions` to
+   --extra dev --extra docs --extra examples --extra tempering
+   --require-qualified-versions` to
    verify that declarations, pins, documentation installation, release
    identity, and installed versions agree. The article-reproduction
    environment is stricter in a different way: its direct versions must match
@@ -89,10 +200,13 @@ review is preferred but is not a release prerequisite.
    Confirm that `dist/` contains exactly one wheel and one source archive and
    that both filenames carry the intended release version.
 
-   Install that wheel in a clean environment outside the checkout, then verify
-   the installed-only first-run contract:
+   Install that wheel with its optional tempered backend in a clean environment
+   outside the checkout, then verify both the lazy backend import and the
+   installed-only first-run contract:
 
    ```bash
+   python -m pip install "pyages[tempering] @ file:///absolute/path/to/dist/pyages-<version>-py3-none-any.whl"
+   python -c "from pyages.calibration.methods.mh.tempered import _load_pypesto; _load_pypesto()"
    pyages check
    pyages new config quickstart
    pyages run quickstart/pyages.yaml
@@ -171,6 +285,8 @@ python -m scripts.qualification.build_ci_multichain_archive \
   --basetemp /path/to/external-pytest-basetemp \
   --dist-dir dist \
   --mode draft \
+  --candidate-id rc3-pretag-c001 \
+  --target-release 1.1.0 \
   --output /path/to/pyages-multichain-qualification-draft.zip
 ```
 
@@ -190,6 +306,8 @@ python -m scripts.qualification.build_ci_multichain_archive \
   --dist-dir dist \
   --mode publishable \
   --expected-tag <version> \
+  --candidate-id <version> \
+  --target-release 1.1.0 \
   --output /path/to/pyages-<version>-multichain-qualification.zip
 ```
 

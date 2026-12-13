@@ -71,7 +71,9 @@ class GeneralizedGammaLpm(LpmScipy):
         positive = values > 0.0
         with np.errstate(over="ignore", invalid="ignore"):
             reduced[positive] = np.power(values[positive] / scale, power)
-        cdf = np.asarray(self.cdf(values), dtype=float)
+        cdf = np.zeros_like(values, dtype=float)
+        cdf[positive] = gammainc(alpha, reduced[positive])
+        cdf[np.isnan(values)] = np.nan
         first_moment = np.zeros_like(values, dtype=float)
         first_moment[positive] = self._mean_value() * gammainc(
             alpha + 1.0 / power, reduced[positive]

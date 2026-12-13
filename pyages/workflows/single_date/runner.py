@@ -19,7 +19,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyages.calibration.methods.mh import MHConvergenceError
+from pyages.calibration.methods.mh import (
+    MHConvergenceError,
+    MHProposalEvaluationError,
+)
 from pyages.calibration.schema import FORWARD_UNCERTAINTY_METHOD
 from pyages.data_io.concentrations import save_concentrations_table
 from pyages.lpm.factory import describe_lpm_provenance
@@ -107,10 +110,11 @@ def run_single_date(params_path: str | Path, force_inline: bool = False) -> Path
 
     ``force_inline`` requests the notebook plotting backend during context
     preparation. The returned path is the published result directory. If MH
-    convergence fails, available evidence receives a failure manifest and is
-    published when possible; the original ``MHConvergenceError`` is then raised
-    with the evidence location attached as a note. Other exceptions close open
-    figures and propagate without publishing an unsealed stage.
+    convergence or the configured proposal-evaluation budget fails, available
+    evidence receives a failure manifest and is published when possible; the
+    original MH exception is then raised with the evidence location attached as
+    a note. Other exceptions close open figures and propagate without publishing
+    an unsealed stage.
     """
     if params_path is None:
         raise ValueError("params_path is required for the single-date workflow")
@@ -153,7 +157,7 @@ def run_single_date(params_path: str | Path, force_inline: bool = False) -> Path
             run_id=context.result_run.run_id,
         )
         result_directory = promote_result_run(context.result_run)
-    except MHConvergenceError as error:
+    except (MHConvergenceError, MHProposalEvaluationError) as error:
         completed_results = calibration_failure_state(error).completed.method_results
         completed = [
             "Simplex" if result.method == FORWARD_UNCERTAINTY_METHOD else result.method

@@ -57,6 +57,13 @@ import or depend on an MH sampler. Pass a spec explicitly as
 `MetropolisHastings(config, likelihood_spec=...)` for contributor code; omitting
 it preserves `GaussianIndependent`. Passing `ObjectiveSpec` is a type error.
 
+For a likelihood evaluated many times against fixed observations, an optional
+`prepare(observed, errors)` method may return a callable accepting only modeled
+values. Use it solely to retain validated, parameter-independent arrays or
+normalization constants; the callable must return exactly the same
+`LikelihoodEvaluation` as `evaluate_log_likelihood()`. Likelihoods without this
+method remain fully supported through the ordinary checked path.
+
 ## Calibration method contract
 
 Do not subclass another calibration algorithm. Implement the structural
@@ -83,6 +90,12 @@ A returned sample table must preserve these semantics:
 | concentration columns | Values in `observations.observation_keys()` order and in each tracer's declared unit |
 | rows | Joint states; rejected MCMC proposals remain repeated rows when retained |
 | derived moments | `mean`, `std`, and quantiles should be added with `add_moments()` before serialization |
+
+Final production chains keep derived moments by default. An MH pilot whose
+only consumers are parameter states, acceptance rates, and proposal covariance
+may set `MHConfig(derive_moments=False)` to avoid unused post-processing. Such a
+pilot table must not be passed to diagnostics or outputs that require the
+moment columns.
 
 Use the prepared problem's `objective_function()` so the method cannot silently
 replace the forward model or observation-error convention. Calibration ranges

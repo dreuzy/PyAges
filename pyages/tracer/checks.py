@@ -30,6 +30,7 @@ import numpy as np
 from pyages.tracer._recharge_history import load_recharge_history
 from pyages.tracer.errors import TracerDataError
 from pyages.tracer.factory import build_tracer
+from pyages.tracer.tracer_from_data import Tracer
 
 CheckLevel = Literal["OK", "WARNING", "ERROR"]
 
@@ -92,6 +93,104 @@ def _check_chronicle(path: Path) -> list[TracerCheckFinding]:
     return findings
 
 
+def _check_status(tracer: Tracer) -> list[TracerCheckFinding]:
+    """Report the effects derived from the single qualification field."""
+    if tracer.qualification == "incomplete":
+        return [
+            _finding(
+                "qualification",
+                "ERROR",
+                "definition is explicitly marked incomplete",
+            )
+        ]
+    if tracer.qualification is None:
+        return [
+            _finding(
+                "qualification",
+                "OK",
+                "not declared; technical checks only (legacy-compatible behavior)",
+            )
+        ]
+    if tracer.is_recommended_for_age_inference:
+        qualification = _finding(
+            "qualification",
+            "OK",
+            f"{tracer.qualification}; recommended for age inference",
+        )
+    else:
+        qualification = _finding(
+            "qualification",
+            "WARNING",
+            f"{tracer.qualification}; not recommended for age inference",
+        )
+    return [qualification]
+
+
+def _check_source(tracer: Tracer, name: str) -> list[TracerCheckFinding]:
+    """Check whether recharge or underground production can drive a response."""
+    signature = tracer.scientific_signature()
+    if signature.recharge_mode == "chronicle":
+        return _check_chronicle(tracer.tracer_data_directory / name / "recharge.csv")
+    if signature.recharge_mode == "constant":
+        return [_finding("recharge", "OK", "finite constant recharge")]
+    if signature.production_rate_hex is not None:
+        return [_finding("recharge", "OK", "production-only tracer")]
+    return [
+        _finding(
+            "recharge",
+            "ERROR",
+            "no recharge or production term; response is identically zero",
+        )
+    ]
+
+
+def _check_response(tracer: Tracer) -> TracerCheckFinding:
+    """Exercise scalar-compatible vector response behavior."""
+    try:
+        times = np.asarray([0.0, 1.0, 10.0], dtype=float)
+        dates = np.full_like(times, (tracer.datemin + tracer.datemax) / 2.0)
+        response = np.asarray(tracer.get_concentration(dates, times), dtype=float)
+        if response.shape != times.shape or not np.all(np.isfinite(response)):
+            raise ValueError("response is not a finite vector of the expected shape")
+    except Exception as exc:
+        return _finding("response", "ERROR", str(exc))
+    return _finding("response", "OK", "finite scalar/vector response")
+
+
+def _check_age_sensitivity(tracer: Tracer) -> TracerCheckFinding:
+    """Detect a response that cannot distinguish ages anywhere in its domain."""
+    try:
+        ages = np.linspace(0.0, tracer.datemax - tracer.datemin, 65)
+        recharge_dates = tracer.datemax - ages
+        age_response = np.asarray(
+            tracer.get_concentration(recharge_dates, ages),
+            dtype=float,
+        )
+        scale = max(1.0, float(np.max(np.abs(age_response))))
+        informative = not np.allclose(
+            age_response,
+            age_response[0],
+            atol=scale * 1e-12,
+        )
+    except Exception as exc:
+        return _finding("age sensitivity", "ERROR", str(exc))
+    if informative:
+        return _finding(
+            "age sensitivity",
+            "OK",
+            "response varies over the configured recharge-date/age range",
+        )
+    level: CheckLevel = (
+        "ERROR" if tracer.is_recommended_for_age_inference else "WARNING"
+    )
+    return _finding(
+        "age sensitivity",
+        level,
+        "response is constant over the configured recharge-date/age range and "
+        "cannot distinguish age distributions by itself",
+    )
+
+
 def check_tracer(
     name: str,
     directory: str | Path | None = None,
@@ -106,7 +205,11 @@ def check_tracer(
     """
     findings: list[TracerCheckFinding] = []
     try:
-        tracer = build_tracer(name, directory=directory)
+        tracer = build_tracer(
+            name,
+            directory=directory,
+            acknowledge_nonqualified=True,
+        )
     except Exception as exc:
         check_name = (
             "recharge.csv" if "Recharge chronicle" in str(exc) else "construction"
@@ -129,6 +232,8 @@ def check_tracer(
             f"loaded from {provenance.origin}",
         )
     )
+
+    findings.extend(_check_status(tracer))
     findings.append(
         _finding(
             "provenance",
@@ -137,35 +242,9 @@ def check_tracer(
         )
     )
 
-    signature = tracer.scientific_signature()
-    if signature.recharge_mode == "chronicle":
-        findings.extend(
-            _check_chronicle(tracer.tracer_data_directory / name / "recharge.csv")
-        )
-    elif signature.recharge_mode == "constant":
-        findings.append(_finding("recharge", "OK", "finite constant recharge"))
-    elif signature.production_rate_hex is not None:
-        findings.append(_finding("recharge", "OK", "production-only tracer"))
-    else:
-        level: CheckLevel = "WARNING" if provenance.origin == "built-in" else "ERROR"
-        findings.append(
-            _finding(
-                "recharge",
-                level,
-                "no recharge or production term; response is identically zero",
-            )
-        )
-
-    try:
-        times = np.asarray([0.0, 1.0, 10.0], dtype=float)
-        dates = np.full_like(times, (tracer.datemin + tracer.datemax) / 2.0)
-        response = np.asarray(tracer.get_concentration(dates, times), dtype=float)
-        if response.shape != times.shape or not np.all(np.isfinite(response)):
-            raise ValueError("response is not a finite vector of the expected shape")
-    except Exception as exc:
-        findings.append(_finding("response", "ERROR", str(exc)))
-    else:
-        findings.append(_finding("response", "OK", "finite scalar/vector response"))
+    findings.extend(_check_source(tracer, name))
+    findings.append(_check_response(tracer))
+    findings.append(_check_age_sensitivity(tracer))
     return TracerCheckReport(name, tuple(findings))
 
 

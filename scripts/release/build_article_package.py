@@ -20,6 +20,7 @@ from typing import Iterable
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import yaml
 
 from pyages import __version__
 from pyages._scalar_conversion import scalar_float, scalar_int
@@ -35,6 +36,9 @@ from scripts.common.structured_data import (
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / "results" / "article_package"
+PROFILE_REGISTRY = ROOT / "article/reproduction_profiles.yaml"
+PUBLICATION_ARTIFACTS = ROOT / "article/publication_artifacts.yaml"
+IDENTITIES = ("pretag-candidate", "release-candidate", "final-release")
 SOURCE_MANIFESTS = {
     "shifted_exponential": ROOT
     / "results/final_article_simulations/shifted_exponential/manifest.json",
@@ -49,6 +53,8 @@ SOURCE_MANIFESTS = {
 
 @dataclass(frozen=True)
 class Artifact:
+    """Describe one required article artifact and its validation contract."""
+
     identifier: str
     category: str
     source: Path
@@ -584,7 +590,78 @@ def artifacts_for_campaign(campaign_root: Path) -> tuple[Artifact, ...]:
     return tuple(rebased)
 
 
+def _profile_components(profile_name: str) -> tuple[str, ...]:
+    payload = yaml.safe_load(PROFILE_REGISTRY.read_text(encoding="utf-8"))
+    profiles = payload.get("profiles", {}) if isinstance(payload, dict) else {}
+    profile = profiles.get(profile_name) if isinstance(profiles, dict) else None
+    if not isinstance(profile, dict):
+        raise ValueError(f"unknown article reproduction profile: {profile_name}")
+    components = profile.get("components")
+    if not isinstance(components, list) or not all(
+        isinstance(item, str) for item in components
+    ):
+        raise ValueError(f"profile {profile_name!r} has no valid component list")
+    return tuple(components)
+
+
+def registered_artifacts_for_campaign(
+    campaign_root: Path, profile_name: str
+) -> tuple[Artifact, ...]:
+    """Return the curated 1.1 additions declared for one campaign profile."""
+    payload = yaml.safe_load(PUBLICATION_ARTIFACTS.read_text(encoding="utf-8"))
+    components = payload.get("components", {}) if isinstance(payload, dict) else {}
+    if not isinstance(components, dict):
+        raise ValueError("invalid publication-artifact registry")
+    selected = []
+    for component_name in _profile_components(profile_name):
+        if component_name == "article-core":
+            continue
+        component = components.get(component_name)
+        if not isinstance(component, dict):
+            raise ValueError(
+                f"publication component {component_name!r} has no artifact declaration"
+            )
+        raw_artifacts = component.get("artifacts")
+        if not isinstance(raw_artifacts, list):
+            raise ValueError(f"component {component_name!r} has no artifact list")
+        for raw in raw_artifacts:
+            if not isinstance(raw, dict):
+                raise ValueError(f"invalid artifact in component {component_name!r}")
+            campaign_source = raw.get("source")
+            repository_source = raw.get("repository_source")
+            if bool(campaign_source) == bool(repository_source):
+                raise ValueError(
+                    f"artifact {raw.get('id')!r} must declare exactly one source"
+                )
+            source = (
+                campaign_root / str(campaign_source)
+                if campaign_source
+                else ROOT / str(repository_source)
+            )
+            selected.append(
+                Artifact(
+                    str(raw["id"]),
+                    str(raw["category"]),
+                    source,
+                    Path(str(raw["destination"])),
+                    str(raw["description"]),
+                )
+            )
+    return tuple(selected)
+
+
+def artifacts_for_profile(
+    campaign_root: Path, profile_name: str
+) -> tuple[Artifact, ...]:
+    """Return the artifacts required by one reproduction profile."""
+    return (
+        *artifacts_for_campaign(campaign_root),
+        *registered_artifacts_for_campaign(campaign_root.resolve(), profile_name),
+    )
+
+
 def source_manifests_for_campaign(campaign_root: Path) -> dict[str, Path]:
+    """Return source manifests referenced by a campaign result tree."""
     campaign_root = campaign_root.resolve()
     return {
         "shifted_exponential": campaign_root / "shifted_exponential/manifest.json",
@@ -734,6 +811,7 @@ def _artifact_source(identifier: str) -> Path:
 
 
 def scientific_summary() -> dict[str, object]:
+    """Build the compact scientific summary shipped in the article package."""
     ig_rows = []
     for artifact in ARTIFACTS:
         if artifact.identifier.startswith("ig_") and artifact.identifier.endswith(
@@ -801,7 +879,12 @@ def scientific_summary() -> dict[str, object]:
     }
 
 
-def _readme(summary: dict[str, object]) -> str:
+def _readme(
+    summary: dict[str, object],
+    *,
+    profile_name: str = "core-1.0.2",
+    components: tuple[str, ...] = ("article-core",),
+) -> str:
     shifted = mapping_field(summary, "shifted_exponential")
     tracerlpm = mapping_field(summary, "pyages_tracerlpm")
     forward = mapping_field(summary, "forward_verification")
@@ -810,6 +893,16 @@ def _readme(summary: dict[str, object]) -> str:
     ploemeur = mapping_field(summary, "ploemeur_shifted_exponential")
     ig = mapping_field(summary, "ploemeur_physical_ig")
     ig_campaign_converged = ig["stabilized_campaign_converged"]
+    profile_note = (
+        "\n## Extensions du profil 1.1\n\n"
+        "Le paquet inclut aussi les analyses reviewer L1/L2, géométrie et "
+        "discrétisation, la sensibilité Ploemeur, les quatre contrats "
+        "sémantiques de la campagne USGS portable et la validation par "
+        "taille/SHA-256 de la preuve DREAM conservée hors de Git. Les chaînes "
+        "USGS retenues restent dans l'archive scientifique complète.\n"
+        if profile_name == "publication-1.1"
+        else ""
+    )
     return f"""# PyAges — paquet de résultats pour l'article
 
 Ce dossier est le point d'entrée des résultats et sensibilités de l'article.
@@ -817,6 +910,9 @@ Il contient les fichiers prêts à insérer, les tableaux sources, les diagnosti
 qui soutiennent les affirmations et la provenance exacte de chaque fichier. La
 sensibilité Holten au prior Dirichlet est incluse comme analyse distincte et ne
 remplace pas la campagne Holten canonique.
+
+Profil : `{profile_name}`. Composants : `{", ".join(components)}`.
+{profile_note}
 
 ## Carte d'insertion
 
@@ -902,6 +998,7 @@ def _validated_artifacts(artifacts: Iterable[Artifact]) -> tuple[Artifact, ...]:
 
 
 def validate_package(output: Path) -> dict[str, object]:
+    """Validate a built article package and return its manifest."""
     output = output.resolve()
     manifest_path = output / "provenance" / "article_package_manifest.json"
     payload = require_mapping(
@@ -927,7 +1024,13 @@ def validate_package(output: Path) -> dict[str, object]:
 def build_package(
     output: Path = DEFAULT_OUTPUT,
     artifacts: Iterable[Artifact] = ARTIFACTS,
+    *,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
 ) -> Path:
+    """Build a validated article package from qualified campaign evidence."""
+    if identity not in IDENTITIES:
+        raise ValueError(f"unsupported candidate identity: {identity}")
     output = output.resolve()
     if output.exists():
         raise FileExistsError(f"Refusing to replace existing package: {output}")
@@ -956,7 +1059,12 @@ def build_package(
         entries.extend(execution_entries)
         summary = scientific_summary()
         readme = staging / "README.md"
-        readme.write_text(_readme(summary), encoding="utf-8", newline="\n")
+        components = _profile_components(profile_name)
+        readme.write_text(
+            _readme(summary, profile_name=profile_name, components=components),
+            encoding="utf-8",
+            newline="\n",
+        )
         manifest = {
             "schema_version": 1,
             "created_at": datetime.now(ZoneInfo("Europe/Paris")).isoformat(),
@@ -965,10 +1073,22 @@ def build_package(
                 tag for tag in _git("tag", "--points-at", "HEAD").splitlines() if tag
             ],
             "git_dirty": bool(_git("status", "--short")),
-            "release_tag": __version__,
+            "release_tag": None if identity == "pretag-candidate" else __version__,
             "pyages_version": __version__,
+            "profile": profile_name,
+            "identity": identity,
+            "target_release": str(
+                yaml.safe_load(PROFILE_REGISTRY.read_text(encoding="utf-8"))[
+                    "profiles"
+                ][profile_name]["target_release"]
+            ),
+            "publishable": identity == "final-release",
+            "components": list(components),
             "scope": (
-                "Publication-facing Tables 3–4, Figures 1–4 and Figure C1 "
+                "Complete publication-1.1 article and reviewer evidence, including "
+                "portable USGS contracts and the external DREAM validation record"
+                if profile_name == "publication-1.1"
+                else "Publication-facing Tables 3–4, Figures 1–4 and Figure C1 "
                 "prior-sensitivity evidence with audit support"
             ),
             "raw_mcmc_chains_included": False,
@@ -1003,18 +1123,31 @@ def build_package(
 def replace_package(
     output: Path = DEFAULT_OUTPUT,
     artifacts: Iterable[Artifact] = ARTIFACTS,
+    *,
+    profile_name: str = "core-1.0.2",
+    identity: str = "release-candidate",
 ) -> Path:
     """Transactionally replace a package that already passes validation."""
     output = output.resolve()
     if not output.exists():
-        return build_package(output, artifacts)
+        return build_package(
+            output,
+            artifacts,
+            profile_name=profile_name,
+            identity=identity,
+        )
     validate_package(output)
     backup = output.with_name(f".{output.name}.backup-{os.getpid()}")
     if backup.exists():
         raise FileExistsError(f"Refusing to replace existing backup: {backup}")
     output.rename(backup)
     try:
-        rebuilt = build_package(output, artifacts)
+        rebuilt = build_package(
+            output,
+            artifacts,
+            profile_name=profile_name,
+            identity=identity,
+        )
     except Exception:
         if output.exists():
             shutil.rmtree(output, ignore_errors=True)
@@ -1025,6 +1158,7 @@ def replace_package(
 
 
 def main() -> int:
+    """Build, replace, or validate an article package from CLI options."""
     global ARTIFACTS, EXECUTION_SOURCE_ROOTS, SOURCE_MANIFESTS
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
@@ -1033,6 +1167,8 @@ def main() -> int:
         type=Path,
         help="fresh campaign root containing all newly generated results",
     )
+    parser.add_argument("--profile", default="core-1.0.2")
+    parser.add_argument("--identity", choices=IDENTITIES, default="release-candidate")
     parser.add_argument(
         "--execution-source-root",
         type=Path,
@@ -1055,7 +1191,7 @@ def main() -> int:
         path.resolve() for path in args.execution_source_root
     )
     if args.campaign_root is not None:
-        ARTIFACTS = artifacts_for_campaign(args.campaign_root)
+        ARTIFACTS = artifacts_for_profile(args.campaign_root, args.profile)
         SOURCE_MANIFESTS = source_manifests_for_campaign(args.campaign_root)
     if args.validate_only is not None:
         payload = validate_package(args.validate_only)
@@ -1067,11 +1203,28 @@ def main() -> int:
             f"Reused valid package with {len(list_field(payload, 'artifacts'))} artifacts"
         )
         return 0
-    output = (
-        replace_package(args.output, ARTIFACTS)
-        if args.replace
-        else build_package(args.output, ARTIFACTS)
-    )
+    if args.profile == "core-1.0.2" and args.identity == "release-candidate":
+        output = (
+            replace_package(args.output, ARTIFACTS)
+            if args.replace
+            else build_package(args.output, ARTIFACTS)
+        )
+    else:
+        output = (
+            replace_package(
+                args.output,
+                ARTIFACTS,
+                profile_name=args.profile,
+                identity=args.identity,
+            )
+            if args.replace
+            else build_package(
+                args.output,
+                ARTIFACTS,
+                profile_name=args.profile,
+                identity=args.identity,
+            )
+        )
     payload = validate_package(output)
     print(
         f"Built {output} with {len(list_field(payload, 'artifacts'))} verified artifacts"

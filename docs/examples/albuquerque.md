@@ -33,7 +33,7 @@ choice, not a universal bound for Albuquerque groundwater.
 ## What the multi-chain test establishes
 
 The versioned profile runs five independent chains from stratified random
-starts. Five pilot chains learn one fixed pooled-within-chain proposal
+starts. Five proposal-tuning chains learn one fixed pooled-within-chain proposal
 covariance; their samples are not reused as posterior samples. The production
 run keeps 1,999 draws per chain after burn-in and records R-hat, bulk ESS, tail
 ESS, MCSE, seeds, starts, acceptance rates, proposal covariance, input hashes,
@@ -110,7 +110,7 @@ requires substantive hydrogeologic review by the project owner or another
 qualified reviewer.
 
 The original shape-free review run took about 2,348 seconds on the development
-machine, of which about 1,636 seconds were production and 712 seconds pilot
+machine, of which about 1,636 seconds were production and 712 seconds proposal tuning
 calculation. PyAges now precomputes one immutable response per tracer and age
 bin, then combines those responses with the current fractions. On the same
 development machine, 200 Albuquerque objective evaluations fell from 65.88 to

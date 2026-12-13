@@ -20,7 +20,7 @@ calculates the correction required by the acceptance probability.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol, Sequence
 
 import numpy as np
@@ -31,6 +31,7 @@ from pyages.calibration.methods.mh.ig_coordinates import (
     physical_to_scipy_coordinates,
     scipy_to_physical_coordinates,
 )
+from pyages.calibration.methods.mh.transforms import ParameterTransform
 
 if TYPE_CHECKING:
     from pyages.lpm.core.lpm_base import LpmBase
@@ -173,6 +174,20 @@ def _regularize_covariance(
     return (regularized + regularized.T) / 2.0
 
 
+def _validated_covariance(covariance: ArrayLike) -> np.ndarray:
+    """Return one owned, immutable covariance after shared validation."""
+    values = np.array(covariance, dtype=float, copy=True)
+    if values.ndim != 2 or values.shape[0] != values.shape[1]:
+        raise ValueError("proposal covariance must be a square matrix")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("proposal covariance must be finite")
+    if not np.allclose(values, values.T, rtol=1e-12, atol=1e-12):
+        raise ValueError("proposal covariance must be symmetric")
+    if np.any(np.linalg.eigvalsh(values) <= 0.0):
+        raise ValueError("proposal covariance must be positive definite")
+    return immutable_float_array(values)
+
+
 def regularize_empirical_covariance(
     samples: np.ndarray, relative_ridge: float = 1.0e-6
 ) -> np.ndarray:
@@ -216,15 +231,7 @@ class GaussianRandomWalk:
 
     def __post_init__(self) -> None:
         """Validate and copy the fixed proposal covariance."""
-        covariance = np.array(self.covariance, dtype=float, copy=True)
-        if covariance.ndim != 2 or covariance.shape[0] != covariance.shape[1]:
-            raise ValueError("proposal covariance must be a square matrix")
-        if not np.all(np.isfinite(covariance)):
-            raise ValueError("proposal covariance must be finite")
-        if not np.allclose(covariance, covariance.T, rtol=1e-12, atol=1e-12):
-            raise ValueError("proposal covariance must be symmetric")
-        if np.any(np.linalg.eigvalsh(covariance) <= 0.0):
-            raise ValueError("proposal covariance must be positive definite")
+        covariance = _validated_covariance(self.covariance)
         if self.coordinate_system not in {"native", "sum_difference", "scipy_ig"}:
             raise ValueError(
                 "coordinate_system must be 'native', 'sum_difference' or 'scipy_ig'"
@@ -233,7 +240,7 @@ class GaussianRandomWalk:
             raise ValueError("sum/difference proposals require a 2x2 covariance")
         if self.coordinate_system == "scipy_ig" and covariance.shape != (3, 3):
             raise ValueError("SciPy IG proposals require a 3x3 covariance")
-        object.__setattr__(self, "covariance", immutable_float_array(covariance))
+        object.__setattr__(self, "covariance", covariance)
 
     def __deepcopy__(self, _memo: dict[int, object]) -> "GaussianRandomWalk":
         """Return self because the proposal contains only immutable values."""
@@ -298,10 +305,132 @@ class GaussianRandomWalk:
         return 0.0
 
 
+@dataclass(frozen=True)
+class TransformedGaussianRandomWalk:
+    """Draw one Gaussian random walk in exact transformed coordinates."""
+
+    covariance: np.ndarray
+    transform: ParameterTransform
+
+    def __post_init__(self) -> None:
+        """Validate and own the covariance used in transformed coordinates."""
+        object.__setattr__(self, "covariance", _validated_covariance(self.covariance))
+
+    def draw(self, current: Sequence[float], rng: np.random.Generator) -> np.ndarray:
+        """Draw a symmetric Gaussian increment in transformed coordinates."""
+        state = np.asarray(current, dtype=float)
+        if state.shape != (self.covariance.shape[0],):
+            raise ValueError("current state and proposal covariance dimensions differ")
+        coordinates = self.transform.forward(state)
+        proposed = coordinates + rng.multivariate_normal(
+            np.zeros(len(state)), self.covariance
+        )
+        return self.transform.inverse(proposed)
+
+    def log_hastings_ratio(
+        self, current: Sequence[float], proposed: Sequence[float]
+    ) -> float:
+        """Return the exact correction induced by the coordinate transform."""
+        return self.transform.log_abs_det_forward_jacobian(
+            current
+        ) - self.transform.log_abs_det_forward_jacobian(proposed)
+
+
+@dataclass(frozen=True)
+class MultiScaleGaussianRandomWalk:
+    r"""Mix fixed Gaussian random walks sharing one covariance geometry.
+
+    ``step_size_multipliers`` multiply the standard deviations of
+    ``covariance``. Component probabilities are state independent and every
+    component is symmetric in proposal coordinates. With no transform the mixture is
+    symmetric.  With a nonlinear transform, the common coordinate Jacobian is
+    the exact Hastings correction for the complete mixture.
+    """
+
+    covariance: np.ndarray
+    step_size_multipliers: np.ndarray
+    step_size_probabilities: np.ndarray
+    transform: ParameterTransform | None = None
+    _last_component_index: int | None = field(
+        init=False, default=None, compare=False, repr=False
+    )
+
+    def __post_init__(self) -> None:
+        """Validate, normalize only by contract, and own all numeric inputs."""
+        covariance = _validated_covariance(self.covariance)
+        multipliers = np.array(self.step_size_multipliers, dtype=float, copy=True)
+        probabilities = np.array(self.step_size_probabilities, dtype=float, copy=True)
+        if multipliers.ndim != 1 or multipliers.size < 2:
+            raise ValueError(
+                "multiple-step-size proposals require at least two multipliers"
+            )
+        if np.any(multipliers <= 0.0) or not np.all(np.isfinite(multipliers)):
+            raise ValueError("step-size multipliers must be finite and positive")
+        if probabilities.shape != multipliers.shape:
+            raise ValueError(
+                "step-size probabilities must match the step-size multipliers"
+            )
+        if np.any(probabilities <= 0.0) or not np.all(np.isfinite(probabilities)):
+            raise ValueError("step-size probabilities must be finite and positive")
+        if not math.isclose(
+            float(np.sum(probabilities)), 1.0, rel_tol=0.0, abs_tol=1e-12
+        ):
+            raise ValueError("step-size probabilities must sum to one")
+        object.__setattr__(self, "covariance", covariance)
+        object.__setattr__(
+            self,
+            "step_size_multipliers",
+            immutable_float_array(multipliers),
+        )
+        object.__setattr__(
+            self,
+            "step_size_probabilities",
+            immutable_float_array(probabilities),
+        )
+        object.__setattr__(self, "_last_component_index", None)
+
+    @property
+    def last_component_index(self) -> int | None:
+        """Return the component selected by the most recent draw."""
+        return self._last_component_index
+
+    def draw(self, current: Sequence[float], rng: np.random.Generator) -> np.ndarray:
+        """Select one scale, draw in proposal coordinates, and map back."""
+        state = np.asarray(current, dtype=float)
+        if state.shape != (self.covariance.shape[0],):
+            raise ValueError("current state and proposal covariance dimensions differ")
+        component = int(
+            rng.choice(
+                len(self.step_size_probabilities),
+                p=self.step_size_probabilities,
+            )
+        )
+        object.__setattr__(self, "_last_component_index", component)
+        coordinates = state if self.transform is None else self.transform.forward(state)
+        increment = rng.multivariate_normal(
+            np.zeros(len(state)),
+            self.covariance * self.step_size_multipliers[component] ** 2,
+        )
+        proposed = coordinates + increment
+        return proposed if self.transform is None else self.transform.inverse(proposed)
+
+    def log_hastings_ratio(
+        self, current: Sequence[float], proposed: Sequence[float]
+    ) -> float:
+        """Return zero natively or the exact common transform correction."""
+        if self.transform is None:
+            return 0.0
+        return self.transform.log_abs_det_forward_jacobian(
+            current
+        ) - self.transform.log_abs_det_forward_jacobian(proposed)
+
+
 __all__ = [
     "ComponentwiseRandomWalk",
     "GaussianRandomWalk",
+    "MultiScaleGaussianRandomWalk",
     "Proposal",
+    "TransformedGaussianRandomWalk",
     "native_to_sum_difference",
     "regularize_empirical_covariance",
     "sum_difference_inverse_jacobian",

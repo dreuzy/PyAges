@@ -58,6 +58,9 @@ calibration workflows do this automatically. Repeated LPM evaluations at the
 same observation date reuse the prepared state. The returned
 `PreparedTracerGrid` and its NumPy arrays are read-only snapshots. Assigning a
 new `convolution.date` invalidates all date-dependent caches and diagnostics.
+When an explicitly supplied LPM is handled by the opt-in legacy backend, the
+backend owns its prepared state and `prepare(lpm)` returns `None`; calling
+`prepare()` without an LPM always returns the tracer grid.
 
 For a piecewise-uniform shape-free model, PyAges integrates the tracer response
 once for each fixed age bin. If `R_j` is that response and `f_j` is the current
@@ -133,6 +136,38 @@ terrigenic or radiogenic helium and helium loss are not silently included.
 The packaged tritium chronicle starts in 1957.5. Studies needing older recharge
 must supply and justify a pre-chronicle tritium input instead of assuming that
 the generic builder can reconstruct it.
+
+## Historical TracerLPM compatibility
+
+Historical TracerLPM archives used numerical conventions that differ from the
+default continuous PyAges calculation. Select them explicitly; do not modify a
+study-wide default silently:
+
+```python
+from pyages.convolution import Convolution, ConvolutionSettings
+from pyages.tracer import build_tracer
+
+tracer = build_tracer(
+    "3H",
+    sampling="left_cell",
+    outside_oldest="extend_oldest",
+)
+settings = ConvolutionSettings(integration_backend="legacy_tracerlpm_dm")
+compatibility = Convolution(tracer, date=2010.0, grid_settings=settings)
+```
+
+`left_cell` keeps the value at a history knot constant until the next knot.
+`extend_oldest` continues the oldest value into the remote past and therefore
+sets `window_mass` to one for supported non-negative-age models. The
+`legacy_tracerlpm_dm` backend additionally reproduces the model-specific DM
+grid, date flooring, midpoint response and stopping rule documented for
+TracerLPM 1.1. It is a reproducibility backend, not a replacement for the
+default continuous definition.
+
+These three choices are recorded in tracer and calibration target signatures.
+When a vadose-zone delay is involved, archive its physical value, its effective
+value after any grid phasing, the rounding rule, and whether it was applied to
+each tracer.
 
 ## Numerical controls
 

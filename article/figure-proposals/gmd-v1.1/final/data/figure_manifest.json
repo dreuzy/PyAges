@@ -1,0 +1,206 @@
+{
+  "runtime": {
+    "python": "3.12.4",
+    "numpy": "2.1.2",
+    "pandas": "2.2.3",
+    "matplotlib": "3.10.8",
+    "pillow": "12.2.0"
+  },
+  "builder": {
+    "path": "scripts/article/build_gmd_figures.py",
+    "sha256": "cf82c48f9fb2533b11f508b189159c4dddaab1f11d5642be66c3aad32ee4c077",
+    "legacy_revision_dependency": false
+  },
+  "configuration": {
+    "path": "figure_sources.json",
+    "sha256": "3ee420964a02a63bf31144199df08e30b279db21984cf48e6753bcd68f6f625f"
+  },
+  "input_sha256": {
+    "figure_sources.json": "3ee420964a02a63bf31144199df08e30b279db21984cf48e6753bcd68f6f625f",
+    "data/sources/b1/results-paired.csv": "66e211165abd2c758d2a5c520d1946fcfbaab742224914ad3cad1c7caf732f55",
+    "data/sources/usgs/BISCPAS1-31__L31/objective_surface_grid.npz": "ed4e7b992442de486c6362ba9d4b73675f846951cd01eed0dfcf874e93bcb27b",
+    "data/sources/usgs/BISCPAS1-31__L31/surface_metadata.json": "1fc6b658b57391749fb477c9301bda9f8f50e5beea7cbeeb1ca2272ddc02458e",
+    "data/sources/usgs/BISCPAS1-31__L31/chains/ensemble_001_cold_chain.csv.gz": "e6ec14ab126888badad22f63a2aa18830a9ac773be5da4a2c137bea7924dc7d5",
+    "data/sources/usgs/BISCPAS1-31__L31/chains/ensemble_002_cold_chain.csv.gz": "e45036d857706e37d99c7f10e62f18de17b94b9de51e5b413c693c648e157df1",
+    "data/sources/usgs/BISCPAS1-31__L31/chains/ensemble_003_cold_chain.csv.gz": "a50959e2cc016f36205af50fc80610b7ed5c5623d0b70e996438da977c88e986",
+    "data/sources/usgs/BISCPAS1-31__L31/chains/ensemble_004_cold_chain.csv.gz": "44571399b0d512a90ce2930cb146aee6d9cf9046a032956f3379bd44a339c741",
+    "data/sources/usgs/BISCPAS1-31__L31/chains/ensemble_005_cold_chain.csv.gz": "37c96d13cadd7ce2554db588ff139a134f97c259fc3ba571812808e28ac46d94",
+    "data/sources/usgs/BISCPAS1-31__L31/chains/ensemble_006_cold_chain.csv.gz": "9cc988df3792e251f78769fe1eeb090da845d3c000de11a35c22befb68468da4",
+    "data/sources/usgs/GLACPAS1-52__L686/objective_surface_grid.npz": "255d12c4baba0af52ba611d8c7ac9534f0f91a5b7f52e2bac60c464278f53b28",
+    "data/sources/usgs/GLACPAS1-52__L686/surface_metadata.json": "4ab950535213d72cc36514539156ed2a5afa426395e096ce7eb274258b3bf20d",
+    "data/sources/usgs/GLACPAS1-52__L686/chains/ensemble_001_cold_chain.csv.gz": "1053faeae606f033f7450ce437807568ed17b39b00e7cb19f5e8830566d9295c",
+    "data/sources/usgs/GLACPAS1-52__L686/chains/ensemble_002_cold_chain.csv.gz": "9135031070418e9311dc26be9ef393fee4098988edde2334bb6bbf3e731f9555",
+    "data/sources/usgs/GLACPAS1-52__L686/chains/ensemble_003_cold_chain.csv.gz": "4bb5b0687f7faebff0e6f7a82d929a64519c789ec42d30bc7d1516c36d734448",
+    "data/sources/usgs/GLACPAS1-52__L686/chains/ensemble_004_cold_chain.csv.gz": "73ece17c23b143a84fbde1fc58330883575fb773ab6f5c7ab4a9d2fe382d4c35",
+    "data/sources/usgs/GLACPAS1-52__L686/chains/ensemble_005_cold_chain.csv.gz": "dd7b787f41cc3d218a5518c17286547dd15d70ca861e2c2905991ec347de5d0f",
+    "data/sources/usgs/GLACPAS1-52__L686/chains/ensemble_006_cold_chain.csv.gz": "7d05fe0b909cd712128287a3d22407cffda14f7d467342c6eaff1ab8c93f3f3b",
+    "data/sources/usgs/CLOWPAS1-59__L321/objective_surface_grid.npz": "7e7bfe4c4518ae5dda1228e1e9675dafde0acd354c6b69dbf32dac74046d6e27",
+    "data/sources/usgs/CLOWPAS1-59__L321/surface_metadata.json": "0466f164fa8ebb76da0a94e3b2c8b2282fdf02e9e8f05dcd07288fd30787a9c6",
+    "data/sources/usgs/CLOWPAS1-59__L321/chains/ensemble_001_cold_chain.csv.gz": "6fd92f0fd8615ef367c5bff30d1b8afd87a9909ae931b6821179bcba7acd8b05",
+    "data/sources/usgs/CLOWPAS1-59__L321/chains/ensemble_002_cold_chain.csv.gz": "0d5d4de4e6af73f39ea4ca256f9911b2f390a6e51a3397fe798ba24fc78e8298",
+    "data/sources/usgs/CLOWPAS1-59__L321/chains/ensemble_003_cold_chain.csv.gz": "dce7a78efebc13a20911e23ad97cca0b5f0dd01ec73277a5348dde3e02142031",
+    "data/sources/usgs/CLOWPAS1-59__L321/chains/ensemble_004_cold_chain.csv.gz": "0a0da09b663f5d88f836093deb0d0fa07b02fcaca70069cb7bcbfb88d247f092",
+    "data/sources/usgs/CLOWPAS1-59__L321/chains/ensemble_005_cold_chain.csv.gz": "5a8e0bfad7ad0c019b59497f2e9cb73b6d67da6f53174d5304ebb36290566956",
+    "data/sources/usgs/CLOWPAS1-59__L321/chains/ensemble_006_cold_chain.csv.gz": "7795232b40dbb5b16b113a0a1ceaa810b102c6a415b25bf5f76831fe420cd39a"
+  },
+  "figures": {
+    "usgs": {
+      "physical_size_mm": [
+        180.0,
+        76.0
+      ],
+      "shared_log_l1_scale": [
+        0.21311582502675036,
+        1278.6273867936889
+      ],
+      "panels": {
+        "BISCPAS1-31__L31": {
+          "retained_finite_draws": 10326,
+          "displayed_draws": 2500,
+          "displayed_inside_window": 2500,
+          "displayed_clipped": 0,
+          "cold_chain_files": 6,
+          "selection_rule": "equally spaced integer row indices across the concatenated final retained cold-chain draws",
+          "mcmc_stage": "adaptive parallel-tempering rescue",
+          "mcmc_algorithm": "pypesto_adaptive_parallel_tempering",
+          "direct_l1_method": "L-BFGS-B"
+        },
+        "GLACPAS1-52__L686": {
+          "retained_finite_draws": 10326,
+          "displayed_draws": 2500,
+          "displayed_inside_window": 2500,
+          "displayed_clipped": 0,
+          "cold_chain_files": 6,
+          "selection_rule": "equally spaced integer row indices across the concatenated final retained cold-chain draws",
+          "mcmc_stage": "adaptive parallel-tempering rescue",
+          "mcmc_algorithm": "pypesto_adaptive_parallel_tempering",
+          "direct_l1_method": "POWELL"
+        },
+        "CLOWPAS1-59__L321": {
+          "retained_finite_draws": 67206,
+          "displayed_draws": 2500,
+          "displayed_inside_window": 2500,
+          "displayed_clipped": 0,
+          "cold_chain_files": 6,
+          "selection_rule": "equally spaced integer row indices across the concatenated final retained cold-chain draws",
+          "mcmc_stage": "targeted ESS extension",
+          "mcmc_algorithm": "pypesto_adaptive_parallel_tempering",
+          "direct_l1_method": "L-BFGS-B"
+        }
+      }
+    },
+    "b1": {
+      "rows": 480,
+      "models": {
+        "EPM": {
+          "rows": 240,
+          "l1_minimum_error": 0.0043579787312211,
+          "l1_maximum_error": 50.05088072421503,
+          "l2_minimum_error": 0.0106972226017347,
+          "l2_maximum_error": 46.234083151093614,
+          "tau_recovery_comparison": {
+            "l1_lower_error": 94,
+            "l2_lower_error": 146,
+            "ties": 0
+          }
+        },
+        "DM": {
+          "rows": 240,
+          "l1_minimum_error": 0.0002647071241028,
+          "l1_maximum_error": 158.45317537613414,
+          "l2_minimum_error": 0.0253789324171762,
+          "l2_maximum_error": 150.0,
+          "tau_recovery_comparison": {
+            "l1_lower_error": 102,
+            "l2_lower_error": 135,
+            "ties": 3
+          }
+        }
+      },
+      "tau_recovery_comparison": {
+        "l1_lower_error": 196,
+        "l2_lower_error": 281,
+        "ties": 3
+      },
+      "optimizer_status": {
+        "l1_reported_success": 479,
+        "l2_reported_success": 480,
+        "retained_l1_non_success": [
+          {
+            "case_id": "robust-width-dm-tau20-dp0p2-noise01-seed402",
+            "status": 2,
+            "message": "ABNORMAL_TERMINATION_IN_LNSRCH"
+          }
+        ]
+      },
+      "local_minimization_exceptions": 13,
+      "boundary_status_encoded": false,
+      "physical_size_mm": [
+        165.0,
+        70.0
+      ]
+    }
+  },
+  "outputs": [
+    {
+      "path": "outputs/figure_usgs_objective_mcmc.pdf",
+      "sha256": "ab4cc613987cc1a513906c44f552ddd4954415111f65232ec101aa742ec6c865",
+      "bytes": 951584,
+      "format": "vector PDF",
+      "expected_physical_size_mm": [
+        180.0,
+        76.0
+      ],
+      "within_copernicus_size_limit": true
+    },
+    {
+      "path": "outputs/figure_usgs_objective_mcmc.png",
+      "sha256": "793fb9ece3bcc32f972b9d59b85fe3c33845bc8da17e4c3cede9db8bbd7fc291",
+      "bytes": 374262,
+      "format": "lossless PNG",
+      "pixels": [
+        4251,
+        1795
+      ],
+      "dpi": [
+        599.9988,
+        599.9988
+      ],
+      "physical_size_mm": [
+        179.95935991871985,
+        75.98848531030396
+      ],
+      "within_copernicus_size_limit": true
+    },
+    {
+      "path": "outputs/figure_b1_l1_l2.pdf",
+      "sha256": "b9e31cfa728d0260883da59eb91f30cb047167e53d631103058d061537d59187",
+      "bytes": 19531,
+      "format": "vector PDF",
+      "expected_physical_size_mm": [
+        165.0,
+        70.0
+      ],
+      "within_copernicus_size_limit": true
+    },
+    {
+      "path": "outputs/figure_b1_l1_l2.png",
+      "sha256": "50ad6209d59b4c966041cccbb1b86bac0fafa3d4b1728810e30edf75717086dd",
+      "bytes": 282640,
+      "format": "lossless PNG",
+      "pixels": [
+        3897,
+        1653
+      ],
+      "dpi": [
+        599.9988,
+        599.9988
+      ],
+      "physical_size_mm": [
+        164.9733299466599,
+        69.9771399542799
+      ],
+      "within_copernicus_size_limit": true
+    }
+  ]
+}

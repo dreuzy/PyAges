@@ -121,6 +121,18 @@ def test_gaussian_independent_validates_errors_and_broadcasts_a_scalar() -> None
         likelihood.evaluate_log_likelihood([1.0], [np.nan], [1.0])
 
 
+def test_prepared_gaussian_likelihood_is_exactly_equivalent() -> None:
+    likelihood = GaussianIndependent()
+    observed = np.array([1.0, 4.0, 8.0])
+    errors = np.array([0.5, 2.0, 0.25])
+    modeled = np.array([3.0, 6.0, 7.5])
+
+    ordinary = likelihood.evaluate_log_likelihood(observed, modeled, errors)
+    prepared = likelihood.prepare(observed, errors)(modeled)
+
+    assert prepared == ordinary
+
+
 def test_likelihood_provenance_is_json_serializable_and_explicit() -> None:
     provenance = GaussianIndependent().to_dict()
 

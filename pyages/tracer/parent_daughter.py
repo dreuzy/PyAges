@@ -260,6 +260,11 @@ class ParentStableDaughterTracer:
         """Reuse the input tracer's starting number of age intervals."""
         return int(self._input_tracer.convolution_initial_bins)
 
+    @property
+    def extends_oldest(self) -> bool:
+        """Reuse the input history's remote-past extension policy."""
+        return bool(getattr(self._input_tracer, "extends_oldest", False))
+
     def get_concentration(
         self,
         date: float | npt.NDArray[np.float64],

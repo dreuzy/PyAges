@@ -531,6 +531,35 @@ class LpmBase(abc.ABC):
             return False
         return self.param_within_calibration_range(candidate)
 
+    def _set_param_from_array_if_within_calibration_range(
+        self,
+        params: npt.ArrayLike,
+    ) -> bool:
+        """Validate calibration bounds and update the model in one hot-path pass.
+
+        Fixed parameters have already been validated when they are configured,
+        and every calibration range is constrained to its scientific domain by
+        the parameter schema. The sampler can therefore avoid rebuilding and
+        revalidating two complete parameter mappings for every proposal.
+        """
+        try:
+            values = np.asarray(params, dtype=float)
+        except (TypeError, ValueError):
+            return False
+        names = self._calibration_parameter_names
+        if values.shape != (len(names),):
+            return False
+
+        candidate: dict[str, float] = {}
+        for name, raw_value in zip(names, values, strict=True):
+            value = float(raw_value)
+            lower, upper = self._param_manager.get_calibration_range(name)
+            if not np.isfinite(value) or value < lower or value > upper:
+                return False
+            candidate[name] = value
+        self.p.update(candidate)
+        return True
+
     def param_within_domain_array(self, params: npt.ArrayLike) -> bool:
         """Return whether an ordered finite vector satisfies all YAML domains.
 
@@ -935,12 +964,14 @@ class LpmBase(abc.ABC):
         current parameter state: mean, standard deviation, and five selected
         quantiles from 10 to 90 percent.
         """
+        probabilities = np.array([0.10, 0.25, 0.50, 0.75, 0.90])
+        quantiles = np.asarray(self.cdf_inv(probabilities), dtype=float)
+        if quantiles.size != probabilities.size:
+            raise ValueError(
+                f"Expected five summary quantiles, got shape {quantiles.shape}"
+            )
         return [
             self.mean(),
             self.std(),
-            self._quantile_scalar(0.10),
-            self._quantile_scalar(0.25),
-            self._quantile_scalar(0.5),
-            self._quantile_scalar(0.75),
-            self._quantile_scalar(0.90),
+            *(float(value) for value in quantiles.reshape(-1)),
         ]

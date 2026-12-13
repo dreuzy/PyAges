@@ -21,6 +21,14 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 
+from scripts.common.publication_plotting import (  # noqa: E402
+    PUBLICATION_RC,
+    assert_minimum_text_size,
+    mm_to_in,
+)
+
+matplotlib.rcParams.update(PUBLICATION_RC)
+
 PAIR_COLUMNS = {
     "case_id",
     "model",
@@ -302,14 +310,21 @@ def _scientific_summary(merged: pd.DataFrame) -> dict[str, Any]:
     }
 
 
-def _save_figure(figure: Figure, stem: Path) -> None:
-    figure.savefig(stem.with_suffix(".png"), dpi=180)
-    figure.savefig(stem.with_suffix(".pdf"))
+def _save_figure(figure: Figure, stem: Path, *, dpi: int = 600) -> None:
+    assert_minimum_text_size(figure)
+    options = {"facecolor": "white", "bbox_inches": None}
+    figure.savefig(stem.with_suffix(".png"), dpi=dpi, **options)
+    figure.savefig(stem.with_suffix(".pdf"), dpi=dpi, **options)
     plt.close(figure)
 
 
 def _paired_error_figure(frame: pd.DataFrame, output: Path) -> None:
-    figure, axes = plt.subplots(2, 2, figsize=(10.5, 9.0), constrained_layout=True)
+    figure, axes = plt.subplots(
+        2,
+        2,
+        figsize=(mm_to_in(165), mm_to_in(141.4)),
+        constrained_layout=True,
+    )
     colors = {False: "#277da1", True: "#d1495b"}
     for column, model in enumerate(("EPM", "DM")):
         subset = frame.loc[frame["model"] == model].copy()
@@ -344,9 +359,10 @@ def _paired_error_figure(frame: pd.DataFrame, output: Path) -> None:
             axis.plot([low, high], [low, high], color="#444444", linestyle="--")
             axis.set_xlim(low, high)
             axis.set_ylim(low, high)
-            axis.set_title(f"{model} — {title}")
-            axis.set_xlabel("relative_l1 absolute error")
-            axis.set_ylabel("relative_l2 absolute error")
+            panel = chr(ord("a") + 2 * row + column)
+            axis.set_title(f"({panel}) {model} — {title}")
+            axis.set_xlabel("Relative L1 absolute error")
+            axis.set_ylabel("Relative L2 absolute error")
             axis.grid(alpha=0.2)
     handles, labels = axes[0, 0].get_legend_handles_labels()
     figure.legend(handles, labels, loc="outside upper center", ncol=2)

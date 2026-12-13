@@ -66,18 +66,20 @@ class WeibullLpm(LpmScipy):
             raise ValueError(f"Weibull scale must be positive and finite, got {scale}")
 
         values = np.asarray(t, dtype=float)
-        cdf = np.asarray(self.cdf(values), dtype=float)
+        cdf = np.zeros_like(values, dtype=float)
         first_moment = np.zeros_like(values, dtype=float)
         positive = values > 0.0
         if np.any(positive):
             with np.errstate(over="ignore", invalid="ignore"):
                 reduced_age = np.power(values[positive] / scale, shape)
+            cdf[positive] = -np.expm1(-reduced_age)
             moment_shape = 1.0 + 1.0 / shape
             first_moment[positive] = (
                 scale
                 * gamma_function(moment_shape)
                 * gammainc(moment_shape, reduced_age)
             )
+        cdf[np.isnan(values)] = np.nan
         if values.ndim == 0:
             return float(cdf), float(first_moment)
         return cdf, first_moment

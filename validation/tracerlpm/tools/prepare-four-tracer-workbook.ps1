@@ -5,7 +5,7 @@
 param(
     [string]$Source = 'C:\TracerLPM-Test\working\TracerLPM_V_1_0_Example1_fr_solver.xlsm',
     [string]$Target = 'C:\TracerLPM-Test\working\TracerLPM_V_1_0_FourTracers_v5.xlsm',
-    [string]$XllPath = 'C:\Users\dreuzy\AppData\Roaming\Microsoft\AddIns\TracerLPMfunctions_64_v_1.xll',
+    [string]$XllPath = (Join-Path $PSScriptRoot '..\..\..\external\tracerlpm\TracerLPMfunctions_64_v_1.xll'),
     [switch]$InspectOnly
 )
 

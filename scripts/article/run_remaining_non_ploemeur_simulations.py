@@ -2,11 +2,12 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Run the final Holten and MCMC-only article simulations.
+"""Run focused Holten tracer-content and MCMC-length sensitivity experiments.
 
-This driver is deliberately unable to write below a path containing
-``ploemeur``.  Generated numerical products live below ``results/``; the
-three requested decision reports are written at repository root.
+The Holten branch measures what tritiogenic 3He adds to four-bin groundwater
+age estimates.  The synthetic branch measures how chain length and seed affect
+shifted-exponential posterior summaries.  This driver is deliberately unable
+to write below a path containing ``ploemeur``.
 """
 
 from __future__ import annotations
@@ -129,6 +130,8 @@ def _git(*args: str) -> str:
 
 
 def write_preflight(output: Path) -> Path:
+    """Snapshot source state and protected Ploemeur hashes before calculation."""
+
     status = _git("status", "--short", "--branch")
     diff_check = subprocess.run(
         ["git", "diff", "--check"],
@@ -172,6 +175,8 @@ def write_preflight(output: Path) -> Path:
 
 
 def verify_ploemeur_unchanged(output: Path) -> Path:
+    """Confirm that this excluded-site experiment did not alter Ploemeur inputs."""
+
     preflight = json.loads((output / "preflight.json").read_text(encoding="utf-8"))
     rows = []
     for relative, before in preflight["ploemeur_sha256"].items():
@@ -350,6 +355,8 @@ def _figure3(comparison: pd.DataFrame, path: Path) -> None:
 
 
 def run_holten(output: Path) -> dict[str, Path]:
+    """Compare four-bin age posteriors with and without tritiogenic ³He."""
+
     target = _guard_output(output / "holten")
     prepared = prepare_holten_inputs()
     paper = load_paper_4bin_fractions(prepared)
@@ -524,6 +531,8 @@ def _comparison_metrics(summary: pd.DataFrame) -> pd.DataFrame:
 
 
 def run_mcmc(output: Path) -> dict[str, Path]:
+    """Measure chain-length and seed effects on synthetic age-parameter recovery."""
+
     target = _guard_output(output / "mcmc")
     chain_dir = _guard_output(target / "chains")
     tracers = ConvolutionTracers(names=list(TABLE3_TRACERS), date=TABLE3_DATE)
@@ -1073,6 +1082,8 @@ def _write_global_report(
 
 
 def write_reports(output: Path) -> dict[str, Path]:
+    """Turn completed sensitivity tables into manuscript decision reports."""
+
     holten_metrics = pd.read_csv(output / "holten" / "holten_h3_h4_metrics.csv")
     holten_comparison = pd.read_csv(
         output / "holten" / "holten_h3_h4_fraction_comparison.csv"
@@ -1121,7 +1132,9 @@ def write_reports(output: Path) -> dict[str, Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser()
+    """Run one sensitivity phase or the complete protected workflow."""
+
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "phase", choices=("preflight", "holten", "mcmc", "reports", "all")
     )

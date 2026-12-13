@@ -19,3 +19,9 @@ interpret or reproduce validation results.
 
 See the [TracerLPM validation guide](tracerlpm/README.md) before running or
 updating a benchmark.
+
+`pytracerlab/` records the boundary for an author-reported external comparison.
+No executable bridge is accepted there yet. Its README defines what must be
+recovered and versioned before a direct PyAges–PyTracerLab result can support a
+manuscript claim. The separate external DREAM-family comparison is not a
+PyTracerLab validation.

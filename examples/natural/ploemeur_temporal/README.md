@@ -13,7 +13,7 @@ pyages run examples/natural/ploemeur_temporal/ploemeur_temporal_multichain.yaml
 ```
 
 This slower PyAges 1.0.2 profile runs four dispersed chains, learns one fixed
-proposal covariance from separate pilot chains, and requires R-hat and
+proposal covariance from separate proposal-tuning chains, and requires R-hat and
 bulk/tail ESS gates before pooling. Its executable scientific test is
 `tests/examples/test_ploemeur_temporal_multichain_scientific.py`; the protocol
 and interpretation limits are documented in

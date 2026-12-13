@@ -27,8 +27,10 @@ for a study.
 from __future__ import annotations
 
 import hashlib
+import warnings
 from pathlib import Path
 
+from pyages.tracer.config import ChronicleOldestPolicy, ChronicleSampling
 from pyages.tracer.extensions import (
     TRACER_PLUGIN_API_VERSION,
     TracerOrigin,
@@ -101,12 +103,17 @@ def _provenance_for(
         ),
         scientific_signature_version=signature.version,
         scientific_sha256=signature.sha256,
+        qualification=tracer.qualification,
     )
 
 
 def build_tracer(
     name: str,
     directory: str | Path | None = None,
+    *,
+    acknowledge_nonqualified: bool = False,
+    sampling: ChronicleSampling | None = None,
+    outside_oldest: ChronicleOldestPolicy | None = None,
 ) -> Tracer:
     """Build one checked tracer and attach its reproducibility identity card.
 
@@ -118,10 +125,26 @@ def build_tracer(
     directory
         Optional parent directory containing ``<name>/<name>.yaml``. When
         omitted, use the location selected by the catalogue.
+    acknowledge_nonqualified
+        Suppress the explicit warning for a definition whose metadata says it
+        is not recommended for groundwater-age inference. This flag records
+        caller acknowledgement only; it does not change the calculation.
+    sampling
+        Optional recharge-history policy. ``"linear"`` is the modern default;
+        ``"left_cell"`` reproduces TracerLPM's historical constant cells.
+    outside_oldest
+        Optional policy before the oldest history knot. ``"zero"`` is the
+        modern finite-history default; ``"extend_oldest"`` continues the
+        oldest value for historical TracerLPM compatibility.
     """
     if directory is not None:
         root = resolve_tracer_data_directory(name, directory)
-        tracer = Tracer(root, name)
+        tracer = Tracer(
+            root,
+            name,
+            sampling=sampling,
+            outside_oldest=outside_oldest,
+        )
         tracer._attach_provenance(
             _provenance_for(
                 tracer,
@@ -130,11 +153,19 @@ def build_tracer(
                 resolved=None,
             )
         )
-        return tracer
+        return _warn_if_nonqualified(
+            tracer,
+            acknowledge_nonqualified=acknowledge_nonqualified,
+        )
 
     resolved = get_tracer_definition(name)
     root = Path(resolved.definition.data_directory)
-    tracer = Tracer(root, name)
+    tracer = Tracer(
+        root,
+        name,
+        sampling=sampling,
+        outside_oldest=outside_oldest,
+    )
     tracer._attach_provenance(
         _provenance_for(
             tracer,
@@ -143,12 +174,41 @@ def build_tracer(
             resolved=resolved,
         )
     )
+    return _warn_if_nonqualified(
+        tracer,
+        acknowledge_nonqualified=acknowledge_nonqualified,
+    )
+
+
+def _warn_if_nonqualified(
+    tracer: Tracer,
+    *,
+    acknowledge_nonqualified: bool,
+) -> Tracer:
+    """Keep explicit access while making non-qualified use unmistakable."""
+    if (
+        tracer.qualification is not None
+        and not tracer.is_recommended_for_age_inference
+        and not acknowledge_nonqualified
+    ):
+        warnings.warn(
+            f"Tracer {tracer.name!r} has qualification="
+            f"{tracer.qualification!r} and is not recommended for age "
+            "inference. It remains available for reproducibility and explicit "
+            "experimental use. Pass acknowledge_nonqualified=True only after "
+            "reviewing its scientific_scope and documentation.",
+            UserWarning,
+            stacklevel=2,
+        )
     return tracer
 
 
 def describe_tracer_provenance(
     name: str,
     directory: str | Path | None = None,
+    *,
+    sampling: ChronicleSampling | None = None,
+    outside_oldest: ChronicleOldestPolicy | None = None,
 ) -> TracerProvenance:
     """Return the identity card that normal construction would attach.
 
@@ -156,7 +216,13 @@ def describe_tracer_provenance(
     and normalized scientific settings that are genuinely usable, not merely a
     directory advertisement.
     """
-    provenance = build_tracer(name, directory).provenance
+    provenance = build_tracer(
+        name,
+        directory,
+        acknowledge_nonqualified=True,
+        sampling=sampling,
+        outside_oldest=outside_oldest,
+    ).provenance
     if provenance is None:  # pragma: no cover - factory invariant
         raise RuntimeError("Tracer provenance was not attached")
     return provenance

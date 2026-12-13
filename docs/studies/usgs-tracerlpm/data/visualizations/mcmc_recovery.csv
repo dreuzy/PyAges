@@ -1,0 +1,12 @@
+scope,stage,cases,cumulative_qualified
+final qualification stage,Ordinary MH,470,470.0
+final qualification stage,PT rescue,172,642.0
+final qualification stage,ESS extension,6,648.0
+final qualification stage,Priority extension,15,663.0
+final qualification stage,Recovery campaign,41,704.0
+final qualification stage,Warm restart,1,705.0
+targeted recovery campaign detail,Likely recovery,16,
+targeted recovery campaign detail,Pilot direct passes,4,
+targeted recovery campaign detail,Accessible cases,7,
+targeted recovery campaign detail,Promoted cases,4,
+targeted recovery campaign detail,Hard remaining,10,

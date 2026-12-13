@@ -48,6 +48,20 @@ def test_dirac_double_generalized_quantile(probability, expected):
     assert model.cdf_inv(probability) == pytest.approx(expected)
 
 
+@pytest.mark.parametrize(
+    ("rate", "expected"),
+    [(0.0, 15.0), (1.0, 10.0)],
+)
+def test_dirac_double_quantiles_ignore_zero_mass_atoms(rate, expected):
+    model = DiracDoubleLpm(
+        mu1=10.0, mu2=5.0, rate=rate, directory_lpm=_data_directory()
+    )
+
+    assert model.cdf_inv(np.array([0.0, 0.5, 1.0])) == pytest.approx(
+        [expected, expected, expected]
+    )
+
+
 def test_dirac_double_1_set_cdf_and_generalized_quantile():
     model = DiracDouble1SetLpm(
         mufree=10.0, muset=70.0, rate=0.3, directory_lpm=_data_directory()
@@ -61,6 +75,30 @@ def test_dirac_double_1_set_cdf_and_generalized_quantile():
     assert model.cdf_inv(0.0) == pytest.approx(10.0)
     assert model.cdf_inv(0.3) == pytest.approx(10.0)
     assert model.cdf_inv(0.300001) == pytest.approx(70.0)
+
+
+def test_dirac_double_1_set_quantiles_follow_age_not_parameter_order():
+    model = DiracDouble1SetLpm(
+        mufree=120.0, muset=70.0, rate=0.3, directory_lpm=_data_directory()
+    )
+
+    assert model.cdf_inv(np.array([0.0, 0.7, 0.700001, 1.0])) == pytest.approx(
+        [70.0, 70.0, 120.0, 120.0]
+    )
+
+
+@pytest.mark.parametrize(
+    ("rate", "expected"),
+    [(0.0, 70.0), (1.0, 10.0)],
+)
+def test_dirac_double_1_set_quantiles_ignore_zero_mass_atoms(rate, expected):
+    model = DiracDouble1SetLpm(
+        mufree=10.0, muset=70.0, rate=rate, directory_lpm=_data_directory()
+    )
+
+    assert model.cdf_inv(np.array([0.0, 0.5, 1.0])) == pytest.approx(
+        [expected, expected, expected]
+    )
 
 
 @pytest.mark.parametrize("rate", [0.0, 1.0])

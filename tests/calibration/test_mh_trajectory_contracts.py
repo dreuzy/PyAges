@@ -37,6 +37,7 @@ def test_trajectory_validates_updates_and_resize() -> None:
 
 
 def test_trajectory_plot_creates_directory_saves_png_and_closes(tmp_path) -> None:
+    plt.switch_backend("Agg")
     trajectory = MHTrajectory(["mu"], 1)
     trajectory.update(0, [10.0], -1.0, accepted=True)
     output = tmp_path / "nested" / "trajectory"

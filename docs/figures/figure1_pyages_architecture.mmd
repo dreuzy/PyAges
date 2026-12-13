@@ -1,0 +1,19 @@
+flowchart TB
+  classDef box fill:#f2f2f2,stroke:#7a7a7a,stroke-width:1.2,color:#222222;
+
+  LPM["LPMs<br/>shifted, discrete, mixed"]:::box
+  TRACER["Tracers<br/>CFCs, SF₆, ³H"]:::box
+  CONV["Convolution"]:::box
+  MODEL["Modeled tracer values"]:::box
+  OBS["Tracer observations"]:::box
+  CAL["Calibration<br/>(Metropolis–Hastings)"]:::box
+  OUT["Posterior parameter distributions"]:::box
+
+  LPM --> CONV
+  TRACER --> CONV
+  CONV --> MODEL
+  MODEL --> CAL
+  OBS --> CAL
+  CAL --> OUT
+
+  linkStyle default stroke:#707070,stroke-width:1.8px,fill:none;

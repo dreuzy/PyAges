@@ -1,6 +1,6 @@
 # Fast multi-chain installation smoke test.
 #
-# This profile exercises the complete CLI/YAML, pilot-covariance, diagnostics,
+# This profile exercises the complete CLI/YAML, proposal-tuning covariance, diagnostics,
 # serialization, and manifest path.  Its deliberately short chains are not a
 # scientific convergence qualification; use one of the maintained extensive
 # profiles documented in docs/user-guide/multichain-mh.md for that purpose.
@@ -39,13 +39,23 @@ calibration:
     seed: 20260831
     initialization:
       strategy: bounds_stratified
-    pilot:
+    # Short preliminary chains learn how the sampler should move. Their draws
+    # tune the proposal only and never enter the posterior sample.
+    proposal_tuning:
       enabled: true
       nsteps: 40
       burn_in: 0.25
       relative_ridge: 1.0e-6
       proposal_multiplier: auto
       save_samples: true
+    # Optional production moves learned from the proposal-tuning covariance.
+    # Each chain independently uses mostly reference-size moves, with some
+    # cautious and occasional longer moves. No states pass between chains.
+    proposal:
+      strategy: multiple_step_sizes
+      coordinates: bounded_logit
+      step_size_multipliers: [0.25, 1.0, 3.0]
+      step_size_probabilities: [0.2, 0.7, 0.1]
     diagnostics:
       max_rhat: 1.01
       min_bulk_ess: 300

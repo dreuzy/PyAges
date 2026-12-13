@@ -10,6 +10,7 @@
 # ratio before comparing them with this tracer.
 
 unit: fraction_initial
+qualification: idealized
 
 # A value of 1 means 100% of the assumed recharge ratio.
 recharge_constant: 1

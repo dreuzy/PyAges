@@ -36,6 +36,31 @@ def test_quick_profile_checks_the_running_development_environment() -> None:
     )
 
 
+def test_portability_profile_requires_exact_full_environment() -> None:
+    portability = check_dev.steps_for("portability")
+    metadata = next(
+        step for step in portability if step.label == "Exact qualified environment"
+    )
+
+    assert metadata.command[1:] == (
+        "-m",
+        "scripts.maintenance.check_project_metadata",
+        "--check-installed",
+        "--extra",
+        "dev",
+        "--extra",
+        "docs",
+        "--extra",
+        "examples",
+        "--extra",
+        "tempering",
+        "--require-qualified-versions",
+    )
+    assert any(step.label == "Standard tests" for step in portability)
+    assert any(step.label == "Strict documentation build" for step in portability)
+    assert any(step.label == "TracerLPM benchmark contracts" for step in portability)
+
+
 def test_checks_stop_at_the_first_failure(monkeypatch) -> None:
     calls: list[tuple[str, ...]] = []
 
@@ -66,3 +91,6 @@ def test_main_runs_the_selected_profile(monkeypatch) -> None:
 
     assert check_dev.main(["quick"]) == 0
     assert selected == check_dev.QUICK_STEPS
+
+    assert check_dev.main(["portability"]) == 0
+    assert selected == check_dev.PORTABILITY_STEPS

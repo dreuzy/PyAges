@@ -39,7 +39,6 @@ if TYPE_CHECKING:
 
 def _output_path(directory: str | Path | None, filename: str) -> str | None:
     """Return a path inside ``directory``, or ``None`` when saving is disabled."""
-
     return None if directory is None else str(Path(directory) / filename)
 
 
@@ -198,7 +197,6 @@ def plot_concentration_diagnostics(
 
 def _finite_parameter_values(distribution: "LpmSampleTable", name: str) -> np.ndarray:
     """Return finite samples for one parameter, excluding unplottable values."""
-
     values = np.asarray(distribution.frame[name].tolist(), dtype=float)
     return values[np.isfinite(values)]
 
@@ -212,7 +210,6 @@ def _parameter_bins(
     from different calibration methods visually comparable.  An empty array
     signals that the requested histogram cannot be drawn safely.
     """
-
     model = distribution.lpm_template
     binwidth = model.get_calibration_range_width(name) / 100
     if not np.isfinite(binwidth) or binwidth <= 0:
@@ -238,7 +235,6 @@ def _plot_param_histogram(
     Non-finite samples or unusable calibration ranges cause the figure to be
     skipped instead of sending invalid histogram data to Matplotlib.
     """
-
     values = _finite_parameter_values(distribution, name)
     if values.size == 0:
         return
@@ -293,7 +289,6 @@ def _plot_obj_vs_param(
     shows where solutions lie along the parameter axis, without interpreting
     the objective itself as a probability density.
     """
-
     model = distribution.lpm_template
     frame = distribution.frame
     figure, axis = plotting.create_figure(
@@ -342,7 +337,6 @@ def _plot_param_pair(
     Cycling from the last parameter back to the first gives one overview plot
     per parameter without constructing the full quadratic pair matrix.
     """
-
     index_next = (index + 1) % len(names)
     frame = distribution.frame
     other = None if lpm_2nd is None else lpm_2nd.frame
@@ -380,7 +374,6 @@ def _plot_param_histogram_apriori(
     prior: "Prior",
 ) -> None:
     """Overlay a sampled parameter histogram and its configured prior shape."""
-
     values = _finite_parameter_values(distribution, name)
     if values.size == 0:
         return
@@ -439,7 +432,6 @@ def _plot_concentration_pair(
     Observed concentrations, when supplied, identify the target point that a
     well-fitting prediction cloud should approach.
     """
-
     names = distribution.get_concentration_names()
     frame = distribution.frame
     if names[index] not in frame:

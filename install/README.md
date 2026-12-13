@@ -23,6 +23,11 @@ prevents packages installed in the per-user Python directory from shadowing the
 qualified Conda environment. The Windows reproduction wrappers set it
 automatically.
 
+The JupyterLab tooling pin may receive a security-only patch update without
+changing the recorded scientific core. The 4.6.6 pin replaces 4.6.3 for that
+reason; Python, NumPy, SciPy, pandas, and the other numerical campaign inputs
+remain unchanged.
+
 `bootstrap-constraints.txt` pins `pip`, `setuptools`, and `wheel`. These tools
 create, install, and build the application environment, so qualifying them
 avoids silently using whichever versions happened to ship with a local Python
@@ -47,6 +52,27 @@ extras instead:
 ```bash
 python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"
 ```
+
+The adaptive parallel-tempering fallback is optional. Ordinary MH and the base
+installation do not require or import pyPESTO. Install the qualified backend
+only when enabling `tempered_fallback` or running its integration test:
+
+```bash
+python -m pip install -c install/constraints.txt -e ".[tempering]"
+
+# Contributor environment including the backend and its test tools
+python -m pip install -c install/constraints.txt -e ".[dev,tempering]"
+```
+
+For a complete dependency audit, request every group with
+`.[dev,docs,examples,tempering]`. pyPESTO 0.8.0 is a direct optional pin in
+`constraints.txt`; its own dependencies remain resolver-selected transitive
+packages, consistent with the constraint-file policy below.
+
+The optional-backend CI job installs that pin and runs the real integration
+contract on Python 3.12, 3.13, and 3.14 on Linux plus Python 3.12 on Windows.
+At runtime, PyAges also rejects pyPESTO versions outside the compatible 0.8
+series or a backend missing the qualified sampler hooks before sampling starts.
 
 Omit `-c install/constraints.txt` only when deliberately testing newer direct
 dependencies against the compatibility ranges declared in `pyproject.toml`.
@@ -81,17 +107,16 @@ conda install -c conda-forge spyder imageio ffmpeg av imageio-ffmpeg
 ```
 
 The distribution, import package, and CLI share the same `pyages` name. The
-current source version is `1.0.2`; install it from the repository checkout with:
+current source version is `1.1.0rc3`; install that exact candidate checkout with:
 
 ```bash
 python -m pip install .
 pyages check
 ```
 
-PyPI still serves
-[`1.0.1`](https://pypi.org/project/pyages/1.0.1/) until publication of the
-1.0.2 distribution is complete. This package-index lag does not define a
-different current source version. Use the editable commands above when
-developing or qualifying an exact checkout. The `--pre` flag is needed only
-when deliberately installing a published prerelease. Python code continues to
-use `import pyages`.
+Package-index availability does not define the version of a source checkout.
+Use the editable commands above when developing or qualifying an exact commit.
+If the candidate is published on a package index, select it deliberately with
+`python -m pip install --pre pyages==1.1.0rc3`; an ordinary unpinned install
+continues to prefer the newest stable release. Python code continues to use
+`import pyages`.

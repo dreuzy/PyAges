@@ -40,7 +40,7 @@ def new_group():
     help="Workflow kind to demonstrate.",
 )
 def new_config(destination: Path, kind: str) -> None:
-    """Create a self-contained quickstart project in DESTINATION.
+    r"""Create a self-contained quickstart project in DESTINATION.
 
     The generated schema-3 configuration and synthetic observations run from
     an installed PyAges package; a Git source checkout is not required.
@@ -92,7 +92,7 @@ def new_config(destination: Path, kind: str) -> None:
     help="Model directory for source layout; complete project for plugin layout.",
 )
 def new_lpm(name: str, base: str, layout: str, output: str):
-    """Generate an executable, documented starter for a new LPM model.
+    r"""Generate an executable, documented starter for a new LPM model.
 
     NAME is the identifier for the new model (e.g., 'weibull', 'lognormal').
     It becomes the Python/YAML registry name and must use canonical snake_case.
@@ -162,7 +162,7 @@ def new_tracer(
     no_chronicle: bool,
     output: str,
 ):
-    """Generate tracer data or a complete external plugin project.
+    r"""Generate tracer data or a complete external plugin project.
 
     NAME is the identifier for the new tracer (e.g., 'he4', 'ar39').
 

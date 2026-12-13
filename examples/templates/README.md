@@ -26,6 +26,11 @@ Multi-chain installation smoke (fast, exploratory rather than qualifying):
 pyages run examples/templates/smoke_multichain.yaml
 ```
 
+This template also shows the optional `proposal` block with bounded-logit
+coordinates and several fixed step sizes. Its short chains only test that the
+complete YAML path runs; they are not scientific evidence that these options
+improve a particular dataset.
+
 Multi-date / temporal (fast):
 ```
 pyages run examples/templates/quickstart_temporal.yaml

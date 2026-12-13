@@ -232,6 +232,8 @@ def build_ci_archive(
     output: Path,
     mode: Literal["draft", "publishable"] = "draft",
     expected_tag: str | None = None,
+    candidate_id: str | None = None,
+    target_release: str | None = None,
 ) -> Path:
     """Discover exactly four cases and delegate deterministic archive assembly."""
     if mode == "publishable" and expected_tag is None:
@@ -239,6 +241,14 @@ def build_ci_archive(
     discovered = discover_qualifications(basetemp)
     tests, reports = _canonical_protocol_files()
     distributions = _distribution_files(dist_dir)
+    environment_files = tuple(
+        (ROOT / relative).resolve()
+        for relative in (
+            "install/bootstrap-constraints.txt",
+            "install/constraints.txt",
+            "install/environment.yml",
+        )
+    )
     return build_multichain_archive.build_archive(
         results=[item.result for item in discovered],
         yaml_files=[item.executed_yaml for item in discovered],
@@ -248,6 +258,9 @@ def build_ci_archive(
         output=output,
         mode=mode,
         expected_tag=expected_tag,
+        candidate_id=candidate_id,
+        target_release=target_release,
+        environment_files=environment_files,
     )
 
 
@@ -259,6 +272,8 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--mode", choices=("draft", "publishable"), default="draft")
     parser.add_argument("--expected-tag")
+    parser.add_argument("--candidate-id")
+    parser.add_argument("--target-release")
     args = parser.parse_args(argv)
     output = build_ci_archive(
         basetemp=args.basetemp,
@@ -266,6 +281,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         output=args.output,
         mode=args.mode,
         expected_tag=args.expected_tag,
+        candidate_id=args.candidate_id,
+        target_release=args.target_release,
     )
     print(f"Built canonical {args.mode} multi-chain qualification archive: {output}")
     return 0

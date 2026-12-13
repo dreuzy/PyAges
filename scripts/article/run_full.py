@@ -2,7 +2,12 @@
 # Contributor: Jean-Raynald de Dreuzy
 # SPDX-License-Identifier: CECILL-2.1
 
-"""Launch a full calculation in a fresh, timestamped result directory."""
+"""Launch one manuscript experiment in a fresh external result directory.
+
+This convenience entry point is for a focused rerun.  Use
+``reproduce_article`` when the complete cross-experiment publication contract,
+including preflight and final validation, is required.
+"""
 
 from __future__ import annotations
 
@@ -17,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _fresh_output(case_id: str, under_robustness: bool = False) -> Path:
+    """Reserve a timestamped path without reusing earlier scientific evidence."""
+
     stamp = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
     external_root = Path(
         os.environ.get(
@@ -33,6 +40,8 @@ def _fresh_output(case_id: str, under_robustness: bool = False) -> Path:
 
 
 def _subprocess(module: str, case_id: str) -> int:
+    """Run every phase of one canonical case in its reserved directory."""
+
     output = _fresh_output(case_id)
     command = [sys.executable, "-m", module, "all", "--output", str(output)]
     print("Fresh full-run output:", output, flush=True)
@@ -40,6 +49,8 @@ def _subprocess(module: str, case_id: str) -> int:
 
 
 def main() -> int:
+    """Select a focused manuscript experiment from its stable case identifier."""
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "case",

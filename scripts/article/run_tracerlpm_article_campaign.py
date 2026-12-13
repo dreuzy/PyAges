@@ -20,7 +20,6 @@ import yaml
 from scripts.common.provenance import sha256_file as _sha256
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE_BENCHMARK = ROOT / "validation/tracerlpm/benchmark"
 RUNNER_PROJECT = ROOT / "validation/tracerlpm/TracerLpmRunner.sln"
 RUNNER = (
     ROOT

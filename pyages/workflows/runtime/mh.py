@@ -26,12 +26,18 @@ from pyages.calibration.methods.mh.run_config import (
     MHDiagnosticsConfig,
     MHInitializationConfig,
     MHPilotConfig,
+    MHProposalConfig,
     MHRunConfig,
+    MHTemperedFallbackConfig,
 )
 from pyages.calibration.methods.mh.runner import MetropolisHastingsRunner
+from pyages.calibration.methods.mh.tempered import run_tempered_fallback
 from pyages.calibration.problem import CalibrationProblem
 from pyages.config.models import MetropolisHastingsCfg
-from pyages.data_io.mh_results import write_mh_run_result
+from pyages.data_io.mh_results import (
+    clear_mh_fallback_artifacts,
+    write_mh_run_result,
+)
 from pyages.lpm.samples import LpmSampleTable
 
 _ProblemBuilder = Callable[[Path], CalibrationProblem]
@@ -60,6 +66,7 @@ def build_mh_config(
         prior_file=prior_file,
         display_traj=config.display_traj,
         componentwise_source="model",
+        max_convolution_error_rejections=(config.max_convolution_error_rejections),
         seed=effective_seed,
     )
 
@@ -76,16 +83,23 @@ def build_mh_run_config(config: MetropolisHastingsCfg) -> MHRunConfig:
         ),
         max_attempts=config.initialization.max_attempts,
     )
-    pilot_multiplier = config.pilot.proposal_multiplier
+    tuning = config.proposal_tuning
+    pilot_multiplier = tuning.proposal_multiplier
     pilot = MHPilotConfig(
-        enabled=config.pilot.enabled,
-        nsteps=config.pilot.nsteps,
-        burn_in=config.pilot.burn_in,
-        relative_ridge=config.pilot.relative_ridge,
+        enabled=tuning.enabled,
+        nsteps=tuning.nsteps,
+        burn_in=tuning.burn_in,
+        relative_ridge=tuning.relative_ridge,
         proposal_multiplier=(
             None if pilot_multiplier == "auto" else float(pilot_multiplier)
         ),
-        save_samples=config.pilot.save_samples,
+        save_samples=tuning.save_samples,
+    )
+    proposal = MHProposalConfig(
+        strategy=config.proposal.strategy,
+        coordinates=config.proposal.coordinates,
+        step_size_multipliers=config.proposal.step_size_multipliers,
+        step_size_probabilities=config.proposal.step_size_probabilities,
     )
     diagnostics = MHDiagnosticsConfig(
         max_rhat=config.diagnostics.max_rhat,
@@ -93,12 +107,23 @@ def build_mh_run_config(config: MetropolisHastingsCfg) -> MHRunConfig:
         min_tail_ess=config.diagnostics.min_tail_ess,
         require_convergence=config.diagnostics.require_convergence,
     )
+    fallback = config.tempered_fallback
+    tempered_fallback = MHTemperedFallbackConfig(
+        enabled=fallback.enabled,
+        temperatures=fallback.temperatures,
+        samples=fallback.samples,
+        burn_in=fallback.burn_in,
+        thinning=fallback.thinning,
+        max_temperature=fallback.max_temperature,
+    )
     return MHRunConfig(
         chains=config.chains,
         seed=config.seed,
         initialization=initialization,
         pilot=pilot,
+        proposal=proposal,
         diagnostics=diagnostics,
+        tempered_fallback=tempered_fallback,
     )
 
 
@@ -122,6 +147,26 @@ def _mh_stage_directory(
     raise ValueError(f"unknown MH run stage: {stage!r}")
 
 
+def _tempered_stage_directory(
+    output_directory: str | Path,
+    chain_id: int,
+) -> Path:
+    """Return the isolated runtime directory for one tempered ensemble."""
+    if isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id < 1:
+        raise ValueError("tempered chain_id values must be positive integers")
+    return Path(output_directory) / "tempered_fallback" / f"ensemble_{chain_id:03d}"
+
+
+def _failed_diagnostic_detail(record) -> str:
+    """Return a compact explanation of one rejected MCMC ensemble."""
+    failed = ", ".join(
+        diagnostic.parameter
+        for diagnostic in record.diagnostics
+        if diagnostic.included_in_qualification and not diagnostic.qualified
+    )
+    return failed or record.diagnostics_message or "diagnostics unavailable"
+
+
 def execute_mh_run(
     chain_config: MHConfig,
     run_config: MHRunConfig,
@@ -138,6 +183,7 @@ def execute_mh_run(
         raise TypeError("problem_builder must be callable")
 
     root = Path(output_directory)
+    clear_mh_fallback_artifacts(root)
     runner = MetropolisHastingsRunner(chain_config, run_config)
 
     def problem_factory(stage: str, chain_id: int) -> CalibrationProblem:
@@ -151,15 +197,32 @@ def execute_mh_run(
     if pooled is not None:
         return pooled
 
-    failed = ", ".join(
-        diagnostic.parameter
-        for diagnostic in record.diagnostics
-        if diagnostic.included_in_qualification and not diagnostic.qualified
-    )
-    detail = failed or record.diagnostics_message or "diagnostics unavailable"
+    primary_detail = _failed_diagnostic_detail(record)
+    if run_config.tempered_fallback.enabled:
+        # Preserve the rejected primary result before root artifacts are replaced
+        # by the fallback outcome.
+        write_mh_run_result(record, root / "ordinary_mh_failed")
+
+        def tempered_problem_factory(stage: str, chain_id: int) -> CalibrationProblem:
+            if stage != "tempered":
+                raise ValueError(f"unknown tempered run stage: {stage!r}")
+            return problem_builder(_tempered_stage_directory(root, chain_id))
+
+        fallback_record = run_tempered_fallback(record, tempered_problem_factory)
+        fallback_pooled = write_mh_run_result(fallback_record, root)
+        if fallback_pooled is not None:
+            return fallback_pooled
+        fallback_detail = _failed_diagnostic_detail(fallback_record)
+        raise MHConvergenceError(
+            "Ordinary multi-chain MH and its adaptive parallel-tempering fallback "
+            "did not satisfy the configured convergence gates. Ordinary MH failed "
+            f"for: {primary_detail}; tempered fallback failed for: {fallback_detail}. "
+            "Both results were preserved."
+        )
+
     raise MHConvergenceError(
         "Multi-chain MH did not satisfy the configured convergence gates "
-        f"for: {detail}. Chain samples and diagnostics were preserved."
+        f"for: {primary_detail}. Chain samples and diagnostics were preserved."
     )
 
 

@@ -36,7 +36,7 @@ pyages run examples/synthetic/lpm_recovery_single_date/lpm_recovery_single_date_
 ```
 
 This PyAges 1.0.2 profile is not part of `pyages==1.0.1`. It runs four
-dispersed chains, a 1,500-transition pilot per chain, and 4,000 production
+dispersed chains, a 1,500-transition proposal-tuning phase per chain, and 4,000 production
 transitions per chain without thinning. It requires R-hat below `1.01` and
 bulk/tail ESS of at least `300` before pooling. The current runner executes its
 22,000 total MH transitions sequentially.
@@ -97,7 +97,7 @@ The workflow:
   `Metropolis_Hastings` settings such as the number of MCMC steps.
 - `lpm_recovery_single_date_multichain.yaml`
   Defines the slower convergence and known-truth recovery profile, including
-  dispersed starts, pilot covariance, production chains, and diagnostic gates.
+  dispersed starts, proposal-tuning covariance, production chains, and diagnostic gates.
 
 ### Python helpers
 

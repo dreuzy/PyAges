@@ -16,7 +16,8 @@ The following interfaces are intended for users:
 - `pyages.lpm.checks.check_lpm` for programmatic integration checks;
 - `pyages.lpm.samples.LpmSampleTable`;
 - `Tracer`, `ParentStableDaughterTracer`, `TracerDefinition`,
-  `TracerProvenance`, `build_tracer()`,
+  `TracerProvenance`, `build_tracer()` (including explicit
+  `acknowledge_nonqualified=True` for retained non-qualified definitions),
   `build_parent_stable_daughter_tracers()`,
   `build_tritium_helium_tracers()`, `list_available_tracers()`, and
   `describe_tracer_provenance()`, and `uniform_response_scale()` exported by
@@ -97,11 +98,14 @@ does not provide compatibility aliases.
 
 The contributor facade `pyages.calibration.methods.mh` exposes the primitive
 one-chain kernel, the common 1..N-chain runner and its configurations,
-`MHConvergenceError`, and the immutable `MHRunRecord` produced by the managed
-run. Leaf chain, pilot, diagnostic, and seed records stay in their defining
+`MHConvergenceError`, `MHProposalEvaluationError`, and the immutable
+`MHRunRecord` produced by the managed run. The proposal-evaluation error is
+raised only after an explicitly configured per-chain convolution-error budget
+is exhausted; the default budget is zero and preserves fail-fast behavior.
+Leaf chain, pilot, diagnostic, and seed records stay in their defining
 contributor modules instead of enlarging the facade. `MHRunRecord` owns the
-exact chain and run configurations consumed by serialization; writers do
-not accept a second configuration source. The experimental `MHEnsembleResult`,
+exact chain and run configurations consumed by serialization; writers do not
+accept a second configuration source. The experimental `MHEnsembleResult`,
 `ProblemFactory`, and workflow builder aliases were removed before release of
 the multi-chain feature. Internal callable protocols and path/configuration
 builders now use private names.

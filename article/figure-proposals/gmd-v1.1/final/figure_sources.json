@@ -1,0 +1,26 @@
+{
+  "b1_results": "data/sources/b1/results-paired.csv",
+  "usgs_cases": {
+    "BISCPAS1-31__L31": {
+      "grid": "data/sources/usgs/BISCPAS1-31__L31/objective_surface_grid.npz",
+      "metadata": "data/sources/usgs/BISCPAS1-31__L31/surface_metadata.json",
+      "chain_glob": "data/sources/usgs/BISCPAS1-31__L31/chains/*_cold_chain.csv.gz",
+      "mcmc_stage": "adaptive parallel-tempering rescue",
+      "mcmc_algorithm": "pypesto_adaptive_parallel_tempering"
+    },
+    "GLACPAS1-52__L686": {
+      "grid": "data/sources/usgs/GLACPAS1-52__L686/objective_surface_grid.npz",
+      "metadata": "data/sources/usgs/GLACPAS1-52__L686/surface_metadata.json",
+      "chain_glob": "data/sources/usgs/GLACPAS1-52__L686/chains/*_cold_chain.csv.gz",
+      "mcmc_stage": "adaptive parallel-tempering rescue",
+      "mcmc_algorithm": "pypesto_adaptive_parallel_tempering"
+    },
+    "CLOWPAS1-59__L321": {
+      "grid": "data/sources/usgs/CLOWPAS1-59__L321/objective_surface_grid.npz",
+      "metadata": "data/sources/usgs/CLOWPAS1-59__L321/surface_metadata.json",
+      "chain_glob": "data/sources/usgs/CLOWPAS1-59__L321/chains/*_cold_chain.csv.gz",
+      "mcmc_stage": "targeted ESS extension",
+      "mcmc_algorithm": "pypesto_adaptive_parallel_tempering"
+    }
+  }
+}

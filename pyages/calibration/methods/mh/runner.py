@@ -18,7 +18,6 @@ draws or mutable model state from leaking from one chain into another.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -58,15 +57,109 @@ from pyages.calibration.methods.mh.results import (
     QualificationStatus,
 )
 from pyages.calibration.methods.mh.run_config import (
+    MHDiagnosticsConfig,
     MHRunConfig,
     build_seed_plan,
 )
 from pyages.calibration.methods.mh.sampler import MetropolisHastings
+from pyages.calibration.methods.mh.transforms import bounded_logit_from_lpm
 from pyages.calibration.problem import CalibrationProblem
 from pyages.calibration.target_signature import CalibrationTargetSignature
 from pyages.config.sampling_schedule import maximum_split_ess
 
 _ProblemFactory = Callable[[str, int], CalibrationProblem]
+_DiagnosticFunction = Callable[
+    [tuple[MHChainResult, ...]], tuple[MHParameterDiagnostics, ...]
+]
+
+
+def diagnose_mcmc_chains(
+    chains: tuple[MHChainResult, ...],
+    thresholds: MHDiagnosticsConfig,
+) -> tuple[MHParameterDiagnostics, ...]:
+    """Calculate canonical diagnostics for independent MCMC chains."""
+    quantities = build_diagnostic_quantities(tuple(chain.samples for chain in chains))
+    draw_count = quantities[0].values.shape[1]
+    if draw_count < 8:
+        raise ValueError(
+            "production chains must retain at least eight draws for split "
+            "rank-normalized diagnostics"
+        )
+
+    diagnostics: list[MHParameterDiagnostics] = []
+    for quantity in quantities:
+        name = quantity.name
+        values = quantity.values
+        if not np.all(np.isfinite(values)):
+            raise MHDiagnosticsUnavailableError(
+                f"diagnostic {name!r} contains non-finite production values"
+            )
+        try:
+            rhat = split_rhat(values)
+            bulk = bulk_ess(values)
+            tail = tail_ess(values)
+        except FloatingPointError as exc:
+            raise MHDiagnosticsUnavailableError(
+                f"diagnostic {name!r} could not be evaluated"
+            ) from exc
+        raw_ess = ess(values)
+        monte_carlo_error = (
+            mcse_mean(values, effective_sample_size=raw_ess)
+            if math.isfinite(raw_ess) and raw_ess > 0.0
+            else math.inf
+        )
+        posterior_sd = float(np.std(values, ddof=1))
+        diagnostics.append(
+            MHParameterDiagnostics.from_metrics(
+                parameter=name,
+                rhat=rhat,
+                bulk_ess=bulk,
+                tail_ess=tail,
+                mcse_mean=monte_carlo_error,
+                posterior_sd=posterior_sd,
+                thresholds=thresholds,
+                included_in_qualification=quantity.included_in_qualification,
+            )
+        )
+    return tuple(diagnostics)
+
+
+def _mcmc_diagnostic_outcome(
+    chains: tuple[MHChainResult, ...],
+    diagnose: _DiagnosticFunction,
+) -> tuple[
+    tuple[MHParameterDiagnostics, ...],
+    QualificationStatus,
+    str | None,
+]:
+    """Return diagnostics, qualification status, and unavailable detail."""
+    if len(chains) == 1:
+        return (), NOT_APPLICABLE, None
+    try:
+        diagnostics = diagnose(chains)
+    except MHDiagnosticsUnavailableError as exc:
+        return (), DIAGNOSTICS_UNAVAILABLE, str(exc)
+    status = (
+        QUALIFIED
+        if all(item.qualified for item in diagnostics if item.included_in_qualification)
+        else NOT_QUALIFIED
+    )
+    return diagnostics, status, None
+
+
+def mcmc_diagnostic_outcome(
+    chains: tuple[MHChainResult, ...],
+    thresholds: MHDiagnosticsConfig,
+) -> tuple[
+    tuple[MHParameterDiagnostics, ...],
+    QualificationStatus,
+    str | None,
+]:
+    """Return the canonical diagnostic outcome for an MCMC ensemble."""
+    return _mcmc_diagnostic_outcome(
+        chains,
+        lambda values: diagnose_mcmc_chains(values, thresholds),
+    )
 
 
 class MetropolisHastingsRunner:
@@ -227,13 +320,16 @@ class MetropolisHastingsRunner:
         seeds: tuple[int, ...],
         expected_prior_metadata: dict[str, Any],
     ) -> tuple[MHPilotResult, dict[str, Any], dict[str, Any]]:
-        """Learn one fixed native-coordinate covariance from pilot chains."""
+        """Learn one fixed proposal covariance from independent pilot chains."""
+        self._validate_transformed_pilot_starts(problems, starts)
         pilot_configs = self._pilot_configs(starts, seeds)
 
         matrices: list[np.ndarray] = []
         final_states: list[dict[str, float]] = []
         acceptance_rates: list[float] = []
         runtimes: list[float] = []
+        convolution_error_rejections: list[int] = []
+        target_evaluations: list[int] = []
         proposal_snapshots: list[dict[str, Any]] = []
         prior_snapshots: list[dict[str, Any]] = []
         for problem, config in zip(problems, pilot_configs, strict=True):
@@ -251,14 +347,19 @@ class MetropolisHastingsRunner:
             )
             acceptance_rates.append(sampler.acceptance_rate)
             runtimes.append(sampler.runtime_seconds)
+            convolution_error_rejections.append(sampler.convolution_error_rejections)
+            target_evaluations.append(sampler.target_evaluations)
             proposal_snapshots.append(sampler.resolved_proposal_metadata)
             prior_snapshots.append(sampler.resolved_prior_metadata)
 
         result = self._pilot_result(
             matrices=matrices,
+            problems=problems,
             final_states=final_states,
             acceptance_rates=acceptance_rates,
             runtimes=runtimes,
+            convolution_error_rejections=convolution_error_rejections,
+            target_evaluations=target_evaluations,
             starts=starts,
         )
         return (
@@ -274,6 +375,31 @@ class MetropolisHastingsRunner:
                 category="prior",
             ),
         )
+
+    def _validate_transformed_pilot_starts(
+        self,
+        problems: tuple[CalibrationProblem, ...],
+        starts: tuple[dict[str, float], ...],
+    ) -> None:
+        """Reject exact-boundary logit starts before running pilot transitions."""
+        if not self.run_config.proposal.uses_bounded_logit:
+            return
+        for chain_id, (problem, start) in enumerate(
+            zip(problems, starts, strict=True), start=1
+        ):
+            lpm = problem.lpm
+            if lpm is None:  # defensive; pilot problems are prepared before use.
+                raise RuntimeError("prepared pilot problem has no LPM")
+            transform = bounded_logit_from_lpm(lpm)
+            values = [start[name] for name in transform.names]
+            try:
+                transform.forward(values)
+            except ValueError as exc:
+                raise ValueError(
+                    "bounded_logit coordinates require a strictly interior "
+                    "pilot start for "
+                    f"chain {chain_id}: {start}"
+                ) from exc
 
     def _pilot_configs(
         self,
@@ -296,6 +422,9 @@ class MetropolisHastingsRunner:
                 proposal_scales=None,
                 proposal_covariance=None,
                 proposal_multiplier=1.0,
+                proposal_coordinates="physical",
+                step_size_multipliers=None,
+                step_size_probabilities=None,
             )
             for start, seed in zip(starts, seeds, strict=True)
         )
@@ -309,15 +438,19 @@ class MetropolisHastingsRunner:
         self,
         *,
         matrices: list[np.ndarray],
+        problems: tuple[CalibrationProblem, ...],
         final_states: list[dict[str, float]],
         acceptance_rates: list[float],
         runtimes: list[float],
+        convolution_error_rejections: list[int],
+        target_evaluations: list[int],
         starts: tuple[dict[str, float], ...],
     ) -> MHPilotResult:
         """Freeze learned pilot adaptation and its complete provenance."""
         pilot_control = self.run_config.pilot
+        covariance_matrices = self._pilot_covariance_matrices(matrices, problems)
         covariance = pooled_within_chain_covariance(
-            matrices,
+            covariance_matrices,
             relative_ridge=pilot_control.relative_ridge,
         )
         multiplier = (
@@ -334,7 +467,38 @@ class MetropolisHastingsRunner:
             samples=tuple(matrices) if pilot_control.save_samples else None,
             initial_states=starts,
             runtime_seconds=tuple(runtimes),
+            convolution_error_rejections=tuple(convolution_error_rejections),
+            target_evaluations=tuple(target_evaluations),
         )
+
+    def _pilot_covariance_matrices(
+        self,
+        matrices: list[np.ndarray],
+        problems: tuple[CalibrationProblem, ...],
+    ) -> tuple[np.ndarray, ...]:
+        """Return pilot draws in the configured production coordinates."""
+        if not self.run_config.proposal.uses_bounded_logit:
+            return tuple(matrices)
+        transformed: list[np.ndarray] = []
+        reference: (
+            tuple[tuple[str, ...], tuple[float, ...], tuple[float, ...]] | None
+        ) = None
+        for matrix, problem in zip(matrices, problems, strict=True):
+            lpm = problem.lpm
+            if lpm is None:  # defensive; pilot problems are prepared before use.
+                raise RuntimeError("prepared pilot problem has no LPM")
+            transform = bounded_logit_from_lpm(lpm)
+            signature = (
+                transform.names,
+                tuple(float(value) for value in transform.lower),
+                tuple(float(value) for value in transform.upper),
+            )
+            if reference is None:
+                reference = signature
+            elif signature != reference:
+                raise ValueError("pilot parameter transforms differ between chains")
+            transformed.append(transform.forward_matrix(matrix))
+        return tuple(transformed)
 
     def _production_config(
         self,
@@ -349,13 +513,17 @@ class MetropolisHastingsRunner:
             "initial_params": dict(initial_params),
         }
         if pilot is not None:
+            proposal_control = self.run_config.proposal
             replacements.update(
-                proposal_kind="correlated",
+                proposal_kind=proposal_control.kernel_kind,
                 proposal_scales=None,
                 proposal_covariance=tuple(
                     tuple(float(value) for value in row) for row in pilot.covariance
                 ),
                 proposal_multiplier=pilot.proposal_multiplier,
+                proposal_coordinates=proposal_control.coordinates,
+                step_size_multipliers=proposal_control.step_size_multipliers,
+                step_size_probabilities=proposal_control.step_size_probabilities,
             )
         return replace(self.chain_config, **replacements)
 
@@ -399,6 +567,9 @@ class MetropolisHastingsRunner:
                     samples=samples,
                     acceptance_rate=sampler.acceptance_rate,
                     runtime_seconds=sampler.runtime_seconds,
+                    convolution_error_rejections=(sampler.convolution_error_rejections),
+                    proposal_statistics=sampler.proposal_statistics,
+                    target_evaluations=sampler.target_evaluations,
                 )
             )
         return (
@@ -419,53 +590,7 @@ class MetropolisHastingsRunner:
         self, chains: tuple[MHChainResult, ...]
     ) -> tuple[MHParameterDiagnostics, ...]:
         """Calculate diagnostics before any production-chain pooling."""
-        quantities = build_diagnostic_quantities(
-            tuple(chain.samples for chain in chains)
-        )
-        draw_count = quantities[0].values.shape[1]
-        if draw_count < 8:
-            raise ValueError(
-                "production chains must retain at least eight draws for split "
-                "rank-normalized diagnostics"
-            )
-
-        thresholds = self.run_config.diagnostics
-        diagnostics: list[MHParameterDiagnostics] = []
-        for quantity in quantities:
-            name = quantity.name
-            values = quantity.values
-            if not np.all(np.isfinite(values)):
-                raise MHDiagnosticsUnavailableError(
-                    f"diagnostic {name!r} contains non-finite production values"
-                )
-            try:
-                rhat = split_rhat(values)
-                bulk = bulk_ess(values)
-                tail = tail_ess(values)
-            except FloatingPointError as exc:
-                raise MHDiagnosticsUnavailableError(
-                    f"diagnostic {name!r} could not be evaluated"
-                ) from exc
-            raw_ess = ess(values)
-            monte_carlo_error = (
-                mcse_mean(values, effective_sample_size=raw_ess)
-                if math.isfinite(raw_ess) and raw_ess > 0.0
-                else math.inf
-            )
-            posterior_sd = float(np.std(values, ddof=1))
-            diagnostics.append(
-                MHParameterDiagnostics.from_metrics(
-                    parameter=name,
-                    rhat=rhat,
-                    bulk_ess=bulk,
-                    tail_ess=tail,
-                    mcse_mean=monte_carlo_error,
-                    posterior_sd=posterior_sd,
-                    thresholds=thresholds,
-                    included_in_qualification=quantity.included_in_qualification,
-                )
-            )
-        return tuple(diagnostics)
+        return diagnose_mcmc_chains(chains, self.run_config.diagnostics)
 
     def _stage_problems(
         self,
@@ -495,15 +620,7 @@ class MetropolisHastingsRunner:
     ) -> dict[str, Any]:
         """Combine phase metadata under the persisted naming convention."""
         likelihood = likelihoods.GaussianIndependent()
-        metadata: dict[str, Any] = {
-            "likelihood_name": likelihood.name,
-            "likelihood_provenance": json.dumps(
-                likelihood.to_dict(),
-                ensure_ascii=True,
-                separators=(",", ":"),
-                sort_keys=True,
-            ),
-        }
+        metadata: dict[str, Any] = likelihoods.likelihood_metadata(likelihood)
         if pilot is None:
             metadata.update(production_proposal)
         else:
@@ -522,20 +639,7 @@ class MetropolisHastingsRunner:
         str | None,
     ]:
         """Return complete diagnostics, qualification status, and failure detail."""
-        if len(chains) == 1:
-            return (), NOT_APPLICABLE, None
-        try:
-            diagnostics = self._diagnose(chains)
-        except MHDiagnosticsUnavailableError as exc:
-            return (), DIAGNOSTICS_UNAVAILABLE, str(exc)
-        status = (
-            QUALIFIED
-            if all(
-                item.qualified for item in diagnostics if item.included_in_qualification
-            )
-            else NOT_QUALIFIED
-        )
-        return diagnostics, status, None
+        return _mcmc_diagnostic_outcome(chains, self._diagnose)
 
     def run(self, problem_factory: _ProblemFactory) -> MHRunRecord:
         """Run initialization, optional pilot, production, and diagnostics.
@@ -649,4 +753,6 @@ class MetropolisHastingsRunner:
 
 __all__ = [
     "MetropolisHastingsRunner",
+    "diagnose_mcmc_chains",
+    "mcmc_diagnostic_outcome",
 ]

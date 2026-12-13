@@ -67,6 +67,74 @@ class ConvolutionDiagnostics:
     clipped_weight_count: int
 
 
+@dataclass(frozen=True)
+class PreparedIntegrationKernel:
+    """Tracer-only coefficients reused for every continuous LPM proposal.
+
+    ``widths`` centers partial first moments, ``slopes`` integrates affine
+    tracer responses, and ``linear_mask`` records which bins satisfy the
+    configured midpoint-curvature test. None of these quantities depends on
+    the current LPM parameters.
+    """
+
+    widths: npt.NDArray[np.float64]
+    slopes: npt.NDArray[np.float64]
+    linear_mask: npt.NDArray[np.bool_]
+
+    def __post_init__(self) -> None:
+        """Detach and protect the three equal-length coefficient vectors."""
+        widths = np.array(self.widths, dtype=float, copy=True)
+        slopes = np.array(self.slopes, dtype=float, copy=True)
+        linear_mask = np.array(self.linear_mask, dtype=bool, copy=True)
+        if (
+            widths.ndim != 1
+            or slopes.shape != widths.shape
+            or linear_mask.shape != widths.shape
+            or not np.all(np.isfinite(widths))
+            or not np.all(np.isfinite(slopes))
+        ):
+            raise ValueError("Prepared integration coefficients must be finite vectors")
+        for values in (widths, slopes, linear_mask):
+            values.setflags(write=False)
+        object.__setattr__(self, "widths", widths)
+        object.__setattr__(self, "slopes", slopes)
+        object.__setattr__(self, "linear_mask", linear_mask)
+
+
+def prepare_integration_kernel(
+    grid: PreparedTracerGrid,
+    settings: ConvolutionSettings,
+) -> PreparedIntegrationKernel:
+    """Precompute grid geometry and curvature choices for repeated proposals."""
+    widths = np.diff(grid.edges)
+    if widths.size == 0:
+        return PreparedIntegrationKernel(
+            widths,
+            np.empty(0, dtype=float),
+            np.empty(0, dtype=bool),
+        )
+    slopes = (grid.k_right - grid.k_left) / widths
+    global_scale = max(
+        float(np.max(np.abs(grid.k_left))),
+        float(np.max(np.abs(grid.k_mid))),
+        float(np.max(np.abs(grid.k_right))),
+        np.finfo(float).eps,
+    )
+    local_scale = np.maximum.reduce(
+        (np.abs(grid.k_left), np.abs(grid.k_mid), np.abs(grid.k_right))
+    )
+    curvature = np.abs(grid.k_mid - 0.5 * (grid.k_left + grid.k_right))
+    curvature_tolerance = settings.linear_curvature_factor * (
+        settings.absolute_tolerance_factor * global_scale
+        + settings.relative_tolerance * local_scale
+    )
+    return PreparedIntegrationKernel(
+        widths,
+        slopes,
+        curvature <= curvature_tolerance,
+    )
+
+
 def _evaluate_moments(
     provider: CdfMomentProvider,
     edges: npt.NDArray[np.float64],
@@ -188,6 +256,7 @@ def _centered_moments(
     weights: npt.NDArray[np.float64],
     distribution_name: str,
     settings: ConvolutionSettings,
+    widths: npt.NDArray[np.float64] | None = None,
 ) -> npt.NDArray[np.float64]:
     r"""Center each age-weighted mass on its bin's left edge.
 
@@ -196,7 +265,8 @@ def _centered_moments(
     :math:`(b-a)w`. This bound detects inconsistent LPM moment providers before
     those values are multiplied by tracer-response slopes.
     """
-    widths = np.diff(edges)
+    if widths is None:
+        widths = np.diff(edges)
     centered = np.diff(first_moment_edges) - edges[:-1] * weights
     centered_upper = widths * weights
     tolerance = (
@@ -216,6 +286,7 @@ def _integrate_response(
     weights: npt.NDArray[np.float64],
     centered_moments: npt.NDArray[np.float64],
     settings: ConvolutionSettings,
+    kernel: PreparedIntegrationKernel | None = None,
 ) -> float:
     """Sum probability-weighted tracer responses over all prepared bins.
 
@@ -224,27 +295,11 @@ def _integrate_response(
     reveals too much curvature for that affine model, the configured midpoint
     contribution is used for that bin instead.
     """
-    widths = np.diff(grid.edges)
-    slopes = (grid.k_right - grid.k_left) / widths
-    linear_contributions = grid.k_left * weights + slopes * centered_moments
-    global_scale = max(
-        float(np.max(np.abs(grid.k_left))),
-        float(np.max(np.abs(grid.k_mid))),
-        float(np.max(np.abs(grid.k_right))),
-        np.finfo(float).eps,
-    )
-    local_scale = np.maximum.reduce(
-        (np.abs(grid.k_left), np.abs(grid.k_mid), np.abs(grid.k_right))
-    )
-    curvature = np.abs(grid.k_mid - 0.5 * (grid.k_left + grid.k_right))
-    curvature_tolerance = settings.linear_curvature_factor * (
-        settings.absolute_tolerance_factor * global_scale
-        + settings.relative_tolerance * local_scale
-    )
-    # Curvature belongs to the tracer response K, not to the current LPM. The
-    # same choice can therefore be reused for every calibration proposal.
+    if kernel is None:
+        kernel = prepare_integration_kernel(grid, settings)
+    linear_contributions = grid.k_left * weights + kernel.slopes * centered_moments
     linear_contributions = np.where(
-        curvature <= curvature_tolerance,
+        kernel.linear_mask,
         linear_contributions,
         grid.k_mid * weights,
     )
@@ -256,6 +311,7 @@ def convolve_prepared_grid(
     provider: CdfMomentProvider,
     distribution_name: str,
     settings: ConvolutionSettings,
+    kernel: PreparedIntegrationKernel | None = None,
 ) -> tuple[float, ConvolutionDiagnostics]:
     r"""Integrate a continuous LPM over a prepared tracer-response grid.
 
@@ -294,6 +350,9 @@ def convolve_prepared_grid(
         Name included in numerical-contract errors.
     settings : ConvolutionSettings
         Curvature and floating-point consistency controls.
+    kernel : PreparedIntegrationKernel, optional
+        Precomputed tracer-only coefficients. When omitted they are built for
+        this call, preserving the standalone function's original behavior.
 
     Returns
     -------
@@ -308,6 +367,8 @@ def convolve_prepared_grid(
     tails may extend before the recharge record. See
     ``docs/scientific-methods.md`` for the model-level convention.
     """
+    if kernel is None:
+        kernel = prepare_integration_kernel(grid, settings)
     f_edges, first_moment_edges = _evaluate_moments(
         provider, grid.edges, distribution_name
     )
@@ -318,5 +379,12 @@ def convolve_prepared_grid(
         weights,
         distribution_name,
         settings,
+        kernel.widths,
     )
-    return _integrate_response(grid, weights, moments, settings), diagnostics
+    return _integrate_response(
+        grid,
+        weights,
+        moments,
+        settings,
+        kernel,
+    ), diagnostics

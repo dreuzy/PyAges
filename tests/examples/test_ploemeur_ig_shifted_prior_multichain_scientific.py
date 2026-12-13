@@ -81,7 +81,7 @@ def _scientific_payload() -> dict:
         20260831,
     )
     assert mh["initialization"]["strategy"] == "prior_sample"
-    assert mh["pilot"] == {
+    assert mh["proposal_tuning"] == {
         "enabled": True,
         "nsteps": 5_000,
         "burn_in": 0.75,
@@ -105,8 +105,8 @@ def test_ploemeur_ig_shifted_prior_multichain_protocol() -> None:
     assert config.lpm.models == ["ig_shifted"]
     assert mh.prior_option is True
     assert mh.initialization.strategy == "prior_sample"
-    assert mh.pilot.nsteps == 5_000
-    assert mh.pilot.burn_in == 0.75
+    assert mh.proposal_tuning.nsteps == 5_000
+    assert mh.proposal_tuning.burn_in == 0.75
 
 
 @pytest.mark.extensive

@@ -16,7 +16,7 @@ import pytest
 
 from scripts.article import postprocess_shifted_exponential_geometry as geometry
 
-CANONICAL = Path(r"C:\pyages-runs\article-1.0.2\shifted_exponential")
+CANONICAL = geometry.CANONICAL_DEFAULT
 requires_canonical = pytest.mark.skipif(
     not (CANONICAL / "manifest.json").is_file(),
     reason="canonical PyAges 1.0.2 shifted-exponential campaign is unavailable",

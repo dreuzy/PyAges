@@ -35,11 +35,11 @@ jobs:
       - name: Install qualified packaging tools
         run: python -m pip install --upgrade -r install/bootstrap-constraints.txt
       - name: Install every qualified dependency group
-        run: python -m pip install -c install/constraints.txt -e ".[dev,docs,examples]"
+        run: python -m pip install -c install/constraints.txt -e ".[dev,docs,examples,tempering]"
       - name: Verify declared, pinned, and installed versions
         run: >-
           python -m scripts.maintenance.check_project_metadata
-          --check-installed --extra dev --extra docs --extra examples
+          --check-installed --extra dev --extra docs --extra examples --extra tempering
           --require-qualified-versions
       - name: Check the installed dependency graph
         run: python -m pip check

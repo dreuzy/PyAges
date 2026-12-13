@@ -21,9 +21,6 @@ from scripts.common.reporting import markdown_table
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RUN = ROOT / "results" / "article_non_ploemeur_final"
 TRACERLPM = ROOT / "validation" / "tracerlpm" / "benchmark"
-HOLTEN = (
-    ROOT / "examples" / "natural" / "holten" / "generated" / "benchmark" / "four_bin"
-)
 
 
 def _sha(path: Path) -> str:

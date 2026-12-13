@@ -195,17 +195,6 @@ def _old_endmember_value(
     raise ValueError(f"Unsupported tracer for Holten 4-bin fit: {tracer_name}")
 
 
-def _old_endmember_3he_trit(
-    prepared: PreparedHoltenCase, reference_year: float
-) -> float:
-    tracer_cfg = load_yaml(tracer_yaml_path(prepared.context, "3H"))
-    premodern = float(tracer_cfg["holten"]["premodern_input"]["value"])
-    decay_rate = rate_from_config(tracer_cfg)
-    assert decay_rate is not None
-    age_years = max(60.0, reference_year - 1953.0)
-    return float(premodern * (1.0 - np.exp(-decay_rate * age_years)))
-
-
 def _reference_curve_value(
     tracer_name: str,
     tracer_cfg: dict[str, Any],

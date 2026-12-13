@@ -1,0 +1,10 @@
+source,target,source_cases,target_cases,transition
+Table 4 rows,Grouped candidate cases,1282,1279,grouping
+Grouped candidate cases,Prepared references,1279,1138,eligibility
+Grouped candidate cases,Preparation exclusions,1279,141,eligibility
+Prepared references,Individually evaluable,1138,900,target definition
+Prepared references,Unavailable targets,1138,238,target definition
+Individually evaluable,Standard posterior cohort,900,705,campaign scope
+Individually evaluable,Historical compatibility,900,195,campaign scope
+Unavailable targets,Composite references,238,202,reason
+Unavailable targets,Unreconciled archive targets,238,36,reason

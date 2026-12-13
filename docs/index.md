@@ -11,6 +11,8 @@ Choose the smallest route that answers the current question:
 | --- | --- | --- |
 | Install and run a first case | {doc}`user-guide/tutorial` | {doc}`user-guide/configuration` and {doc}`reference/outputs` |
 | Apply PyAges to data | {doc}`user-guide/index` | {doc}`examples/index` and {doc}`science/forward-model` |
+| Diagnose or rescue MCMC | {doc}`user-guide/mcmc-strategies` | {doc}`user-guide/multichain-mh` and {doc}`science/inference` |
+| Choose and interpret a tracer | {doc}`user-guide/tracer-catalog` | {doc}`user-guide/convolution` and {doc}`science/validation` |
 | Audit equations and interpretation | {doc}`scientific-overview` | {doc}`scientific-methods`, {doc}`science/lpm-reference`, and {doc}`science/validation` |
 | Extend or call the API | {doc}`user-guide/extending` | {doc}`reference/public-api` and {doc}`api/index` |
 | Contribute to the code | {doc}`dev/getting-started` | {doc}`dev/code-tour`, {doc}`dev/testing`, and {doc}`dev/ci` |
@@ -21,14 +23,14 @@ limits. Dated audit reports and exploratory notes remain available through
 direct links from the relevant pages and repository history, but are not part
 of the normal Read the Docs navigation.
 
-PyAges 1.0.2 provides a
+PyAges 1.1.0rc3 provides a
 {doc}`multi-chain MH qualification workflow <user-guide/multichain-mh>` with
 maintained synthetic, single-date, prior-active, and temporal profiles.
 The {doc}`scientific workflow diagram <figures/figure1_overview>` gives a
 one-page map of how inputs, forward calculations, inference methods, and
 evidence fit together.
 
-## Capabilities included in PyAges 1.0.2
+## Capabilities included in PyAges 1.1.0rc3
 
 - {doc}`Extended continuous LPM families <examples/extended-lpm-families>`
   introduces bounded beta, generalized gamma, explicitly truncated Lomax, and
@@ -40,6 +42,9 @@ evidence fit together.
 - {doc}`Radioactive tracers and parent--stable-daughter pairs
   <user-guide/radioactive-tracer-pairs>` covers coupled tritium/helium-3 and
   the idealized `81Kr` and `36Cl_ideal` definitions.
+- {doc}`Tracer catalogue and scientific status <user-guide/tracer-catalog>`
+  separates field-oriented, idealized, site-specific, and illustrative
+  definitions and explains the quarantined `SO4`, `NO3`, and `Li` entries.
 - {doc}`Extending LPMs and tracers <user-guide/extending>` gives the single
   supported route for built-in, project-local, and installed extensions;
   {doc}`dev/testing` explains how each route is checked.

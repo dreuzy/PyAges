@@ -495,7 +495,7 @@ The workflow prepares the expensive common scientific inputs once. Calling
 convolution evaluators for each stage or chain. The clones share only the
 read-only tracer histories and immutable numerical grids; their latest
 diagnostics and all model parameters remain independent. In other words,
-â€œfresh problemâ€ means fresh mutable calculation state, not repeated disk reads
+“fresh problem” means fresh mutable calculation state, not repeated disk reads
 and repeated construction of identical grids.
 
 The diagnostics use several standard statistical measures:

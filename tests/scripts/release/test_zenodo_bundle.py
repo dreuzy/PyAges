@@ -149,6 +149,12 @@ def test_build_zenodo_bundle_adds_readable_metadata_and_exact_dependencies(tmp_p
         "test dependency notices\n"
     )
     assert (output / "external/tracerlpm/TracerLPM.xlsm").read_bytes() == b"workbook"
+    dependency_notice = (output / "external/tracerlpm/README.md").read_text(
+        encoding="utf-8"
+    )
+    assert "project-prepared working derivative" in dependency_notice
+    assert "XLL is the unmodified add-in" in dependency_notice
+    assert "Microsoft DLLs are deliberately not copied" in dependency_notice
     assert manifest["doi"] == "10.5281/zenodo.test"
     assert len(manifest["external_dependencies"]) == 2
     metadata = json.loads(
@@ -159,6 +165,47 @@ def test_build_zenodo_bundle_adds_readable_metadata_and_exact_dependencies(tmp_p
     ]
     assert build_zenodo_bundle.validate_zip(output, zip_output) > 0
     assert zip_output.with_name(f"{zip_output.name}.sha256").is_file()
+
+
+def test_modular_candidate_bundle_preserves_hashed_role_specific_payloads(tmp_path):
+    workbook = tmp_path / "TracerLPM.xlsm"
+    xll = tmp_path / "TracerLPM.xll"
+    workbook.write_bytes(b"workbook")
+    xll.write_bytes(b"add-in")
+    archive = _core_archive(tmp_path, workbook, xll)
+    output = tmp_path / "pyages-modular"
+    zip_output = tmp_path / "pyages-modular.zip"
+
+    build_zenodo_bundle.build_bundle(
+        archive,
+        output,
+        zip_output,
+        workbook=workbook,
+        xll=xll,
+        doi="10.5281/zenodo.test",
+        layout="modular",
+    )
+
+    manifest = build_zenodo_bundle.validate_bundle(output)
+    modules = {item["id"]: item for item in manifest["modules"]}
+    assert manifest["layout"] == "modular"
+    assert {"article-core-results", "external-evidence", "source-and-protocol"} <= set(
+        modules
+    )
+    assert not (output / "campaign").exists()
+    assert all((output / item["path"]).is_file() for item in modules.values())
+    dependencies = manifest["external_dependencies"]
+    assert {item["path"] for item in dependencies} == {"modules/external-evidence.zip"}
+    assert all(
+        item["member_path"].startswith("external/tracerlpm/") for item in dependencies
+    )
+    assert build_zenodo_bundle.validate_zip(output, zip_output) > 0
+
+
+def test_modular_paths_reject_parent_traversal_and_windows_drive_names():
+    for unsafe in ("../payload", "/absolute", "C:/payload", "a\\b"):
+        with pytest.raises(RuntimeError, match="unsafe"):
+            build_zenodo_bundle._safe_archive_path(unsafe, context="test path")
 
 
 def test_tracerlpm_dependency_hash_is_mandatory(tmp_path):

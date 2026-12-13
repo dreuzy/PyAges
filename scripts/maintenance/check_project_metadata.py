@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import importlib.metadata
 import re
 import sys
@@ -21,11 +22,30 @@ from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[2]
 SUPPORTED_PYTHON_VERSIONS = ("3.12", "3.13", "3.14")
-OPTIONAL_GROUPS = ("dev", "docs", "examples")
+OPTIONAL_GROUPS = ("dev", "docs", "examples", "tempering")
 
 
 def _normalized_name(value: str) -> str:
     return re.sub(r"[-_.]+", "-", value).lower()
+
+
+def _source_version() -> str:
+    """Return the literal package version without executing source code."""
+    version_path = ROOT / "pyages/_version.py"
+    tree = ast.parse(version_path.read_text(encoding="utf-8"), filename=version_path)
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        if not any(
+            isinstance(target, ast.Name) and target.id == "__version__"
+            for target in node.targets
+        ):
+            continue
+        value = ast.literal_eval(node.value)
+        if not isinstance(value, str):
+            break
+        return value
+    raise ValueError(f"{version_path.relative_to(ROOT)} has no literal __version__")
 
 
 def _pinned_versions(path: Path) -> dict[str, str]:
@@ -305,17 +325,32 @@ def installed_dependency_errors(
     if unknown:
         raise ValueError(f"unknown optional dependency groups: {sorted(unknown)}")
 
+    errors: list[str] = []
+    expected_version = _source_version()
+    try:
+        installed_version = importlib.metadata.version("pyages")
+    except importlib.metadata.PackageNotFoundError:
+        errors.append("installed project distribution is missing: pyages")
+    else:
+        if installed_version != expected_version:
+            errors.append(
+                "installed project version does not match the source checkout: "
+                f"pyages=={installed_version}, expected {expected_version}"
+            )
+
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     groups = _project_requirement_groups(project)
     python_version = f"{sys.version_info.major}.{sys.version_info.minor}"
     selected = ("runtime", *extras)
     qualified = _qualified_pip_versions()
-    errors = _installed_group_errors(
-        groups,
-        selected,
-        python_version=python_version,
-        qualified=qualified,
-        require_qualified_versions=require_qualified_versions,
+    errors.extend(
+        _installed_group_errors(
+            groups,
+            selected,
+            python_version=python_version,
+            qualified=qualified,
+            require_qualified_versions=require_qualified_versions,
+        )
     )
     if require_qualified_versions:
         errors.extend(_installed_bootstrap_errors())
@@ -323,11 +358,10 @@ def installed_dependency_errors(
 
 
 def release_identity_errors(tag: str | None = None) -> list[str]:
-    namespace: dict[str, object] = {}
-    exec((ROOT / "pyages/_version.py").read_text(encoding="utf-8"), namespace)
-    version = str(namespace["__version__"])
+    version = _source_version()
     citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    installation = (ROOT / "install/README.md").read_text(encoding="utf-8")
     errors = []
     if str(citation.get("version")) != version:
         errors.append(
@@ -335,6 +369,8 @@ def release_identity_errors(tag: str | None = None) -> list[str]:
         )
     if not re.search(rf"^## {re.escape(version)}(?:\s+-|$)", changelog, re.MULTILINE):
         errors.append(f"CHANGELOG.md has no release heading for {version}")
+    if f"current source version is `{version}`" not in installation:
+        errors.append(f"install/README.md does not identify source version {version}")
     if tag is not None and tag != version:
         errors.append(f"tag/version mismatch: tag={tag}, package={version}")
     return errors

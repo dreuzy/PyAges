@@ -155,7 +155,6 @@ def test_canonical_20_artifacts_and_inventory_are_qualified(
     }
     (canonical_20 / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     monkeypatch.setattr(sensitivity, "CANONICAL_20", canonical_20)
-    monkeypatch.setattr(sensitivity, "RUNS_ROOT", tmp_path / "runs")
 
     count, mismatches = sensitivity._verify_manifest_artifacts(canonical_20)
     assert count == sensitivity.EXPECTED_ARTIFACT_COUNT_20

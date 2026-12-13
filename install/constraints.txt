@@ -1,5 +1,5 @@
-# Direct dependency set qualified as a candidate PyAges 1.0 user environment.
-# Qualification refreshed: 2026-09-06. The authoritative source revision is
+# Direct dependency set qualified for PyAges development and 1.1 candidates.
+# Qualification refreshed: 2026-12-07. The authoritative source revision is
 # the Git commit containing this file.
 #
 # This is intentionally a portable constraints file, not a platform-specific
@@ -30,5 +30,9 @@ sphinxcontrib-mermaid==2.1.1
 sphinx-rtd-theme==3.1.0
 
 openpyxl==3.1.5
+psutil==7.2.2
 ipython==9.17.1
 jupyterlab==4.6.6
+
+# Optional adaptive parallel-tempering backend.
+pypesto==0.8.0
