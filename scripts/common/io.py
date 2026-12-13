@@ -22,6 +22,7 @@ def write_json_atomic(path: Path, payload: Mapping[str, Any]) -> None:
         with tempfile.NamedTemporaryFile(
             mode="w",
             encoding="utf-8",
+            newline="\n",
             dir=path.parent,
             delete=False,
             suffix=".tmp",
