@@ -1,0 +1,39 @@
+panel,category,reason,cases
+preparation,Prepared reference calculations,Eligible after preparation,1138
+preparation,Blocked before preparation,Published BMM helium-4 output semantics unresolved,141
+lpm,BMM-DM-DM,Internally inconsistent archive target,10
+lpm,BMM-DM-DM,Non-replayable composite reference,111
+lpm,BMM-PEM-PEM,Non-replayable composite reference,19
+lpm,DM,Internally inconsistent archive target,25
+lpm,DM,Non-replayable composite reference,66
+lpm,PEM,Internally inconsistent archive target,1
+lpm,PEM,Non-replayable composite reference,6
+fit_type,median_range,Internally inconsistent archive target,3
+fit_type,median_range,Non-replayable composite reference,202
+fit_type,standard_fit,Internally inconsistent archive target,33
+failing_tracers,14C,Non-replayable composite reference,6
+failing_tracers,14C+3H,Non-replayable composite reference,4
+failing_tracers,14C+4He,Internally inconsistent archive target,1
+failing_tracers,3H,Internally inconsistent archive target,2
+failing_tracers,3H,Non-replayable composite reference,142
+failing_tracers,3H+3He(trit),Internally inconsistent archive target,3
+failing_tracers,3H+3He(trit),Non-replayable composite reference,27
+failing_tracers,3H+3He(trit)+CFC-11,Internally inconsistent archive target,1
+failing_tracers,3H+3He(trit)+CFC-113,Non-replayable composite reference,1
+failing_tracers,3H+3He(trit)+CFC-113+CFC-12,Internally inconsistent archive target,1
+failing_tracers,3H+3He(trit)+SF6,Internally inconsistent archive target,4
+failing_tracers,3H+3He(trit)+SF6,Non-replayable composite reference,2
+failing_tracers,3H+CFC-11,Non-replayable composite reference,2
+failing_tracers,3H+CFC-11+CFC-113,Internally inconsistent archive target,2
+failing_tracers,3H+CFC-11+CFC-12,Non-replayable composite reference,1
+failing_tracers,3H+CFC-113,Internally inconsistent archive target,1
+failing_tracers,3H+CFC-113+CFC-12,Internally inconsistent archive target,1
+failing_tracers,3H+CFC-12,Non-replayable composite reference,2
+failing_tracers,3H+SF6,Internally inconsistent archive target,16
+failing_tracers,3H+SF6,Non-replayable composite reference,10
+failing_tracers,3He(trit),Non-replayable composite reference,3
+failing_tracers,4He,Internally inconsistent archive target,4
+failing_tracers,CFC-11,Non-replayable composite reference,1
+failing_tracers,CFC-12,Non-replayable composite reference,1
+reason,Internally inconsistent archive target,Internally inconsistent archive target,36
+reason,Non-replayable composite reference,Non-replayable composite reference,202

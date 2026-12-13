@@ -156,7 +156,7 @@ the complete core node-ID list.
 | `tests/scripts/article/test_reproduce_manuscript_figure2.py` | Integration / reproducibility | Reproduce manuscript figure2 within scientific orchestration. | 2 | 0 |
 | `tests/scripts/article/test_shifted_exponential_geometry.py` | Integration / reproducibility | Shifted exponential geometry within scientific orchestration. | 10 | 0 |
 | `tests/scripts/article/test_tracerlpm_smoke.py` | Integration / reproducibility | Tracerlpm smoke within scientific orchestration. | 3 | 0 |
-| `tests/scripts/article/usgs/test_build_case_catalog.py` | Integration / reproducibility | Build case catalog within scientific orchestration. | 14 | 0 |
+| `tests/scripts/article/usgs/test_build_case_catalog.py` | Integration / reproducibility | Build case catalog within scientific orchestration. | 15 | 0 |
 | `tests/scripts/article/usgs/test_run_and_assemble.py` | Integration / reproducibility | Run and assemble within scientific orchestration. | 4 | 0 |
 | `tests/scripts/article/usgs/test_sources_and_prepare.py` | Extensive scientific | Sources and prepare within scientific orchestration. | 2 | 1 |
 | `tests/scripts/article/usgs/test_summarize_direct_900.py` | Integration / reproducibility | Summarize direct 900 within scientific orchestration. | 4 | 0 |

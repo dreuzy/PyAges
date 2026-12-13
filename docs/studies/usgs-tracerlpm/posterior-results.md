@@ -25,7 +25,35 @@ The staged campaign sampled 705 cases. Of these,
 | targeted ESS extension | 6 |
 | warm-restart tempered extension | 1 |
 
+## Staged recovery
+
+![Incremental recovery of the standard posterior cohort](figures/summary/mcmc_recovery.png)
+
+The left panel assigns every case to its final qualifying stage; the right panel resolves the 41-case targeted recovery contribution into disjoint campaign stages. {download}`Download the recovery source table <data/visualizations/mcmc_recovery.csv>`.
+
 ## Qualified-sample diagnostic envelope
+
+![R-hat and effective-sample-size distributions under the USGS and strict diagnostic gates](figures/summary/mcmc_diagnostics.png)
+
+All 705 cases pass the registered USGS 1.10/100/100 gates. The 1.01/300/300 result is shown separately as a stricter secondary diagnostic, not as a reclassification of the campaign. {download}`Download the diagnostics source table <data/visualizations/mcmc_diagnostics.csv>`.
+
+## Fit and identifiability
+
+![Synthesis of fit, convergence and posterior identifiability](figures/summary/posterior_identifiability.png)
+
+Low objective values, strict sampling diagnostics, and narrow or weakly correlated parameter intervals answer different questions. The warning guides in this figure are descriptive and are not qualification gates. {download}`Download the identifiability source table <data/visualizations/posterior_identifiability.csv>`.
+
+## Individual and derived uncertainty
+
+![Comparison of individual-parameter and derived RTD uncertainty](figures/summary/posterior_uncertainty.png)
+
+Derived mean, standard deviation, and RTD quantile intervals can remain informative even when individual model parameters are broad. Relative widths near a zero median require the absolute intervals in the complete catalogue. {download}`Download the uncertainty source table <data/visualizations/posterior_uncertainty.csv>`.
+
+## Recorded sampling-count proxies
+
+![Recorded samples per ensemble and retained draws by final stage](figures/summary/sampling_effort.png)
+
+These are reproducible count proxies, not wall-clock efficiency benchmarks: algorithms, temperatures, restarts, hardware, and retained fractions differ. {download}`Download the sampling-count source table <data/visualizations/sampling_effort.csv>`.
 
 | Diagnostic | Observed envelope |
 |---|---|

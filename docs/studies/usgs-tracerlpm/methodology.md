@@ -18,6 +18,10 @@ require explicit historical-compatibility conventions for deterministic
 replay. The 238 unavailable targets and 141 preparation exclusions remain
 recorded separately so that no denominator can silently change.
 
+![Model and tracer composition of the 900 evaluable inversions](figures/summary/population_composition.png)
+
+The two panels show the complete model-by-dimension and tracer-combination-by-dimension composition. Cell labels are exact counts; color is logarithmic only to keep rare combinations visible. {download}`Download the model table <data/visualizations/population_composition_lpm.csv>` and {download}`the tracer table <data/visualizations/population_composition_tracers.csv>`.
+
 The database citation is Jurgens et al. (2022),
 [doi:10.5066/P9W7T0DN](https://doi.org/10.5066/P9W7T0DN). The associated
 national interpretation is Jurgens et al. (2022),

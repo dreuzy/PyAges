@@ -27,6 +27,13 @@ from typing import Any, Iterable, Mapping
 
 import pandas as pd
 
+from scripts.article.usgs.site_visualizations import (
+    build_site_visualizations,
+    display_deterministic_classification,
+    display_exclusion_interpretation,
+    display_exclusion_label,
+)
+
 EXPECTED_DIRECT_CASES = 900
 EXPECTED_STANDARD_MCMC_CASES = 705
 EXPECTED_QUALIFIED_CASES = 705
@@ -870,6 +877,14 @@ def _index_markdown(
             "",
             "## Results at a glance",
             "",
+            "![Population flow from the USGS source rows to the evaluated and "
+            "documented populations](figures/summary/population_flow.png)",
+            "",
+            "The dashed transition is grouping rather than scientific attrition. "
+            "Every later branch is retained in the denominators and evidence "
+            "ledger. {download}`Download the population-flow source table "
+            "<data/visualizations/population_flow.csv>`.",
+            "",
             *_markdown_table(
                 ["Population", "Cases", "Meaning"],
                 [
@@ -933,6 +948,8 @@ def _index_markdown(
             "- {download}`Download the complete JSON Lines catalogue <data/case_catalog.jsonl>`.",
             "- {download}`Download the exclusion ledger <data/unavailable_cases_238.csv>`.",
             "- {download}`Download catalogue provenance and source hashes <data/catalog_metadata.json>`.",
+            "- {download}`Download the visualization provenance manifest "
+            "<data/visualization_manifest.json>`.",
             (
                 "- Selected objective figures cover "
                 + ", ".join(
@@ -998,6 +1015,17 @@ def _methodology_markdown() -> str:
             "require explicit historical-compatibility conventions for deterministic",
             "replay. The 238 unavailable targets and 141 preparation exclusions remain",
             "recorded separately so that no denominator can silently change.",
+            "",
+            "![Model and tracer composition of the 900 evaluable inversions]"
+            "(figures/summary/population_composition.png)",
+            "",
+            "The two panels show the complete model-by-dimension and "
+            "tracer-combination-by-dimension composition. Cell labels are exact "
+            "counts; color is logarithmic only to keep rare combinations visible. "
+            "{download}`Download the model table "
+            "<data/visualizations/population_composition_lpm.csv>` and "
+            "{download}`the tracer table "
+            "<data/visualizations/population_composition_tracers.csv>`.",
             "",
             "The database citation is Jurgens et al. (2022),",
             "[doi:10.5066/P9W7T0DN](https://doi.org/10.5066/P9W7T0DN). The associated",
@@ -1071,6 +1099,15 @@ def _deterministic_results_markdown(records: list[dict[str, Any]]) -> str:
             "inversions. The tables below summarize the population; the downloadable",
             "CSV and JSON Lines files retain every case-level value.",
             "",
+            "![Deterministic comparison across all evaluable cases]"
+            "(figures/summary/deterministic_comparison.png)",
+            "",
+            "Distances are normalized by the registered parameter ranges. "
+            "Boundary contact, objective improvement, and separation of the L1 "
+            "and chi-square optima are descriptive geometric evidence; none is a "
+            "software ranking. {download}`Download the figure source table "
+            "<data/visualizations/deterministic_comparison.csv>`.",
+            "",
             "## Parameter-space dimension",
             "",
             *_markdown_table(
@@ -1083,11 +1120,15 @@ def _deterministic_results_markdown(records: list[dict[str, Any]]) -> str:
             *_markdown_table(
                 ["Recorded classification", "Cases"],
                 _count_values(
-                    record["deterministic"]["classification"] for record in records
+                    display_deterministic_classification(
+                        record["deterministic"]["classification"]
+                    )
+                    for record in records
                 ),
             ),
             "",
-            "The evidence labels are retained verbatim from the frozen analysis.",
+            "The public labels above are scientific-English translations of the "
+            "frozen analysis classes; the original labels remain in the evidence files.",
             f"Boundary contact is recorded for {boundary_contacts} cases.",
             "",
             "## Coverage by study area",
@@ -1178,7 +1219,58 @@ def _posterior_results_markdown(
             _count_values(record["mcmc"]["stage"] for record in sampled),
         ),
         "",
+        "## Staged recovery",
+        "",
+        "![Incremental recovery of the standard posterior cohort]"
+        "(figures/summary/mcmc_recovery.png)",
+        "",
+        "The left panel assigns every case to its final qualifying stage; the "
+        "right panel resolves the 41-case targeted recovery contribution into "
+        "disjoint campaign stages. {download}`Download the recovery source table "
+        "<data/visualizations/mcmc_recovery.csv>`.",
+        "",
         "## Qualified-sample diagnostic envelope",
+        "",
+        "![R-hat and effective-sample-size distributions under the USGS and "
+        "strict diagnostic gates](figures/summary/mcmc_diagnostics.png)",
+        "",
+        "All 705 cases pass the registered USGS 1.10/100/100 gates. The "
+        "1.01/300/300 result is shown separately as a stricter secondary "
+        "diagnostic, not as a reclassification of the campaign. "
+        "{download}`Download the diagnostics source table "
+        "<data/visualizations/mcmc_diagnostics.csv>`.",
+        "",
+        "## Fit and identifiability",
+        "",
+        "![Synthesis of fit, convergence and posterior identifiability]"
+        "(figures/summary/posterior_identifiability.png)",
+        "",
+        "Low objective values, strict sampling diagnostics, and narrow or weakly "
+        "correlated parameter intervals answer different questions. The warning "
+        "guides in this figure are descriptive and are not qualification gates. "
+        "{download}`Download the identifiability source table "
+        "<data/visualizations/posterior_identifiability.csv>`.",
+        "",
+        "## Individual and derived uncertainty",
+        "",
+        "![Comparison of individual-parameter and derived RTD uncertainty]"
+        "(figures/summary/posterior_uncertainty.png)",
+        "",
+        "Derived mean, standard deviation, and RTD quantile intervals can remain "
+        "informative even when individual model parameters are broad. Relative "
+        "widths near a zero median require the absolute intervals in the complete "
+        "catalogue. {download}`Download the uncertainty source table "
+        "<data/visualizations/posterior_uncertainty.csv>`.",
+        "",
+        "## Recorded sampling-count proxies",
+        "",
+        "![Recorded samples per ensemble and retained draws by final stage]"
+        "(figures/summary/sampling_effort.png)",
+        "",
+        "These are reproducible count proxies, not wall-clock efficiency "
+        "benchmarks: algorithms, temperatures, restarts, hardware, and retained "
+        "fractions differ. {download}`Download the sampling-count source table "
+        "<data/visualizations/sampling_effort.csv>`.",
         "",
         *_markdown_table(
             ["Diagnostic", "Observed envelope"],
@@ -1348,7 +1440,7 @@ def _dimension_figure_explanation(dimension: int) -> list[str]:
             "Each figure evaluates the relative L1 objective on a 301 x 301 grid over the",
             "full registered parameter domain. From left to right, the panels show the full",
             "log-scaled surface, its low-objective region, an automatic zoom and a fine zoom",
-            "around the solutions. White points are cold-chain draws from the graphical",
+            "around the solutions. White points are target-temperature draws from the",
             "parallel-tempering reconstruction. Markers locate the published coordinates,",
             "the direct L1 and chi-square optima, the best tempered draw and its median.",
             "The numerical tables use the final selected chain set, including later ESS or",
@@ -1376,19 +1468,15 @@ def _dimension_figure_explanation(dimension: int) -> list[str]:
     ]
 
 
-def _interactive_3d_markup(key: str, payload: Mapping[str, Any]) -> list[str]:
-    """Return an accessible high-DPI canvas viewer with an inline data payload."""
-    serialized = json.dumps(
-        payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True
-    )
-    serialized = (
-        serialized.replace("&", "\\u0026")
-        .replace("<", "\\u003c")
-        .replace(">", "\\u003e")
-    )
+def _interactive_3d_markup(key: str, payload_url: str) -> list[str]:
+    """Return an accessible canvas viewer that lazy-loads its data payload."""
     safe_key = html.escape(key, quote=True)
+    safe_payload_url = html.escape(payload_url, quote=True)
     return [
-        f'<div class="pyages-usgs-3d" data-case="{safe_key}">',
+        (
+            f'<div class="pyages-usgs-3d" data-case="{safe_key}" '
+            f'data-payload-url="{safe_payload_url}" aria-busy="true">'
+        ),
         '  <div class="pyages-usgs-3d__toolbar">',
         '    <label>Scene <select data-usgs-3d-scene aria-label="Three-dimensional scene"></select></label>',
         '    <button type="button" data-usgs-3d-action="toggle">Pause rotation</button>',
@@ -1406,14 +1494,14 @@ def _interactive_3d_markup(key: str, payload: Mapping[str, Any]) -> list[str]:
         "    </div>",
         "  </div>",
         '  <p class="pyages-usgs-3d__axes" data-usgs-3d-axes></p>',
-        '  <p class="pyages-usgs-3d__note" data-usgs-3d-note></p>',
+        (
+            '  <p class="pyages-usgs-3d__note" data-usgs-3d-note>'
+            "Interactive data load when this view approaches the viewport.</p>"
+        ),
         (
             '  <p class="pyages-usgs-3d__help">Drag to rotate, use the mouse wheel '
             "or pinch to zoom. Automatic rotation pauses after manual interaction.</p>"
         ),
-        '  <script type="application/json" class="pyages-usgs-3d__data">',
-        serialized,
-        "  </script>",
         "</div>",
     ]
 
@@ -1499,7 +1587,7 @@ def _dimension_case_studies_markdown(
                 "and use the wheel or a pinch gesture to zoom. Rendering follows the screen",
                 "pixel density, so a selected scene remains sharp at full page width.",
                 "",
-                *_interactive_3d_markup(key, payload),
+                *_interactive_3d_markup(key, f"figures/{key}/{data}"),
                 "",
                 f"[Download the compact interactive data](figures/{key}/{data}).",
                 "",
@@ -1537,7 +1625,12 @@ def _dimension_case_studies_markdown(
                 *_markdown_table(
                     ["Quantity", "Value"],
                     [
-                        ["Deterministic geometry", deterministic["classification"]],
+                        [
+                            "Deterministic geometry",
+                            display_deterministic_classification(
+                                deterministic["classification"]
+                            ),
+                        ],
                         [
                             "Published relative L1",
                             f"{_fmt(deterministic['published_l1_percent'])}%",
@@ -1648,9 +1741,12 @@ def _excluded_markdown(unavailable: pd.DataFrame) -> str:
     reason_rows = []
     for label, group in unavailable.groupby("causal_label", sort=False):
         interpretations = sorted(
-            str(value) for value in group["causal_interpretation"].dropna().unique()
+            display_exclusion_interpretation(value)
+            for value in group["causal_interpretation"].dropna().unique()
         )
-        reason_rows.append([label, len(group), " ".join(interpretations)])
+        reason_rows.append(
+            [display_exclusion_label(label), len(group), " ".join(interpretations)]
+        )
     return "\n".join(
         [
             _GENERATED_NOTICE,
@@ -1660,6 +1756,15 @@ def _excluded_markdown(unavailable: pd.DataFrame) -> str:
             "The 238 entries below belong to the 1,138-reference source population",
             "but do not define individually evaluable inversion targets. Eligibility",
             "was decided before optimization and is not inferred from PyAges results.",
+            "",
+            "![Eligibility boundaries and unavailable-target strata]"
+            "(figures/summary/exclusions.png)",
+            "",
+            "The 141 preparation exclusions and the 238 unavailable individual "
+            "targets are different branches. The unavailable ledger is stratified "
+            "by reason, model family, fit type, and failing-tracer set in the "
+            "downloadable source table. {download}`Download the figure source table "
+            "<data/visualizations/exclusions.csv>`.",
             "",
             *_markdown_table(
                 ["Recorded reason", "Cases", "Interpretation"], reason_rows
@@ -1676,6 +1781,135 @@ def _excluded_markdown(unavailable: pd.DataFrame) -> str:
             "",
         ]
     )
+
+
+def _existing_showcase_figures(
+    output: Path,
+) -> dict[int, dict[str, list[str]]]:
+    """Validate and inventory the checked-in representative case figures."""
+    figures_by_dimension: dict[int, dict[str, list[str]]] = {}
+    missing: list[str] = []
+    for dimension, showcases in _SHOWCASE_CASES_BY_DIMENSION.items():
+        _, filenames = _SHOWCASE_FIGURE_SPECS[dimension]
+        figures: dict[str, list[str]] = {}
+        for key in showcases:
+            available = [
+                filename
+                for filename in filenames
+                if (output / "figures" / key / filename).is_file()
+            ]
+            figures[key] = available
+            missing.extend(
+                f"{key}/{filename}"
+                for filename in filenames
+                if filename not in available
+            )
+        figures_by_dimension[dimension] = figures
+    if missing:
+        raise FileNotFoundError(
+            "Missing checked-in representative objective figures: "
+            + ", ".join(sorted(missing))
+        )
+    return figures_by_dimension
+
+
+def _write_reader_pages(
+    *,
+    output: Path,
+    records: list[dict[str, Any]],
+    unavailable: pd.DataFrame,
+    generated_on: str,
+    figures_by_dimension: Mapping[int, Mapping[str, list[str]]],
+    interactive_3d_payloads: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Write the nine generated reader-facing Markdown pages."""
+    total_figures = sum(len(figures) for figures in figures_by_dimension.values())
+    (output / "index.md").write_text(
+        _index_markdown(
+            records,
+            generated_on,
+            total_figures,
+            len(unavailable),
+            {
+                dimension: len(figures)
+                for dimension, figures in figures_by_dimension.items()
+            },
+        ),
+        encoding="utf-8",
+    )
+    (output / "methodology.md").write_text(_methodology_markdown(), encoding="utf-8")
+    (output / "deterministic-results.md").write_text(
+        _deterministic_results_markdown(records), encoding="utf-8"
+    )
+    (output / "posterior-results.md").write_text(
+        _posterior_results_markdown(records, figures_by_dimension), encoding="utf-8"
+    )
+    (output / "case-studies.md").write_text(
+        _case_studies_index_markdown(figures_by_dimension), encoding="utf-8"
+    )
+    for dimension, figures in figures_by_dimension.items():
+        (output / f"case-studies-{dimension}d.md").write_text(
+            _dimension_case_studies_markdown(
+                records,
+                figures,
+                dimension,
+                interactive_3d_payloads if dimension == 3 else None,
+            ),
+            encoding="utf-8",
+        )
+    (output / "excluded.md").write_text(
+        _excluded_markdown(unavailable), encoding="utf-8"
+    )
+
+
+def refresh_existing_catalog(output: Path) -> dict[str, Any]:
+    """Refresh figures and pages from the checked-in frozen evidence catalogue.
+
+    This path performs no model evaluation, optimization, or sampling.  It exists
+    so documentation-only changes can be reproduced without campaign chain roots.
+    """
+    output = output.resolve()
+    metadata_path = output / "data" / "catalog_metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    records = [
+        json.loads(line)
+        for line in (output / "data" / "case_catalog.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip()
+    ]
+    unavailable = pd.read_csv(output / "data" / "unavailable_cases_238.csv")
+    figures_by_dimension = _existing_showcase_figures(output)
+    interactive_3d_payloads = _load_interactive_payloads(
+        output, figures_by_dimension[3]
+    )
+    metadata["counts"]["aggregate_summary_figures"] = 9
+    metadata_path.write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    manifest = build_site_visualizations(
+        records=records,
+        unavailable=unavailable,
+        output=output,
+        generated_on=str(metadata["generated_on"]),
+    )
+    _write_reader_pages(
+        output=output,
+        records=records,
+        unavailable=unavailable,
+        generated_on=str(metadata["generated_on"]),
+        figures_by_dimension=figures_by_dimension,
+        interactive_3d_payloads=interactive_3d_payloads,
+    )
+    return {
+        "records": len(records),
+        "unavailable": len(unavailable),
+        "aggregate_figures": len(manifest["figures"]),
+        "representative_cases": sum(
+            len(figures) for figures in figures_by_dimension.values()
+        ),
+    }
 
 
 def build_catalog(  # noqa: C901
@@ -1807,6 +2041,7 @@ def build_catalog(  # noqa: C901
             "historical_compatibility_without_standard_mcmc": len(records)
             - len(sources),
             "summary_figure_cases": total_figures,
+            "aggregate_summary_figures": 9,
             "summary_figure_cases_by_dimension": {
                 str(dimension): len(figures)
                 for dimension, figures in figures_by_dimension.items()
@@ -1854,41 +2089,19 @@ def build_catalog(  # noqa: C901
         json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    (output / "index.md").write_text(
-        _index_markdown(
-            records,
-            generated_on,
-            total_figures,
-            len(unavailable),
-            {
-                dimension: len(figures)
-                for dimension, figures in figures_by_dimension.items()
-            },
-        ),
-        encoding="utf-8",
+    build_site_visualizations(
+        records=records,
+        unavailable=public_unavailable,
+        output=output,
+        generated_on=generated_on,
     )
-    (output / "methodology.md").write_text(_methodology_markdown(), encoding="utf-8")
-    (output / "deterministic-results.md").write_text(
-        _deterministic_results_markdown(records), encoding="utf-8"
-    )
-    (output / "posterior-results.md").write_text(
-        _posterior_results_markdown(records, figures_by_dimension), encoding="utf-8"
-    )
-    (output / "case-studies.md").write_text(
-        _case_studies_index_markdown(figures_by_dimension), encoding="utf-8"
-    )
-    for dimension, figures in figures_by_dimension.items():
-        (output / f"case-studies-{dimension}d.md").write_text(
-            _dimension_case_studies_markdown(
-                records,
-                figures,
-                dimension,
-                interactive_3d_payloads if dimension == 3 else None,
-            ),
-            encoding="utf-8",
-        )
-    (output / "excluded.md").write_text(
-        _excluded_markdown(public_unavailable), encoding="utf-8"
+    _write_reader_pages(
+        output=output,
+        records=records,
+        unavailable=public_unavailable,
+        generated_on=generated_on,
+        figures_by_dimension=figures_by_dimension,
+        interactive_3d_payloads=interactive_3d_payloads,
     )
     return metadata
 

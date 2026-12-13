@@ -6,10 +6,14 @@ The 238 entries below belong to the 1,138-reference source population
 but do not define individually evaluable inversion targets. Eligibility
 was decided before optimization and is not inferred from PyAges results.
 
+![Eligibility boundaries and unavailable-target strata](figures/summary/exclusions.png)
+
+The 141 preparation exclusions and the 238 unavailable individual targets are different branches. The unavailable ledger is stratified by reason, model family, fit type, and failing-tracer set in the downloadable source table. {download}`Download the figure source table <data/visualizations/exclusions.csv>`.
+
 | Recorded reason | Cases | Interpretation |
 |---|---|---|
-| Référence composite non rejouable | 202 | La ligne publiée résume N>1 résultats; elle n'est pas un forward unique. |
-| Cible d'archive non auto-cohérente | 36 | Après les corrections forward, les concentrations, le χ² ou le traceur dominant archivés ne définissent pas une cible auto-cohérente. |
+| Non-replayable composite reference | 202 | The published row summarizes more than one result and therefore does not define one forward calculation. |
+| Internally inconsistent archive target | 36 | After the forward-model corrections, the archived concentrations, chi-square value, or dominant tracer do not define an internally consistent target. |
 
 ## Published fit types
 

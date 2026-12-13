@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 
 import pandas as pd
@@ -268,7 +269,7 @@ def test_copy_figures_keeps_only_reader_facing_surface(tmp_path) -> None:
     assert not stale.exists()
 
 
-def test_interactive_3d_payload_is_validated_and_embedded(tmp_path) -> None:
+def test_interactive_3d_payload_is_validated_and_lazy_loaded(tmp_path) -> None:
     output = tmp_path / "output"
     path = output / "figures" / "CASE-3D" / "objective_views_3d.json"
     path.parent.mkdir(parents=True)
@@ -283,11 +284,74 @@ def test_interactive_3d_payload_is_validated_and_embedded(tmp_path) -> None:
     loaded = _load_interactive_payloads(
         output, {"CASE-3D": ["objective_views_3d.json"]}
     )
-    markup = "\n".join(_interactive_3d_markup("CASE-3D", loaded["CASE-3D"]))
+    assert loaded["CASE-3D"] == payload
+    markup = "\n".join(
+        _interactive_3d_markup("CASE-3D", "figures/CASE-3D/objective_views_3d.json")
+    )
 
     assert 'class="pyages-usgs-3d"' in markup
-    assert 'type="application/json"' in markup
-    assert '"case_key":"CASE-3D"' in markup
+    assert 'data-payload-url="figures/CASE-3D/objective_views_3d.json"' in markup
+    assert 'aria-busy="true"' in markup
+    assert 'type="application/json"' not in markup
+    assert '"case_key":"CASE-3D"' not in markup
+
+
+def test_checked_in_visualization_contract_is_complete_and_english() -> None:
+    manifest_path = DEFAULT_CATALOG / "data" / "visualization_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    assert manifest["schema_version"] == 1
+    assert len(manifest["figures"]) == 9
+    assert len(manifest["generators"]) == 4
+    assert len(manifest["representative_assets"]) == 27
+    for artifact in manifest["figures"]:
+        figure_path = DEFAULT_CATALOG / artifact["path"]
+        assert figure_path.is_file()
+        assert (
+            hashlib.sha256(figure_path.read_bytes()).hexdigest().upper()
+            == artifact["sha256"]
+        )
+        assert artifact["source_tables"]
+        for source in artifact["source_tables"]:
+            source_path = DEFAULT_CATALOG / source["path"]
+            assert source_path.is_file()
+            assert (
+                hashlib.sha256(source_path.read_bytes()).hexdigest().upper()
+                == source["sha256"]
+            )
+    for artifact in manifest["representative_assets"]:
+        asset_path = DEFAULT_CATALOG / artifact["path"]
+        assert asset_path.is_file()
+        assert (
+            hashlib.sha256(asset_path.read_bytes()).hexdigest().upper()
+            == artifact["sha256"]
+        )
+    repository_root = DEFAULT_CATALOG.parents[2]
+    for artifact in manifest["generators"]:
+        generator_path = repository_root / artifact["path"]
+        assert generator_path.is_file()
+        assert (
+            hashlib.sha256(generator_path.read_bytes()).hexdigest().upper()
+            == artifact["sha256"]
+        )
+    for name, expected in manifest["catalogue_inputs"].items():
+        input_path = DEFAULT_CATALOG / "data" / name
+        assert input_path.is_file()
+        assert hashlib.sha256(input_path.read_bytes()).hexdigest().upper() == expected
+
+    pages = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted(DEFAULT_CATALOG.glob("*.md"))
+    )
+    for french_label in (
+        "point publié proche du minimum commun",
+        "déplacement surtout porté",
+        "Référence composite non rejouable",
+        "Cible d'archive non auto-cohérente",
+    ):
+        assert french_label not in pages
+    assert 'type="application/json"' not in pages
+    assert "data-payload-url=" in pages
 
 
 def test_case_study_combines_context_solutions_draws_and_conclusion() -> None:

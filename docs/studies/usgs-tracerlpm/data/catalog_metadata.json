@@ -1,5 +1,6 @@
 {
   "counts": {
+    "aggregate_summary_figures": 9,
     "deterministic_cases": 900,
     "historical_compatibility_without_standard_mcmc": 195,
     "missing_final_chain_sets": 0,

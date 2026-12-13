@@ -41,7 +41,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 0.71038% |
 | Relative L1 at direct L1 optimum | 0.63841% |
 | Relative L1 at direct chi-square optimum | 0.63854% |
@@ -72,7 +72,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | déplacement surtout porté par la L1 |
+| Deterministic geometry | shift primarily driven by L1 |
 | Published relative L1 | 91.36226% |
 | Relative L1 at direct L1 optimum | 47.69129% |
 | Relative L1 at direct chi-square optimum | 91.02076% |
@@ -103,7 +103,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 0.00238% |
 | Relative L1 at direct L1 optimum | 6.4303e-10% |
 | Relative L1 at direct chi-square optimum | 9.4344e-09% |
@@ -134,7 +134,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | déplacement surtout porté par la L1 |
+| Deterministic geometry | shift primarily driven by L1 |
 | Published relative L1 | 16.66977% |
 | Relative L1 at direct L1 optimum | 16.01488% |
 | Relative L1 at direct chi-square optimum | 16.72314% |
@@ -165,7 +165,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 7.42183% |
 | Relative L1 at direct L1 optimum | 6.30856% |
 | Relative L1 at direct chi-square optimum | 6.9172% |

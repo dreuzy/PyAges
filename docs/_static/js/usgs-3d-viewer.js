@@ -88,6 +88,7 @@
       );
       this.intersectionObserver.observe(root);
       this.updateScene();
+      root.removeAttribute("aria-busy");
       root.classList.add("pyages-usgs-3d--ready");
     }
 
@@ -468,19 +469,66 @@
     }
   }
 
-  function initialize() {
-    document.querySelectorAll(".pyages-usgs-3d").forEach((root) => {
-      try {
-        const data = root.querySelector(".pyages-usgs-3d__data");
-        const payload = JSON.parse(data.textContent);
-        new Usgs3dViewer(root, payload);
-      } catch (error) {
-        root.classList.add("pyages-usgs-3d--error");
-        const note = root.querySelector("[data-usgs-3d-note]");
-        if (note) note.textContent = "The interactive view could not be initialized; use the static plate below.";
-        console.error("Unable to initialize the PyAges USGS 3D viewer", error);
+  function markError(root, error) {
+    root.removeAttribute("aria-busy");
+    root.classList.add("pyages-usgs-3d--error");
+    const note = root.querySelector("[data-usgs-3d-note]");
+    if (note) {
+      note.textContent =
+        "The interactive view could not be initialized; use the static plate below.";
+    }
+    console.error("Unable to initialize the PyAges USGS 3D viewer", error);
+  }
+
+  async function loadViewer(root) {
+    if (root.dataset.loading === "true" || root.dataset.loaded === "true") return;
+    root.dataset.loading = "true";
+    try {
+      const download = root.parentElement?.querySelector(
+        'a[download][href$="objective_views_3d.json"]',
+      );
+      const payloadUrl = download?.href || root.dataset.payloadUrl;
+      const response = await fetch(payloadUrl, {
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        throw new Error(`Interactive data request failed (${response.status})`);
       }
-    });
+      const payload = await response.json();
+      if (
+        payload.format_version !== 1 ||
+        payload.case_key !== root.dataset.case ||
+        !Array.isArray(payload.scenes) ||
+        payload.scenes.length !== 4
+      ) {
+        throw new Error("Unsupported interactive data payload");
+      }
+      new Usgs3dViewer(root, payload);
+      root.dataset.loaded = "true";
+    } catch (error) {
+      markError(root, error);
+    } finally {
+      delete root.dataset.loading;
+    }
+  }
+
+  function initialize() {
+    const roots = [...document.querySelectorAll(".pyages-usgs-3d")];
+    if (!("IntersectionObserver" in window)) {
+      roots.forEach((root) => loadViewer(root));
+      return;
+    }
+    const loader = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          loader.unobserve(entry.target);
+          loadViewer(entry.target);
+        });
+      },
+      { rootMargin: "700px 0px" },
+    );
+    roots.forEach((root) => loader.observe(root));
   }
 
   if (document.readyState === "loading") {

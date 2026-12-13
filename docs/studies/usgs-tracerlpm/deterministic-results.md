@@ -6,6 +6,10 @@ The deterministic evidence contains 900 individually evaluable
 inversions. The tables below summarize the population; the downloadable
 CSV and JSON Lines files retain every case-level value.
 
+![Deterministic comparison across all evaluable cases](figures/summary/deterministic_comparison.png)
+
+Distances are normalized by the registered parameter ranges. Boundary contact, objective improvement, and separation of the L1 and chi-square optima are descriptive geometric evidence; none is a software ranking. {download}`Download the figure source table <data/visualizations/deterministic_comparison.csv>`.
+
 ## Parameter-space dimension
 
 | Free parameters | Cases |
@@ -19,15 +23,15 @@ CSV and JSON Lines files retain every case-level value.
 
 | Recorded classification | Cases |
 |---|---|
-| point publié proche du minimum commun | 739 |
-| déplacement surtout porté par la L1 | 70 |
-| minima L1 et χ² distincts | 24 |
-| minimum commun, déplacement modéré | 22 |
-| minimum commun, déplacement important | 21 |
-| déplacement surtout porté par le χ² | 17 |
-| dépendance modérée à la fonction objectif | 7 |
+| published point near a common minimum | 739 |
+| shift primarily driven by L1 | 70 |
+| distinct L1 and chi-square minima | 24 |
+| common minimum with a moderate shift | 22 |
+| common minimum with a large shift | 21 |
+| shift primarily driven by chi-square | 17 |
+| moderate objective-function dependence | 7 |
 
-The evidence labels are retained verbatim from the frozen analysis.
+The public labels above are scientific-English translations of the frozen analysis classes; the original labels remain in the evidence files.
 Boundary contact is recorded for 168 cases.
 
 ## Coverage by study area

@@ -13,9 +13,8 @@ Each figure evaluates the relative L1 objective on a 301 x 301 grid over the
 full registered parameter domain. From left to right, the panels show the full
 log-scaled surface, its low-objective region, an automatic zoom and a fine zoom
 around the solutions. White points are target-temperature draws from the
-graphical parallel-tempering reconstruction. Markers locate the published coordinates,
-the direct L1 and chi-square optima, the best target-temperature draw and the
-target-temperature posterior median.
+parallel-tempering reconstruction. Markers locate the published coordinates,
+the direct L1 and chi-square optima, the best tempered draw and its median.
 The numerical tables use the final selected chain set, including later ESS or
 priority extensions where applicable; they supersede the illustrative cloud
 for final diagnostics and intervals.
@@ -48,7 +47,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 5.49306% |
 | Relative L1 at direct L1 optimum | 2.63605% |
 | Relative L1 at direct chi-square optimum | 2.9107% |
@@ -80,7 +79,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 4.95792% |
 | Relative L1 at direct L1 optimum | 1.23542% |
 | Relative L1 at direct chi-square optimum | 1.39175% |
@@ -112,7 +111,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 2.63347% |
 | Relative L1 at direct L1 optimum | 1.06616% |
 | Relative L1 at direct chi-square optimum | 1.11024% |
@@ -144,7 +143,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 3.34738% |
 | Relative L1 at direct L1 optimum | 5.7506e-08% |
 | Relative L1 at direct chi-square optimum | 7.1924e-07% |
@@ -176,7 +175,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 1.49785% |
 | Relative L1 at direct L1 optimum | 0.02858% |
 | Relative L1 at direct chi-square optimum | 1.3334e-07% |
@@ -208,7 +207,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 0.31112% |
 | Relative L1 at direct L1 optimum | 4.7686e-14% |
 | Relative L1 at direct chi-square optimum | 9.8948e-13% |
@@ -240,7 +239,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 0.04478% |
 | Relative L1 at direct L1 optimum | 0.03249% |
 | Relative L1 at direct chi-square optimum | 0.00123% |
@@ -272,7 +271,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | minimum commun, déplacement modéré |
+| Deterministic geometry | common minimum with a moderate shift |
 | Published relative L1 | 1.97989% |
 | Relative L1 at direct L1 optimum | 2.0306e-06% |
 | Relative L1 at direct chi-square optimum | 2.6616e-12% |
@@ -304,7 +303,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 3.40056% |
 | Relative L1 at direct L1 optimum | 1.32272% |
 | Relative L1 at direct chi-square optimum | 0.47249% |
@@ -336,7 +335,7 @@ curve or surface represents relative L1.
 
 | Quantity | Value |
 |---|---|
-| Deterministic geometry | point publié proche du minimum commun |
+| Deterministic geometry | published point near a common minimum |
 | Published relative L1 | 6.13983% |
 | Relative L1 at direct L1 optimum | 0.43669% |
 | Relative L1 at direct chi-square optimum | 0.41395% |

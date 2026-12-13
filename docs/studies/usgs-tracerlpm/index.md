@@ -45,6 +45,10 @@ versioned reproduction archive rather than in Read the Docs.
 
 ## Results at a glance
 
+![Population flow from the USGS source rows to the evaluated and documented populations](figures/summary/population_flow.png)
+
+The dashed transition is grouping rather than scientific attrition. Every later branch is retained in the denominators and evidence ledger. {download}`Download the population-flow source table <data/visualizations/population_flow.csv>`.
+
 | Population | Cases | Meaning |
 |---|---|---|
 | Individually evaluable deterministic cases | 900 | Complete L1 and chi-square comparison |
@@ -75,6 +79,7 @@ low-objective region but contain too few effectively independent draws.
 - {download}`Download the complete JSON Lines catalogue <data/case_catalog.jsonl>`.
 - {download}`Download the exclusion ledger <data/unavailable_cases_238.csv>`.
 - {download}`Download catalogue provenance and source hashes <data/catalog_metadata.json>`.
+- {download}`Download the visualization provenance manifest <data/visualization_manifest.json>`.
 - Selected objective figures cover 5 cases in 1D, 10 cases in 2D, 4 cases in 3D.
 
 ## Interpretation boundary

@@ -1,0 +1,237 @@
+{
+  "catalogue_inputs": {
+    "case_catalog.jsonl": "DB3511E5CB3AE5F3CFAD1A100EB7D71CBC5118CCFF2D329725EFF7BD3942FE40",
+    "catalog_metadata.json": "8E0DF4D3A3BED7106602F6987253AB3E672A89F0A34B1CDB6F675B5B04536F03",
+    "unavailable_cases_238.csv": "4D0E6F8C4B3760474B3F57A4FBFE160F02A06814BBD795E4FA69660E6EA1A166"
+  },
+  "figures": [
+    {
+      "path": "figures/summary/population_flow.png",
+      "sha256": "904FA173C9F95AAF2F81FD249759CD784201C7CB8BFFF633560063F19C48C21A",
+      "source_tables": [
+        {
+          "path": "data/visualizations/population_flow.csv",
+          "sha256": "D1606D7F82E2A066DC7B525BA343DEC9A7C51460285BD3F45479946387B87A87"
+        }
+      ]
+    },
+    {
+      "path": "figures/summary/population_composition.png",
+      "sha256": "4E888893460787BB75352F9B6A52C2E32A1358F468C3268AD4252E067B21154F",
+      "source_tables": [
+        {
+          "path": "data/visualizations/population_composition_lpm.csv",
+          "sha256": "EBB3B7D69D60502E17A180D4CE9B9CF5206F06FD7A80D753407A37CE41D8D4D1"
+        },
+        {
+          "path": "data/visualizations/population_composition_tracers.csv",
+          "sha256": "3C6A172F4EF8F267BA57BC351A3313C40FFDA0DE4EE54E49E568D99C448E3E4F"
+        }
+      ]
+    },
+    {
+      "path": "figures/summary/deterministic_comparison.png",
+      "sha256": "25D8F13D1418A1420C73087E4904795428518A4CC8634090ED60CB91BA66082D",
+      "source_tables": [
+        {
+          "path": "data/visualizations/deterministic_comparison.csv",
+          "sha256": "AD307E39F93C536247E01CDD5AAC32330787C3340E4DE83995702163B4E2DE06"
+        }
+      ]
+    },
+    {
+      "path": "figures/summary/mcmc_recovery.png",
+      "sha256": "0CF478D2587D0A0445F93D38CD2C04FA43AD27B2859D677B863D3864FF799208",
+      "source_tables": [
+        {
+          "path": "data/visualizations/mcmc_recovery.csv",
+          "sha256": "8B5F9B620C930728214B291FE044D832ECF3A30A3A41083BCE7C9AF663556878"
+        }
+      ]
+    },
+    {
+      "path": "figures/summary/mcmc_diagnostics.png",
+      "sha256": "BD79ABB690677D4699BBBF10B2A5035CD8580876B8A9AD19DBB815A609414218",
+      "source_tables": [
+        {
+          "path": "data/visualizations/mcmc_diagnostics.csv",
+          "sha256": "B1DC4D77EBB58ED6216D121FEB3025BCC3E15A38B8FAA925076A8663EFE6F588"
+        }
+      ]
+    },
+    {
+      "path": "figures/summary/posterior_identifiability.png",
+      "sha256": "CEA05EE99699298511DE70AFD5C0850B61D5ED062F00C22E78275F8469293B87",
+      "source_tables": [
+        {
+          "path": "data/visualizations/posterior_identifiability.csv",
+          "sha256": "FCC6DE510F3B88414963790759458BCDC00BBA58080706336F82E96D7324A8B9"
+        }
+      ]
+    },
+    {
+      "path": "figures/summary/posterior_uncertainty.png",
+      "sha256": "578BBB79580117BF91DB2C12FA1C346F3652DF4C3EBB2059C4F21CBCBEB85186",
+      "source_tables": [
+        {
+          "path": "data/visualizations/posterior_uncertainty.csv",
+          "sha256": "B03D529751EF4DF3ACAF193E49E10530C6046230AC69D3F701831B19530EA139"
+        }
+      ]
+    },
+    {
+      "path": "figures/summary/sampling_effort.png",
+      "sha256": "27663766EB40B700FB63489F888E4A87119808F76B6F368C1C364BE0AF38183C",
+      "source_tables": [
+        {
+          "path": "data/visualizations/sampling_effort.csv",
+          "sha256": "F531296D5C16A3682433F83B8094CA49840794F93075E76F0273BD2B7B113DAC"
+        }
+      ]
+    },
+    {
+      "path": "figures/summary/exclusions.png",
+      "sha256": "7344C2773CB07A37207FD142DAF3E3C0EAE76E08C401F464986BCC16D1A3E308",
+      "source_tables": [
+        {
+          "path": "data/visualizations/exclusions.csv",
+          "sha256": "D607BBBE290E490DF27E029EB0CFE9ECA09C734AB5BEE89E782A3E5BCF4ECA1A"
+        }
+      ]
+    }
+  ],
+  "generated_on": "2026-12-09",
+  "generator": {
+    "path": "scripts/article/usgs/site_visualizations.py",
+    "sha256": "3124F818A11F49F56798E508C7C475AA59711DED7A377ED900C269D2F5EC0420"
+  },
+  "generators": [
+    {
+      "path": "scripts/article/usgs/site_visualizations.py",
+      "sha256": "3124F818A11F49F56798E508C7C475AA59711DED7A377ED900C269D2F5EC0420"
+    },
+    {
+      "path": "scripts/article/usgs/build_case_catalog.py",
+      "sha256": "686EBAFF4282E8DFDEEDD39F3EA0888F3201792873C25D755671A92F57849569"
+    },
+    {
+      "path": "scripts/qualification/reconstruct_usgs_objective_surfaces.py",
+      "sha256": "829568408ED37D47D1569F7D7DDCE0C5FC02DFE54023DD1CB94C9C68ED0C374D"
+    },
+    {
+      "path": "scripts/qualification/reconstruct_usgs_dimension_examples.py",
+      "sha256": "ED40FC077967882934CA97CCB01C7C6AE21B98B37184D06BD215B5BC2A6EFE9D"
+    }
+  ],
+  "representative_assets": [
+    {
+      "path": "figures/BISCPAS1-01__L2/objective_surface_full.png",
+      "sha256": "3FBF2FF09A2F76EDF6D8E89450F7D8B3B1801E03AF82567C4E5B02CF136FCE5F"
+    },
+    {
+      "path": "figures/BISCPAS1-07__L7/objective_surface_full.png",
+      "sha256": "D4082FF6BF14924075E6FEBA07CA2F7C1DE11871131F4821EAAE60802EB478D7"
+    },
+    {
+      "path": "figures/BISCPAS1-31__L31/objective_surface_full.png",
+      "sha256": "D49FD672C6D3A11AC95369B874FCBBC93CE96719D5DB2FD52A587623F55784E7"
+    },
+    {
+      "path": "figures/BNRCPAS1-19__L49/objective_profile_1d.png",
+      "sha256": "8025231260A79D54BDC7E4F5555C0AE3B76E5872844E6F338CD35E0E39D1422F"
+    },
+    {
+      "path": "figures/BNRFPAS1-12__L930/objective_profile_1d.png",
+      "sha256": "FFB9C858295C01C95D89E62C55D7F6F37D6D541205BED045558E1EA5F98EB5F3"
+    },
+    {
+      "path": "figures/CLOWPAS1-43__L309/objective_surface_full.png",
+      "sha256": "61F95AE334A0C15D64C06CD8F71A601CF297FCA4E4F8AFE830C8FE312E9E3D48"
+    },
+    {
+      "path": "figures/CLOWPAS1-59__L321/objective_surface_full.png",
+      "sha256": "113BDC864B75EDFA343ED0F336FF64C6C9C2BEC4801193D9463E63AF3F8C072B"
+    },
+    {
+      "path": "figures/CLPTPAS1-59__L549/objective_surface_full.png",
+      "sha256": "C8C63718C03DC00D655C39F589D2B04092E4B235F26B1895853A223E5144C820"
+    },
+    {
+      "path": "figures/CVALPAS1-17__L1072/objective_surface_full.png",
+      "sha256": "9FB481852BA0D68EA2B60FF7EE5B32ADEFD5E39E5919921398A244ABFA9F3F0F"
+    },
+    {
+      "path": "figures/GLACPAS1-23__L714/objective_profile_1d.png",
+      "sha256": "200F388CDA6374075B835C4DB34DD4B7AB7933F8385E63976F8E0C43AEE52423"
+    },
+    {
+      "path": "figures/GLACPAS1-52__L686/objective_surface_full.png",
+      "sha256": "AAAD257C91A50CBA25D5A3D6670C0F5BCDB345DEF6880B3AD4567DED23F123CE"
+    },
+    {
+      "path": "figures/GLACPAS1-64__L705/objective_slices_3d.png",
+      "sha256": "71F5F91E726791306773651E609C424BC588FC4C9534FF00BE187ACFBB8E2532"
+    },
+    {
+      "path": "figures/GLACPAS1-64__L705/objective_views_3d.json",
+      "sha256": "F66D146DE686FEBE4746672423315DCB9FDCF24BABA54583F65655216C3BD48C"
+    },
+    {
+      "path": "figures/GLACPAS1-64__L705/objective_views_3d.png",
+      "sha256": "AE318D3EE166466F5D1B4946D528AC38AE29CFADBD035202B9EB3D4BD9AD8586"
+    },
+    {
+      "path": "figures/GLACPAS1-68__L693/objective_slices_3d.png",
+      "sha256": "FE47043B68E10482955C5EFEF1D8EFE32CAA4CBFCC2EC5248F9C6612CAB5B96F"
+    },
+    {
+      "path": "figures/GLACPAS1-68__L693/objective_views_3d.json",
+      "sha256": "69538F9D3A6DE483B5AFCF8F8536DC5432BF0CD5C975F2F80CCF52B68D48FDEC"
+    },
+    {
+      "path": "figures/GLACPAS1-68__L693/objective_views_3d.png",
+      "sha256": "54359EDE3EC3EB09E5C752CEF645B32292459744B0BB7FDB3C120406FDBDDEEE"
+    },
+    {
+      "path": "figures/GLACPAS1-69__L675/objective_profile_1d.png",
+      "sha256": "E80DFD39B4F8809BD1A1293000CCAEC68BCBF2058FB4AA2E4202BD703B9DBAA3"
+    },
+    {
+      "path": "figures/HPAQPAS1-74__L1164/objective_surface_full.png",
+      "sha256": "A699DE4276A0D2E55BAE920706964B670B26180B284E821735BB8C8E8113A131"
+    },
+    {
+      "path": "figures/METXPAS1-42__L324/objective_profile_1d.png",
+      "sha256": "4149AE3F4DB11DDBD33BC9E2157B9C48FC74CACC7CC562573179BA936F4B4618"
+    },
+    {
+      "path": "figures/METXPAS1-47__L325/objective_slices_3d.png",
+      "sha256": "741F6293DDB87630C708F3CBD504D9AB5729A9479D0F0BD83E5F9D2DADF2B4DF"
+    },
+    {
+      "path": "figures/METXPAS1-47__L325/objective_views_3d.json",
+      "sha256": "83C2BB0FF823F367749DF6F6331D285C16D34DEBF107FBE3E98B8555E4793D23"
+    },
+    {
+      "path": "figures/METXPAS1-47__L325/objective_views_3d.png",
+      "sha256": "C53437192130D3E5B8428F86551514A8F82A77F748BDB2FEFD0CC4FDB797F5B8"
+    },
+    {
+      "path": "figures/OZRKPAS1-21__L164/objective_surface_full.png",
+      "sha256": "15520543B6413D0179C7E0BBD56DF4B7D3423D68E59A88AC01D9B71678DB4B06"
+    },
+    {
+      "path": "figures/OZRKPAS1-47__L158/objective_slices_3d.png",
+      "sha256": "8E8331073C4848E41B27FFF8ADAC297F9BD5AA542AFE39DEEDE7ACC1B619D04F"
+    },
+    {
+      "path": "figures/OZRKPAS1-47__L158/objective_views_3d.json",
+      "sha256": "5B563497082A2591D5780840FDD6CD18FC35752D86E337EC9884B4A6EA91006F"
+    },
+    {
+      "path": "figures/OZRKPAS1-47__L158/objective_views_3d.png",
+      "sha256": "52D210DCECE8420A94935B9B42CB3CACCCDC08B4F56D3F3FC3B50ABEB7F3316B"
+    }
+  ],
+  "schema_version": 1
+}

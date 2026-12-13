@@ -253,6 +253,18 @@ cases and 705 standard posterior cases, all qualified after the registered
 targeted extensions. A changed scientific campaign must update these registered
 expectations and the manuscript together.
 
+Reader-facing aggregate figures and Markdown can be refreshed from the frozen,
+checked-in catalogue without access to the raw campaign chains:
+
+```console
+python -m scripts.article.usgs.refresh_site \
+  --output docs/studies/usgs-tracerlpm
+```
+
+This documentation-only path does not execute a forward model, optimizer or
+sampler. It rewrites the nine aggregate figures, their machine-readable source
+tables, the reader pages and the visualization provenance manifest.
+
 The repository copy is checked without external raw chains by:
 
 ```console

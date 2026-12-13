@@ -425,7 +425,8 @@ def _draw_surface(
         x_values, y_values, points, names, cold_samples
     )
     low_cap = max(lower * 1.01, float(np.percentile(finite, 10.0)))
-    figure, axes = plt.subplots(1, 4, figsize=(24.0, 5.4), constrained_layout=True)
+    figure, axes_grid = plt.subplots(2, 2, figsize=(12.2, 9.3), constrained_layout=True)
+    axes = list(axes_grid.flat)
     full = axes[0].pcolormesh(
         x_values,
         y_values,
@@ -775,6 +776,39 @@ def reconstruct_case(task: Mapping[str, Any]) -> dict[str, Any]:
     return metadata
 
 
+def redraw_cached_case(*, campaign: Path, output: Path, key: str) -> Path:
+    """Redraw one completed surface exclusively from its cached grid and chains.
+
+    This documentation maintenance path does not build a forward problem or
+    evaluate any new objective-grid node.
+    """
+    case_output = output / key
+    metadata = _read_json(case_output / "surface_metadata.json")
+    grid_path = case_output / "objective_surface_grid.npz"
+    with np.load(grid_path) as archive:
+        x_values = np.array(archive["x"], copy=True)
+        y_values = np.array(archive["y"], copy=True)
+        values = np.array(archive["objective_relative_l1_percent"], copy=True)
+    names = [str(value) for value in metadata["parameter_names"]]
+    result = _read_json(campaign / "cases" / key / "result.json")
+    points, cold_samples = _tempered_points(campaign, key, names, result)
+    direct_points = cast(dict[str, dict[str, float]], metadata["direct_points"])
+    points.update(direct_points)
+    destination = case_output / "objective_surface_full.png"
+    _draw_surface(
+        destination,
+        key,
+        result,
+        names,
+        x_values,
+        y_values,
+        values,
+        points,
+        cold_samples,
+    )
+    return destination
+
+
 def _summary_frame(rows: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
     def direct_score(row: Mapping[str, Any], prefix: str) -> float:
         scores = cast(Mapping[str, float], row["special_point_objectives"])
@@ -901,9 +935,9 @@ def main(argv: list[str] | None = None) -> int:
             "key": key,
             "resolution": args.resolution,
             "grid_workers": max(1, args.grid_workers),
-            "direct_audit": str(args.direct_audit.resolve())
-            if args.direct_audit
-            else None,
+            "direct_audit": (
+                str(args.direct_audit.resolve()) if args.direct_audit else None
+            ),
         }
         for key in args.keys
     ]
