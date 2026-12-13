@@ -5,6 +5,13 @@ All notable changes to PyAges are recorded in this file.
 The project follows semantic versioning for its public API from version 1.0.
 Before 1.0, incompatible public changes are identified explicitly below.
 
+## 1.1.0 - 2026-12-13
+
+PyAges 1.1.0 is the stable release assembled from the three qualified release
+candidates below. It contains the functionality and corrections documented for
+`1.1.0rc1`, `1.1.0rc2`, and `1.1.0rc3`; promotion to stable changes release
+metadata only and does not alter scientific methods or results.
+
 ## 1.1.0rc3 - 2026-12-12
 
 This is the third release candidate for PyAges 1.1.0. It contains only changes

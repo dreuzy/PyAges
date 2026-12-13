@@ -1,10 +1,10 @@
 # Reproduction portable de l'article — profil 1.1
 
-Ce document décrit le contrat de travail du candidat `1.1.0rc3`. Il ne déclare
-pas une release publiée : tant que le tag annoté `1.1.0rc3` n'existe pas,
-l'identité est `pretag-candidate` et tous les artefacts restent non publiables.
-Le tag annoté `1.1.0rc2` est déjà publié ; il identifie uniquement le commit
-`52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d` et ne doit pas être déplacé.
+Ce document décrit le contrat de reproduction de la version stable `1.1.0`.
+L'identité `final-release` exige son tag annoté exact et les identifiants
+persistants des preuves externes avant de produire une archive publiable. Les
+trois tags candidats restent immuables et leurs manifestes ne sont pas
+réétiquetés comme résultats `1.1.0`.
 
 ## Profils et identités
 
@@ -41,14 +41,14 @@ $env:PYTHONNOUSERSITE = "1"
 python -m scripts.article.reproduce_article preflight `
   --output <campaign-dir> `
   --profile publication-1.1 `
-  --identity pretag-candidate `
+  --identity final-release `
   --tracerlpm-config <tracerlpm-config> `
   --dream-archive <dream-archive>
 
 python -m scripts.article.reproduce_article run `
   --output <campaign-dir> `
   --profile publication-1.1 `
-  --identity pretag-candidate `
+  --identity final-release `
   --tracerlpm-config <tracerlpm-config> `
   --dream-archive <dream-archive> `
   --workers 6
@@ -56,7 +56,7 @@ python -m scripts.article.reproduce_article run `
 python -m scripts.article.reproduce_article validate `
   --output <campaign-dir> `
   --profile publication-1.1 `
-  --identity pretag-candidate
+  --identity final-release
 ```
 
 `run` est reprenable avec l'action `resume`. Le manifeste de campagne enregistre
@@ -145,7 +145,7 @@ python -m scripts.release.validate_external_evidence `
   --registry article/external_evidence.yaml `
   --evidence-id dreamzs-mh-rc1-m2 `
   --archive <dream-archive> `
-  --identity pretag-candidate `
+  --identity final-release `
   --output <dream-validation.json>
 ```
 

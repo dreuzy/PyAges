@@ -13,40 +13,37 @@ for the exact candidate. A solo maintainer may perform this review from a fresh
 clone and clean environment. If another contributor is available, an external
 review is preferred but is not a release prerequisite.
 
-## Release-candidate sequence
+## Release-candidate sequence and stable promotion
 
-The first two candidates for the next minor release use the PEP 440 versions
-and exact Git tags `1.1.0rc1` and `1.1.0rc2`; neither is the final `1.1.0`
-release. Both annotated tags are already published and must remain immutable.
-The second candidate identifies commit
-`52e47944bd9d62d2cfe3ed8ed423cbaf7b062f2d`. All corrections made after that
-commit belong to `1.1.0rc3`, which is currently an untagged pretag candidate.
-To prepare it:
+PyAges 1.1.0 was qualified through the exact PEP 440 tags `1.1.0rc1`,
+`1.1.0rc2`, and `1.1.0rc3`. All three annotated tags and their evidence remain
+immutable. The stable release is a separate `1.1.0` commit and tag; no candidate
+tag is renamed or force-moved.
 
-1. integrate the intended corrections on the dedicated candidate branch and
-   resolve every tracked and untracked file intentionally;
-2. keep the package, citation, README, changelog heading, article reproduction
-   profiles, and active documentation aligned at `1.1.0rc3` (the development
-   classifier remains beta for an RC);
-3. transfer a pretag candidate identified by its full commit and candidate ID,
-   then pass the second-computer gate below;
-4. run the complete release gate below from the resulting clean commit;
-5. only after those gates pass, create the annotated tag `1.1.0rc3` on that
-   exact commit and dispatch the read-only **Release candidate** workflow with
-   the same tag;
-6. retain all candidates' distributions and qualification archives without
-   moving, deleting, or reusing either tag.
+To promote the qualified candidate to stable:
 
-Corrections found after a candidate tag is published produce a new clean commit
-and the next RC tag. The
-final release is a separate `1.1.0` commit and tag, with its stable classifier
-and final release metadata. A candidate tag is never renamed or force-moved to
-become the final release.
+1. create a dedicated branch from the protected `main` commit that integrated
+   RC3;
+2. align the package, citation, README, changelog heading, article reproduction
+   profiles, and active documentation at `1.1.0`, and use the stable development
+   classifier;
+3. run the complete release gate below from the resulting clean commit;
+4. merge the reviewed metadata commit only after protected checks pass;
+5. create the annotated `1.1.0` tag on the exact reviewed commit and dispatch
+   the read-only **Release candidate** workflow with that tag;
+6. publish the workflow's unchanged distributions to TestPyPI and then PyPI;
+7. retain all candidate and stable distributions and qualification archives
+   without moving, deleting, or reusing any tag.
+
+Corrections found after stable publication require a new patch release. Stable
+promotion never rewrites candidate evidence or historical calculation
+manifests.
 
 ## Pretag candidates and the second-computer gate
 
-The package may already report `1.1.0rc3` while the final candidate commit is
-still being assembled. Until the annotated tag exists, such an artifact is a
+During RC3 preparation, the package reported `1.1.0rc3` while the final
+candidate commit was still being assembled. Until its annotated tag existed,
+such an artifact was a
 **pretag candidate**, not a release candidate that can be published. Identify
 each transferred build with a review identifier such as
 `rc3-pretag-c001`, the full Git SHA, and the final target `1.1.0`. A later
