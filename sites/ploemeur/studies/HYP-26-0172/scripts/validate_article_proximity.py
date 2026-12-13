@@ -47,6 +47,11 @@ def _format(value: float) -> str:
     return f"{float(value):.10g}"
 
 
+def _scalar_float(value: Any) -> float:
+    """Convert a scalar value returned by pandas to a built-in float."""
+    return float(value)
+
+
 def _require_columns(frame: pd.DataFrame, columns: set[str], label: str) -> None:
     missing = columns.difference(frame.columns)
     if missing:
@@ -223,7 +228,7 @@ def build_checks(
                     category="age_proximity",
                     case=case,
                     metric=metric,
-                    actual=float(row[metric]),
+                    actual=_scalar_float(row[metric]),
                     expected=expected,
                     tolerance=allowed,
                 )
@@ -246,7 +251,7 @@ def build_checks(
                 category="age_proximity",
                 case=f"{well}/{workflow}",
                 metric="t50_median",
-                actual=float(row["t50_median"]),
+                actual=_scalar_float(row["t50_median"]),
                 expected=expected,
                 tolerance=allowed,
             )
@@ -263,7 +268,7 @@ def build_checks(
                     category="convergence",
                     case=label,
                     metric="max_split_rhat",
-                    actual=float(frame["max_split_rhat"].max()),
+                    actual=_scalar_float(frame["max_split_rhat"].max()),
                     operator="<",
                     threshold=float(diagnostics["max_split_rhat_exclusive"]),
                 ),
@@ -271,7 +276,7 @@ def build_checks(
                     category="convergence",
                     case=label,
                     metric="min_bulk_ess",
-                    actual=float(frame["min_bulk_ess"].min()),
+                    actual=_scalar_float(frame["min_bulk_ess"].min()),
                     operator=">=",
                     threshold=float(diagnostics["min_bulk_ess_inclusive"]),
                 ),
@@ -279,7 +284,7 @@ def build_checks(
                     category="convergence",
                     case=label,
                     metric="min_tail_ess",
-                    actual=float(frame["min_tail_ess"].min()),
+                    actual=_scalar_float(frame["min_tail_ess"].min()),
                     operator=">=",
                     threshold=float(diagnostics["min_tail_ess_inclusive"]),
                 ),
@@ -298,7 +303,7 @@ def build_checks(
                 category="distribution_equivalence",
                 case="inverse_gaussian",
                 metric=metric,
-                actual=float(equivalence[metric].max()),
+                actual=_scalar_float(equivalence[metric].max()),
                 operator="<=",
                 threshold=float(equivalence_contract[reference_name]),
             )
@@ -350,26 +355,26 @@ def build_checks(
         _relation_check(
             case="shifted_F09_full_younger_than_independent_window",
             left_name="shifted F09 full",
-            left=float(shifted_f09_full["t50_median"]),
+            left=_scalar_float(shifted_f09_full["t50_median"]),
             operator="<",
             right_name="shifted F09 independent window",
-            right=float(shifted_f09_window["t50_median"]),
+            right=_scalar_float(shifted_f09_window["t50_median"]),
         ),
         _relation_check(
             case="ig_F11_full_older_than_shifted_full",
             left_name="shifted F11 full",
-            left=float(shifted_f11_full["t50_median"]),
+            left=_scalar_float(shifted_f11_full["t50_median"]),
             operator="<",
             right_name="IG F11 full",
-            right=float(ig_f11_full["t50_median"]),
+            right=_scalar_float(ig_f11_full["t50_median"]),
         ),
         _relation_check(
             case=("ig_F11_conditioned_window_older_than_shifted_independent_window"),
             left_name="shifted F11 independent window",
-            left=float(shifted_f11_window["t50_median"]),
+            left=_scalar_float(shifted_f11_window["t50_median"]),
             operator="<",
             right_name="IG F11 conditioned window",
-            right=float(ig_f11_window["t50_median"]),
+            right=_scalar_float(ig_f11_window["t50_median"]),
         ),
     )
     declared_relations = set(reference["required_relations"])
