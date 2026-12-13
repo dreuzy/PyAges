@@ -103,12 +103,12 @@
   "generated_on": "2026-12-09",
   "generator": {
     "path": "scripts/article/usgs/site_visualizations.py",
-    "sha256": "1570D8A09511D747F452D6444DDE0F045CB99411B4746F47831909FD00125A2B"
+    "sha256": "93AE188EB6331E844A2904D6AA5CD4622F5AAEA92CA97C38CC26BA6C77625C49"
   },
   "generators": [
     {
       "path": "scripts/article/usgs/site_visualizations.py",
-      "sha256": "1570D8A09511D747F452D6444DDE0F045CB99411B4746F47831909FD00125A2B"
+      "sha256": "93AE188EB6331E844A2904D6AA5CD4622F5AAEA92CA97C38CC26BA6C77625C49"
     },
     {
       "path": "scripts/article/usgs/build_case_catalog.py",

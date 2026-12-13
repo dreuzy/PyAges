@@ -142,7 +142,7 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest().upper()
 
 
-def _style() -> dict[str, Any]:
+def _style() -> dict[Any, Any]:
     return {
         "font.size": 9.5,
         "axes.titlesize": 10.5,
@@ -588,7 +588,7 @@ def _deterministic(
         axis = axes[1, 0]
         x, y = _ecdf(frame["l1_improvement_percentage_points"])
         axis.step(_positive(x), y, where="post", color=BLUE, linewidth=2.2)
-        median = float(frame["l1_improvement_percentage_points"].median())
+        median = float(cast(Any, frame["l1_improvement_percentage_points"].median()))
         axis.axvline(median, color=ORANGE, linestyle="--", linewidth=1.5)
         axis.text(
             median,
@@ -662,7 +662,7 @@ def _recovery(
     if missing:
         raise ValueError(f"Missing final MCMC stages: {missing}")
     contributions = [
-        (STAGE_SHORT[stage], int(observed[stage])) for stage in STAGE_ORDER
+        (STAGE_SHORT[stage], int(cast(Any, observed[stage]))) for stage in STAGE_ORDER
     ]
     if sum(value for _, value in contributions) != STANDARD_MCMC_CASES:
         raise ValueError("The final-stage contributions do not sum to 705 cases")
@@ -877,7 +877,7 @@ def _diagnostics(frame: pd.DataFrame, data_path: Path, figure_path: Path) -> Non
                 fontsize=8,
             )
         _panel(axis, "D", "Secondary strict diagnostic by final stage")
-        strict_total = int(frame["passes_strict_diagnostic"].sum())
+        strict_total = int(cast(Any, frame["passes_strict_diagnostic"].sum()))
         figure.suptitle(
             f"Final diagnostics: 705/705 pass USGS gates; {strict_total}/705 pass 1.01/300/300",
             fontsize=13,
@@ -1311,7 +1311,7 @@ def _exclusions(unavailable: pd.DataFrame, data_path: Path, figure_path: Path) -
                     "panel": panel,
                     "category": "Missing" if pd.isna(category) else str(category),
                     "reason": reason,
-                    "cases": int(cases),
+                    "cases": int(cast(Any, cases)),
                 }
             )
     reason_counts = translated.groupby("reason").size()
@@ -1321,7 +1321,7 @@ def _exclusions(unavailable: pd.DataFrame, data_path: Path, figure_path: Path) -
                 "panel": "reason",
                 "category": reason,
                 "reason": reason,
-                "cases": int(cases),
+                "cases": int(cast(Any, cases)),
             }
         )
     aggregate = pd.DataFrame(aggregate_rows)
