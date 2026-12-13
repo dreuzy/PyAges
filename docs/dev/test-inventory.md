@@ -11,11 +11,11 @@ the complete core node-ID list.
 
 | Scope | Collected cases | Modules |
 |---|---|---|
-| Standard selection | 2423 | 179 |
+| Standard selection | 2432 | 180 |
 | Extensive opt-in | 18 | 11 |
-| Core including extensive | 2441 | 179 |
+| Core including extensive | 2450 | 180 |
 | TracerLPM validation | 74 | 11 |
-| All documented pytest scopes | 2515 | 190 |
+| All documented pytest scopes | 2524 | 191 |
 
 ## Cases by area
 
@@ -30,8 +30,8 @@ the complete core node-ID list.
 | Input/output | `tests/data_io/` | Unit / data contract | LPM parameter parsing and serialization | Standard CI | 3 | 99 |
 | Examples and case studies | `tests/examples/` | Integration / golden | Runnable examples, helper contracts, reproduction modes, and accepted outputs | Standard CI | 18 | 59 |
 | Lumped-parameter models | `tests/lpm/` | Analytical / unit / golden | Distributions, moments, mixtures, registries, parameters, and generated values | Standard CI | 21 | 400 |
-| Ploemeur field case | `tests/ploemeur/` | Field integration / golden | Preparation, configuration, reference convolution, paths, and workflow outputs | Standard CI; selected extensive cases | 8 | 61 |
-| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 43 | 302 |
+| Ploemeur field case | `tests/ploemeur/` | Field integration / golden | Preparation, configuration, reference convolution, paths, and workflow outputs | Standard CI; selected extensive cases | 9 | 68 |
+| Scientific orchestration | `tests/scripts/` | Integration / reproducibility | Article campaigns, qualification scripts, and reproducible execution support | Standard CI | 43 | 304 |
 | Environmental tracers | `tests/tracer/` | Scientific unit / contract | Decay, distributed inputs, tracer configuration, and public tracer behavior | Standard CI | 11 | 137 |
 | Installed workflows | `tests/workflows/` | Integration / contract | Plotting runtime and single-date workflow behavior | Standard CI and package smoke test | 12 | 89 |
 | TracerLPM cross-software validation | `validation/tracerlpm/` | Cross-software validation | Mappings, reference inputs, observations, pilots, comparisons, and summaries | TracerLPM validation job | 11 | 74 |
@@ -134,7 +134,8 @@ the complete core node-ID list.
 | `tests/lpm/test_posterior_row_pairing.py` | Analytical / unit / golden | Posterior row pairing within lumped-parameter models. | 1 | 0 |
 | `tests/lpm/test_sample_diagnostics_plotting.py` | Analytical / unit / golden | Sample diagnostics plotting within lumped-parameter models. | 5 | 0 |
 | `tests/lpm/test_shapefree_n_oldbin.py` | Analytical / unit / golden | Shapefree n oldbin within lumped-parameter models. | 6 | 0 |
-| `tests/ploemeur/test_hyp_26_0172_study.py` | Field integration / golden | Hyp 26 0172 study within ploemeur field case. | 13 | 0 |
+| `tests/ploemeur/test_hyp_26_0172_article_compat.py` | Field integration / golden | Hyp 26 0172 article compat within ploemeur field case. | 6 | 0 |
+| `tests/ploemeur/test_hyp_26_0172_study.py` | Field integration / golden | Hyp 26 0172 study within ploemeur field case. | 14 | 0 |
 | `tests/ploemeur/test_ploemeur_config.py` | Field integration / golden | Ploemeur config within ploemeur field case. | 26 | 0 |
 | `tests/ploemeur/test_ploemeur_convolution_reference.py` | Field integration / golden | Ploemeur convolution reference within ploemeur field case. | 6 | 0 |
 | `tests/ploemeur/test_ploemeur_f09_workflow_golden.py` | Extensive scientific | Ploemeur F09 workflow golden within ploemeur field case. | 1 | 1 |
@@ -145,7 +146,7 @@ the complete core node-ID list.
 | `tests/scripts/article/test_article_campaign.py` | Integration / reproducibility | Article campaign within scientific orchestration. | 38 | 0 |
 | `tests/scripts/article/test_article_campaign_comparison.py` | Integration / reproducibility | Article campaign comparison within scientific orchestration. | 10 | 0 |
 | `tests/scripts/article/test_article_helpers.py` | Integration / reproducibility | Article helpers within scientific orchestration. | 2 | 0 |
-| `tests/scripts/article/test_article_support.py` | Integration / reproducibility | Article support within scientific orchestration. | 23 | 0 |
+| `tests/scripts/article/test_article_support.py` | Integration / reproducibility | Article support within scientific orchestration. | 24 | 0 |
 | `tests/scripts/article/test_holten_prior_robustness.py` | Integration / reproducibility | Holten prior robustness within scientific orchestration. | 3 | 0 |
 | `tests/scripts/article/test_ploemeur_shifted_exponential_final.py` | Integration / reproducibility | Ploemeur shifted exponential final within scientific orchestration. | 1 | 0 |
 | `tests/scripts/article/test_ploemeur_targeted_ig_reproduction.py` | Integration / reproducibility | Ploemeur targeted inverse Gaussian reproduction within scientific orchestration. | 1 | 0 |
@@ -155,7 +156,7 @@ the complete core node-ID list.
 | `tests/scripts/article/test_reproduce_manuscript_figure2.py` | Integration / reproducibility | Reproduce manuscript figure2 within scientific orchestration. | 2 | 0 |
 | `tests/scripts/article/test_shifted_exponential_geometry.py` | Integration / reproducibility | Shifted exponential geometry within scientific orchestration. | 10 | 0 |
 | `tests/scripts/article/test_tracerlpm_smoke.py` | Integration / reproducibility | Tracerlpm smoke within scientific orchestration. | 3 | 0 |
-| `tests/scripts/article/usgs/test_build_case_catalog.py` | Integration / reproducibility | Build case catalog within scientific orchestration. | 13 | 0 |
+| `tests/scripts/article/usgs/test_build_case_catalog.py` | Integration / reproducibility | Build case catalog within scientific orchestration. | 14 | 0 |
 | `tests/scripts/article/usgs/test_run_and_assemble.py` | Integration / reproducibility | Run and assemble within scientific orchestration. | 4 | 0 |
 | `tests/scripts/article/usgs/test_sources_and_prepare.py` | Extensive scientific | Sources and prepare within scientific orchestration. | 2 | 1 |
 | `tests/scripts/article/usgs/test_summarize_direct_900.py` | Integration / reproducibility | Summarize direct 900 within scientific orchestration. | 4 | 0 |
