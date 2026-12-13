@@ -14,6 +14,7 @@ from scripts.article.usgs.build_case_catalog import refresh_existing_catalog
 
 
 def main() -> None:
+    """Regenerate the checked-in USGS reader artifacts."""
     parser = argparse.ArgumentParser(
         description=(
             "Regenerate aggregate figures and Markdown without executing a model, "
