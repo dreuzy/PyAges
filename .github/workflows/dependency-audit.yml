@@ -1,8 +1,8 @@
 name: Scheduled dependency audit
 
 on:
-  # Weekly scheduling is paused while the project awaits reviewer feedback.
-  # Restore `23 4 * * 2` when active maintenance resumes.
+  schedule:
+    - cron: "23 4 * * 2"
   workflow_dispatch:
 
 permissions:
